@@ -436,7 +436,7 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${FILMS.length} películas, ${NUM_WORD[SERIES_KEYS.length] || SERIES_KEYS.length} series y una sola pantalla para jugar en casa.</p>
+      <p class="tagline">${FILMS.length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida en familia</button>` : ""}
       ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}

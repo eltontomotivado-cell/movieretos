@@ -25,9 +25,11 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 ## Datos de las películas (`public/peliculas.js`)
 
-`const PELICULAS = [[serie, nº, título, año, dirección, óscar], …]`
+`const PELICULAS = [[serie, nº, título, año, dirección, óscar, temáticas], …]`
 
-- Series: `az` Azul, `am` Amarilla, `ve` Verde, `ro` Rosa. Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
+- Temáticas (séptimo campo, códigos unidos con «+», de 1 a 3 por película): `fam` para toda la familia (apta para niños de 7 a 10 años; criterio conservador), `ani` animación, `com` comedia, `acc` acción y aventura, `mie` miedo y suspense, `rom` romance, `cf` ciencia ficción y fantasía, `dra` drama, `his` historia y guerra, `cri` crimen y mafia, `mus` música y baile. Quien juega elige por temática y década (`filterPicker`, `poolFor`), no por serie. El torneo saca al azar 8, 16, 32… películas del grupo elegido, así que las rondas siempre salen exactas; los grupos de menos de 8 películas salen desactivados.
+
+- Series (las colecciones de la baraja impresa; quien juega no las elige, solo se ven en el color de la pegatina): `az` Azul, `am` Amarilla, `ve` Verde, `ro` Rosa. Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
 - Los títulos van en español de España y en mayúsculas de frase. El número de Óscar cuenta solo los competitivos ganados.
 - **Nunca cambies el número de una carta**: los ids están guardados en el ranking. Para añadir una serie, usa un prefijo nuevo y añádelo a `SERIES` en `app.js` y a `FILM_RE` en `worker.js`.
 - Las cartas impresas originales tenían erratas (Terminator 2 de 1981, Amadeus «de Spielberg», la carta 73 azul titulada «Una mente maravillosa» siendo Ace Ventura…). Los datos de aquí ya están corregidos.
@@ -57,7 +59,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 ## Pendiente (por orden de prioridad)
 
-1. Modo familiar con películas infantiles: filtro «Para toda la familia» y, más adelante, una serie infantil propia. Sin móviles para los niños: votan a mano alzada (o «Hay gente sin móvil» en una sala). Textos y fichas aptos para niños.
+1. Modo familiar, segunda fase: una serie infantil propia de 128 películas y fichas escritas pensando en los niños. Ya existe el filtro «Para toda la familia» (67 películas) y la «Partida rápida en familia».
 2. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
 3. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
 4. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
