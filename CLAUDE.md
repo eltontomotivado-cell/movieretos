@@ -19,6 +19,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
   - `GET /api/film/:id`: la «bestia negra» y la «víctima favorita» de una película.
   - `POST /api/torneo`: el móvil envía el torneo entero cada vez que cambia: `{id, key, at, deck, size, duels:["w>l",…]}`. El servidor calcula la diferencia con lo guardado, aplica o deshace duelos (el botón Deshacer del juego) y responde con el puesto de la última ganadora.
   - Antitrampas: el cuadro tiene que ser una eliminatoria real (cada película juega una vez por ronda y solo pasan las ganadoras), los tamaños son 8–512, solo quien tiene la `key` puede modificar su torneo, y hay un límite de 40 votos por minuto por conexión. La IP solo se usa resumida (hash) y nunca se guarda.
+  - `GET /api/sala/ABCD/ws`: WebSocket de una sala para votar cada uno con su móvil. Hay un Durable Object `Sala` por código, que usa la API de hibernación y se borra 12 h después del último uso. La pantalla principal (`host`, con su `key`) manda `duel`, `close`, `result`, `champ` e `idle`; los jugadores (`pid` y nombre) mandan `vote`. El servidor reenvía el estado completo a todos y cierra la votación solo cuando han votado todos los conectados. En el móvil: `SALA`, `salaConnect`, `VIEWS.join` y `VIEWS.sala` en `app.js`; el QR usa `public/vendor/qrcode.js` (qrcode-generator, MIT).
   - Elo con K = 32 y base 1500. Al deshacer se resta el punto exacto que ese duelo transfirió (columna `k`).
 - Plan gratuito de Cloudflare: los archivos estáticos son ilimitados; Workers y Durable Objects tienen límites diarios (100.000 peticiones al día). Si algún día se superan, el ranking deja de guardar hasta las 00:00 UTC, pero el juego sigue funcionando.
 
@@ -51,15 +52,15 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 - Imagen para compartir la campeona: carátula dibujada en canvas a 1080×1350, compartida con Web Share como archivo, o mostrada para guardarla si el móvil no lo permite.
 - Sonido opcional sintetizado con Web Audio (sin archivos), con botón en el inicio y activado por defecto.
 - Estantería del inicio en una sola balda.
+- Votar cada uno con su móvil: sala con código de 4 letras y QR, recuento en directo en la pantalla principal, cierre automático cuando votan todos, empates en la pantalla principal y campeona en todos los móviles.
 - Fichas: botón «De qué va» en cada cinta del duelo, en la ficha y en Creativo. El texto está en `public/fichas.json`: `{"az001": {"d": descripción, "x": dato de videoclub o null}}`.
 
 ## Pendiente (por orden de prioridad)
 
 1. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
-2. Votación con varios móviles, con código de sala (estilo Jackbox).
-3. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
-4. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
-5. Afiliados (Amazon) en las fichas, cuando haya tráfico.
+2. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
+3. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
+4. Afiliados (Amazon) en las fichas, cuando haya tráfico.
 
 ## Comandos
 

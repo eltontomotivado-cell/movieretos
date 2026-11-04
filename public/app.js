@@ -426,6 +426,7 @@ VIEWS.home = {
         ${podium}
         <div style="margin-top:12px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
       </div>
+      <button class="install" data-act="go" data-to="join"><b>¿Te han dado un código? Únete a la sala</b><span>Vota desde tu móvil los duelos que salen en la pantalla principal.</span></button>
       ${installHTML()}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button></div>
       <p class="rewind">Rebobine antes de devolver</p>
@@ -453,6 +454,10 @@ VIEWS.btsetup = {
         <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
       </div>
       <div>
+        <button class="switch-row" data-act="bt-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Votar cada uno con su móvil</b><span>Esta pantalla enseña los duelos y cada jugador vota desde su teléfono con un código de sala.</span></span></button>
+        ${salaPanelHTML()}
+      </div>
+      <div>
         <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
         ${players}
       </div>
@@ -475,7 +480,8 @@ function startBattle(cfg){
     shuffle(ids).forEach((id,i) => { holder[id] = i % names.length; });
     g.tickets = {names, holder};
   }
-  if(!cfg) lsSet("mr.setup", su);
+  if(!cfg){ lsSet("mr.setup", Object.assign({}, su, {room:false})); }
+  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key};
   S.game = g; saveCurrent();
   go("duel");
 }
@@ -498,6 +504,7 @@ function pick(side){
   const [a, b] = curPair(g);
   const w = side === 0 ? a : b, l = side === 0 ? b : a;
   S.busy = true;
+  if(g.sala && SALA.role === "host") salaSend({t:"result", id:duelKey(g), w});
   const els = document.querySelectorAll(".pick");
   if(els.length === 2){
     els[side].classList.add("win"); els[1-side].classList.add("lose");
@@ -552,7 +559,7 @@ VIEWS.duel = {
         <div class="slot"><button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${infoBtn(fb)}</div>
       </section>
       <footer class="duel-bar">
-        <p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>
+        ${g.sala ? voteBarHTML() : `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>`}
         <div class="duel-actions">
           <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
           <span class="duel-count">${g.duels.length}/${g.size-1}</span>
@@ -563,6 +570,10 @@ VIEWS.duel = {
   },
   mount(){
     const g = S.game;
+    if(g.sala){
+      if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
+      salaSendDuel();
+    }
     if(g.showRound){ g.showRound = false; saveCurrent(); showRound(g); }
   }
 };
@@ -576,7 +587,7 @@ function showRound(g){
       <h2 class="round-name">${esc(roundName(n))}</h2>
       <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
-      <p class="hint">Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura.</p>
+      <p class="hint">${g.sala ? "Cada uno vota desde su móvil. Cuando votan todos, gana la más votada." : "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura."}</p>
       <button class="btn primary" data-act="close-layer">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
 }
@@ -721,7 +732,7 @@ VIEWS.champ = {
       <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
     </section>`;
   },
-  mount(){ confetti(); sfx("win"); }
+  mount(){ confetti(); sfx("win"); if(S.game && S.game.sala && SALA.role === "host") salaSend({t:"champ", id:S.game.champion}); }
 };
 function confetti(){
   if(reduceMotion()) return;
@@ -1039,6 +1050,7 @@ VIEWS.reglas = {
         <li>Salen dos cartas. Votad a mano alzada y tocad la que gane: <strong>pasa a la zona Óscar</strong>. La otra va a la basura.</li>
         <li>Al acabar cada ronda se vuelve a barajar, como con las cartas de papel, hasta que solo queda <strong>una ganadora</strong>.</li>
         <li><strong>Empate:</strong> decide el votante más veterano, gana la que tenga más Óscar o se lanza una moneda. Acordadlo antes de empezar.</li>
+        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, activa «Votar cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Cuando han votado todos, gana la más votada; si hay empate, desempata la pantalla principal.</li>
         <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
       </ol>
       <h3>La clasificación</h3>
@@ -1061,6 +1073,188 @@ VIEWS.reglas = {
       <div class="legend">${decs.map(([c,n]) => `<div class="${c}">${n}</div>`).join("")}</div>
       <button class="btn primary" data-act="go" data-to="btsetup" style="margin-top:6px">Jugar una batalla</button>
     </section>`;
+  }
+};
+
+/* ================= Sala: votar cada uno con su móvil ================= */
+const SALA = { ws:null, code:null, role:null, key:null, pid:null, name:"", state:null, retry:0, err:null, timer:null };
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+function newCode(){ let c = ""; for(let i = 0; i < 4; i++) c += CODE_LETTERS[rnd(CODE_LETTERS.length)]; return c; }
+function newPid(){ const a = "abcdefghijklmnopqrstuvwxyz0123456789"; let k = ""; for(let i = 0; i < 16; i++) k += a[rnd(a.length)]; return k; }
+function salaLink(code){ return location.origin + "/?sala=" + code; }
+function salaOpen(){ return !!(SALA.code && SALA.ws && SALA.ws.readyState === 1); }
+function salaSend(m){ if(salaOpen()) try{ SALA.ws.send(JSON.stringify(m)); }catch(e){} }
+function salaConnect(){
+  if(!SALA.code) return;
+  clearTimeout(SALA.timer);
+  let ws;
+  try{ ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/sala/" + SALA.code + "/ws"); }
+  catch(e){ SALA.timer = setTimeout(salaConnect, 3000); return; }
+  SALA.ws = ws;
+  ws.onopen = () => {
+    SALA.retry = 0; SALA.err = null;
+    ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
+    salaRefresh();
+  };
+  ws.onmessage = e => {
+    let m; try{ m = JSON.parse(e.data); }catch(x){ return; }
+    if(m.t === "state"){ SALA.state = m; salaOnState(); }
+    else if(m.t === "error"){
+      if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); if(S.game && S.game.sala) S.game.sala.code = SALA.code; return; }
+      SALA.err = m.e; salaRefresh();
+    }
+  };
+  ws.onclose = () => {
+    if(SALA.ws !== ws) return;
+    SALA.ws = null;
+    if(!SALA.code) return;
+    if(SALA.err && SALA.role === "player" && ["noexiste","llena","datos"].includes(SALA.err)){ salaRefresh(); return; }
+    SALA.timer = setTimeout(salaConnect, Math.min(8000, 400 * Math.pow(2, SALA.retry++)));
+    salaRefresh();
+  };
+}
+function salaStart(role, code, extra){
+  salaStop();
+  Object.assign(SALA, {role, code, state:null, err:null, retry:0}, extra || {});
+  salaConnect();
+}
+function salaStop(){
+  clearTimeout(SALA.timer);
+  const ws = SALA.ws; SALA.ws = null; SALA.code = null; SALA.state = null;
+  if(ws) try{ ws.close(); }catch(e){}
+}
+setInterval(() => salaSend({t:"ping"}), 25000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && SALA.code && !SALA.ws) salaConnect(); });
+
+/* Qué hacer cuando cambia la sala */
+let salaRT = null;
+function salaRefresh(){ clearTimeout(salaRT); salaRT = setTimeout(salaApply, 30); }
+function salaApply(){
+  if(SALA.role === "player"){ if(S.view === "sala" || S.view === "join") render(true); return; }
+  // Pantalla principal
+  if(S.view === "btsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(); return; }
+  if(S.view === "duel"){ const bar = $("#votebar"); if(bar) bar.outerHTML = voteBarHTML(); }
+}
+function salaOnState(){
+  salaRefresh();
+  if(SALA.role !== "host" || S.view !== "duel" || !S.game || S.busy) return;
+  const st = SALA.state, g = S.game;
+  if(!st || !st.result || st.result.final || !st.duel || st.duel.id !== duelKey(g)) return;
+  const [a, b] = curPair(g);
+  if(st.duel.a !== a || st.duel.b !== b) return;
+  const [v0, v1] = st.result.votes;
+  if(st.result.w){
+    const side = st.result.w === a ? 0 : 1;
+    toast(`${esc(BY_ID[st.result.w].t)} gana ${Math.max(v0, v1)} a ${Math.min(v0, v1)}`, true);
+    setTimeout(() => { if(S.view === "duel" && duelKey(S.game) === st.duel.id) pick(side); }, 700);
+  }else if(v0 + v1 > 0){
+    toast(`Empate a ${v0}. Toca desempatar.`);
+    openTie();
+  }
+}
+function duelKey(g){ return g ? g.id + ":" + g.duels.length : ""; }
+function salaSendDuel(){
+  const g = S.game; if(!g || !g.sala || SALA.role !== "host" || g.champion) return;
+  const [a, b] = curPair(g);
+  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2});
+}
+
+/* Panel de la sala en la preparación de la batalla */
+function qrSVG(text){
+  try{ if(typeof qrcode !== "function") return ""; const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({cellSize:5, margin:2, scalable:true}); }catch(e){ return ""; }
+}
+let qrLoading = false;
+function ensureQR(){
+  if(typeof qrcode === "function" || qrLoading) return;
+  qrLoading = true;
+  const sc = document.createElement("script"); sc.src = "/vendor/qrcode.js"; sc.onload = () => salaRefresh(); document.head.appendChild(sc);
+}
+function salaPanelHTML(){
+  if(!S.setup.room || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
+  ensureQR();
+  const st = SALA.state;
+  const players = st ? st.players : [];
+  const link = salaLink(SALA.code);
+  return `<div id="sala-panel" class="sala-panel">
+    <div class="sala-code-row">
+      <div class="sala-qr">${qrSVG(link)}</div>
+      <div><span class="field-label">Código de la sala</span><div class="sala-code">${SALA.code}</div>
+        <p class="hint">Los demás abren <b>movieretos.com</b>, tocan «Unirse a una sala» y escriben el código. O escanean el QR.</p></div>
+    </div>
+    <div class="btn-row"><button class="btn secondary" data-act="sala-share">Mandar el enlace</button><button class="btn secondary" data-act="sala-new">Otro código</button></div>
+    <div><span class="field-label">${players.length ? `Dentro: ${players.length}` : "Esperando jugadores…"}</span>
+      <div class="sala-players">${players.map(p => `<span class="chip-name">${esc(p.name)}</span>`).join("") || `<span class="hint">${salaOpen() ? "Todavía no ha entrado nadie." : "Conectando la sala…"}</span>`}</div></div>
+  </div>`;
+}
+/* Barra de votos en la pantalla principal */
+function voteBarHTML(){
+  const g = S.game;
+  if(!g || !g.sala) return `<div id="votebar"></div>`;
+  const st = SALA.state;
+  if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span></div>`;
+  const players = st.players || [];
+  const live = st.duel && st.duel.id === duelKey(g);
+  return `<div id="votebar" class="votebar">
+    <div class="vb-top"><span class="vb-count">${live ? `Votos: ${st.nvotes} de ${players.length}` : "Mandando el duelo…"}</span><span class="vb-code">Sala ${esc(SALA.code)}</span></div>
+    <div class="sala-players">${players.map(p => `<span class="chip-name ${live && p.voted ? "on" : ""}">${live && p.voted ? "✓ " : ""}${esc(p.name)}</span>`).join("") || `<span class="hint">Nadie en la sala todavía. Podéis votar a mano alzada.</span>`}</div>
+    ${live && st.open && st.nvotes > 0 ? `<button class="btn secondary" data-act="sala-close" style="height:44px">Cerrar votación ya</button>` : ""}
+  </div>`;
+}
+
+/* ---------- Jugador: entrar en una sala ---------- */
+VIEWS.join = {
+  top: () => topBack("Unirse a una sala", "Votar desde tu móvil"),
+  body(){
+    const code = S.joinCode || "";
+    const name = lsGet("mr.name", "") || "";
+    const msg = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar."}[SALA.err] || "";
+    return `<section class="setup">
+      <p class="hint">Escribe el código que sale en la pantalla principal y tu nombre. Desde aquí votarás cada duelo.</p>
+      <div><span class="field-label">Código</span><input id="join-code" class="big-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(code)}"></div>
+      <div><span class="field-label">Tu nombre</span><input id="join-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Cómo te verán los demás" value="${esc(name)}"></div>
+      ${msg ? `<p class="join-error">${esc(msg)}</p>` : ""}
+      <button class="btn primary" data-act="join-go">Entrar en la sala</button>
+    </section>`;
+  }
+};
+VIEWS.sala = {
+  fixed: true,
+  top(){
+    return `<button class="icon-btn" data-act="sala-leave" aria-label="Salir de la sala">${I.x}</button>
+      <h1 class="tb-title"><span class="tb-sub osd">● Sala ${esc(SALA.code || "")}</span>${esc(SALA.name || "")}</h1>`;
+  },
+  body(){
+    const st = SALA.state;
+    let inner;
+    if(!st){
+      inner = `<div class="cr-center"><p class="neon-hint">Conectando…</p><h2 class="cr-big">Sala ${esc(SALA.code || "")}</h2></div>`;
+    }else if(!st.host){
+      inner = `<div class="cr-center"><p class="neon-hint">En pausa</p><h2 class="cr-big">Esperando a la pantalla principal</h2><p class="cr-lead">En cuanto vuelva, seguís votando.</p></div>`;
+    }else if(st.champ && BY_ID[st.champ]){
+      const c = BY_ID[st.champ];
+      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p></div>`;
+    }else if(st.duel && BY_ID[st.duel.a] && BY_ID[st.duel.b]){
+      const d = st.duel, mine = st.you ? st.you.vote : null;
+      const fa = BY_ID[d.a], fb = BY_ID[d.b];
+      const res = st.result;
+      const btn = (f, c) => `<button class="vote-btn ${mine === c ? "on" : ""} ${res && res.w === f.id ? "won" : ""} ${res && res.w && res.w !== f.id ? "lost" : ""}" data-act="sala-vote" data-c="${c}" ${st.open ? "" : "disabled"}>
+          <span class="vote-cover">${cardHTML(f)}</span><span class="vote-txt"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${mine === c ? `<em>Tu voto</em>` : ""}</span></button>`;
+      let status;
+      const left = Math.max(0, st.players.length - st.nvotes);
+      if(st.open) status = mine == null ? "Toca tu favorita" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
+      else if(res && res.w) status = `Gana ${esc(BY_ID[res.w].t)} · ${res.votes[0]} a ${res.votes[1]}`;
+      else if(res) status = `Empate a ${res.votes[0]}. Desempata la pantalla principal`;
+      else status = "Votación cerrada";
+      inner = `<p class="neon-hint">${esc(d.label)} · duelo ${d.idx} de ${d.total}</p>
+        <div class="vote-list">${btn(fa, 0)}<div class="vote-vs">VS</div>${btn(fb, 1)}</div>
+        <p class="vote-status">${status}</p>`;
+    }else{
+      const players = st.players || [];
+      inner = `<div class="cr-center"><p class="neon-hint">Estás dentro</p><h2 class="cr-big">${esc(st.idle || "Esperando a que empiece la batalla")}</h2>
+        <p class="cr-lead">Cuando salga un duelo en la pantalla principal, aquí te aparecerán las dos películas para votar.</p>
+        <div class="sala-players" style="justify-content:center">${players.map(p => `<span class="chip-name">${esc(p.name)}</span>`).join("")}</div></div>`;
+    }
+    return `<section class="cr">${inner}</section>`;
   }
 };
 
@@ -1144,6 +1338,32 @@ const A = {
   "bt-deck"(el){ S.setup.deck = toggleSeries(S.setup.deck, el.dataset.v); render(true); },
   "bt-quick"(){ startBattle({deck:"all", size:16, tickets:false, players:[]}); },
   "bt-dec"(el){ S.setup.decade = el.dataset.v; render(true); },
+  "bt-room"(){
+    S.setup.room = !S.setup.room;
+    if(S.setup.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); }
+    else if(SALA.role === "host") salaStop();
+    render(true);
+  },
+  "sala-new"(){ salaStart("host", newCode(), {key:newKey()}); render(true); },
+  async "sala-share"(){
+    const link = salaLink(SALA.code), text = `Entra en mi sala de movieRetos para votar: código ${SALA.code}`;
+    try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url:link}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
+    try{ await navigator.clipboard.writeText(text + " " + link); toast("Enlace copiado"); }catch(e){ toast(link); }
+  },
+  "sala-close"(){ salaSend({t:"close"}); },
+  "sala-vote"(el){ const st = SALA.state; if(!st || !st.duel || !st.open) return; salaSend({t:"vote", id:st.duel.id, c:+el.dataset.c}); vibrate(15); sfx("pick"); },
+  "join-go"(){
+    const code = ($("#join-code").value || "").toUpperCase().replace(/[^A-Z]/g, "");
+    const name = ($("#join-name").value || "").trim().slice(0, 18);
+    S.joinCode = code;
+    if(code.length !== 4){ toast("El código tiene 4 letras"); return; }
+    if(!name){ toast("Escribe tu nombre"); return; }
+    lsSet("mr.name", name);
+    let pid = lsGet("mr.pid", ""); if(!/^[a-z0-9]{8,24}$/.test(pid)){ pid = newPid(); lsSet("mr.pid", pid); }
+    salaStart("player", code, {pid, name});
+    go("sala");
+  },
+  "sala-leave"(){ salaStop(); SALA.role = null; go("home"); },
   sound(){ SOUND = !SOUND; lsSet("mr.sound", SOUND); if(SOUND) sfx("point"); render(true); },
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
@@ -1160,8 +1380,8 @@ const A = {
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir jugando</button><button class="btn primary" data-act="bt-leave">Salir</button></div>
       <button class="link" data-act="bt-abandon" style="display:block;margin:14px auto 0">Abandonar del todo</button>`);
   },
-  "bt-leave"(){ closeSheet(); go("home"); },
-  "bt-abandon"(){ lsDel("mr.current"); S.game = null; closeSheet(); go("home"); },
+  "bt-leave"(){ closeSheet(); if(S.game && S.game.sala) salaSend({t:"idle", m:"La batalla está en pausa"}); go("home"); },
+  "bt-abandon"(){ lsDel("mr.current"); if(S.game && S.game.sala){ salaSend({t:"idle", m:"La batalla ha terminado"}); } S.game = null; closeSheet(); go("home"); },
   pick(el){ pick(+el.dataset.side); },
   undo(){ undo(); },
   tie(){ openTie(); },
@@ -1230,6 +1450,7 @@ document.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
   if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); }
+  if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); }
 });
 document.addEventListener("keydown", e => {
@@ -1246,7 +1467,10 @@ window.addEventListener("hashchange", () => {
 
 /* ================= Arranque ================= */
 function start(){
-  if(location.hash === "#ranking") S.view = "ranking";
+  const qs = new URLSearchParams(location.search);
+  const sc = (qs.get("sala") || "").toUpperCase().replace(/[^A-Z]/g, "");
+  if(sc.length === 4){ S.joinCode = sc; S.view = "join"; history.replaceState(null, "", "/"); }
+  else if(location.hash === "#ranking") S.view = "ranking";
   else if(location.hash === "#reglas") S.view = "reglas";
   render();
   connectGlobal();

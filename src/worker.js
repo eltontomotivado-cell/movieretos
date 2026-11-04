@@ -59,6 +59,12 @@ export default {
       if (!isFilm(id)) return json({ error: "Película desconocida" }, 404);
       return stub.fetch("https://do/film?id=" + id);
     }
+    // Salas para votar cada uno con su móvil: /api/sala/ABCD/ws (WebSocket)
+    const sala = /^\/api\/sala\/([A-Z]{4})\/ws$/.exec(url.pathname);
+    if (sala) {
+      if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Hace falta un WebSocket" }, 426);
+      return env.SALA.get(env.SALA.idFromName(sala[1])).fetch(request);
+    }
     if (request.method === "POST" && url.pathname === "/api/torneo") {
       const len = +(request.headers.get("content-length") || 0);
       if (len > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
@@ -288,4 +294,133 @@ export class RankingStore extends DurableObject {
     const total = [...this.stats.values()].filter(s => s.w + s.l > 0).length;
     return json({ ok: true, n: duels.length, last: lastWinner ? { id: lastWinner, prev: before, pos: after, total } : null });
   }
+}
+
+/* ---------- Sala: votar cada uno con su móvil ---------- */
+// Un Durable Object por código de sala. La pantalla principal (host) manda el duelo;
+// cada jugador vota desde su móvil y todos reciben el estado al momento.
+// Usa la API de hibernación: si nadie habla, la sala duerme y no consume.
+const PID_RE = /^[a-z0-9]{8,24}$/;
+const MAX_PLAYERS = 24;
+const ROOM_TTL = 12 * 3600 * 1000;
+const cleanName = n => String(n || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 18);
+
+export class Sala extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.st = (await ctx.storage.get("st")) || { hostHash: null, names: {}, duel: null, open: false, votes: {}, result: null, champ: null, idle: "" };
+    });
+  }
+
+  async fetch(request) {
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ role: null });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async save() {
+    await this.ctx.storage.put("st", this.st);
+    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+  }
+
+  async alarm() {
+    if (this.ctx.getWebSockets().length) { await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL); return; }
+    await this.ctx.storage.deleteAll();
+  }
+
+  sockets() {
+    return this.ctx.getWebSockets().map(ws => ({ ws, att: ws.deserializeAttachment() || {} }));
+  }
+
+  connectedPlayers() {
+    const seen = new Set();
+    for (const { att } of this.sockets()) if (att.role === "player" && att.pid) seen.add(att.pid);
+    return [...seen];
+  }
+
+  broadcast() {
+    const st = this.st;
+    const socks = this.sockets();
+    const on = this.connectedPlayers();
+    const players = on.map(pid => ({ pid, name: st.names[pid] || "Jugador", voted: pid in st.votes }));
+    const host = socks.some(s => s.att.role === "host");
+    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, result: st.result, champ: st.champ, idle: st.idle };
+    for (const { ws, att } of socks) {
+      if (!att.role) continue;
+      const you = att.role === "player" ? { pid: att.pid, vote: st.votes[att.pid] ?? null } : null;
+      try { ws.send(JSON.stringify({ ...base, you })); } catch (e) {}
+    }
+  }
+
+  closeVoting() {
+    const st = this.st;
+    if (!st.open || !st.duel) return;
+    st.open = false;
+    const v = [0, 0];
+    for (const c of Object.values(st.votes)) v[c]++;
+    st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false };
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== "string" || raw.length > 2048) return;
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== "object") return;
+    const att = ws.deserializeAttachment() || {};
+    const st = this.st;
+    const err = (e, close) => { try { ws.send(JSON.stringify({ t: "error", e })); if (close) ws.close(4000, e); } catch (x) {} };
+
+    if (m.t === "ping") { try { ws.send('{"t":"pong"}'); } catch (e) {} return; }
+
+    if (m.t === "hello") {
+      if (m.role === "host") {
+        const key = String(m.key || "");
+        if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) return err("clave", true);
+        const h = await sha256(key);
+        if (st.hostHash && st.hostHash !== h) return err("ocupada", true);
+        st.hostHash = h;
+        ws.serializeAttachment({ role: "host" });
+      } else {
+        const pid = String(m.pid || "");
+        const name = cleanName(m.name);
+        if (!PID_RE.test(pid) || !name) return err("datos", true);
+        if (!st.hostHash) return err("noexiste", true);
+        const on = this.connectedPlayers();
+        if (!on.includes(pid) && on.length >= MAX_PLAYERS) return err("llena", true);
+        st.names[pid] = name;
+        ws.serializeAttachment({ role: "player", pid });
+      }
+      await this.save(); this.broadcast(); return;
+    }
+
+    if (att.role === "host") {
+      if (m.t === "duel" && isFilm(m.a) && isFilm(m.b) && m.a !== m.b && typeof m.id === "string" && m.id.length <= 64) {
+        st.duel = { id: m.id, a: m.a, b: m.b, label: String(m.label || "").slice(0, 40), idx: +m.idx || 0, total: +m.total || 0 };
+        st.open = true; st.votes = {}; st.result = null; st.champ = null; st.idle = "";
+      } else if (m.t === "close") {
+        this.closeVoting();
+      } else if (m.t === "result" && st.duel && m.id === st.duel.id && (m.w === st.duel.a || m.w === st.duel.b)) {
+        if (st.open) this.closeVoting();
+        st.result = { ...(st.result || { id: st.duel.id, votes: [0, 0] }), w: m.w, final: true };
+      } else if (m.t === "champ" && isFilm(m.id)) {
+        st.champ = m.id; st.duel = null; st.open = false; st.result = null; st.idle = "";
+      } else if (m.t === "idle") {
+        st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = String(m.m || "").slice(0, 80);
+      } else return;
+      await this.save(); this.broadcast(); return;
+    }
+
+    if (att.role === "player" && m.t === "vote") {
+      if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
+      st.votes[att.pid] = m.c;
+      const on = this.connectedPlayers();
+      if (on.length && on.every(pid => pid in st.votes)) this.closeVoting(); // han votado todos: se cierra sola
+      await this.save(); this.broadcast(); return;
+    }
+  }
+
+  async webSocketClose(ws) { this.broadcast(); }
+  async webSocketError(ws) { this.broadcast(); }
 }
