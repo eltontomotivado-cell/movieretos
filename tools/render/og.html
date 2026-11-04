@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/style.css">
+<style>
+html{padding:0!important}
+html,body{width:1200px;height:630px;overflow:hidden}
+body{display:grid;grid-template-columns:1fr 520px;align-items:center;padding:0 60px;gap:40px;background:radial-gradient(90% 90% at 20% 0%,#4a1a52 0%,#140b1a 60%)}
+.l{display:flex;flex-direction:column;gap:18px}
+.logo-word{font-size:120px!important;padding:0!important}
+.strip i{width:30px!important;height:20px!important}
+.q{font-family:var(--f-display);font-weight:900;font-size:62px;line-height:.95;text-transform:uppercase;text-wrap:balance}
+.osdl{font-family:var(--f-osd);font-size:30px;color:var(--osd);letter-spacing:.08em}
+.r{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+.cv{aspect-ratio:10/16.5;width:100%}
+.vs{width:84px!important;height:84px!important;font-size:34px!important}
+</style></head><body>
+<div class="l"><div class="strip" style="display:flex;gap:8px"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div>
+<div class="q">¿Cuál es la mejor película de la historia?</div><div class="osdl">▶ PLAY · VOTA EN CASA DESDE EL MÓVIL</div></div>
+<div class="r"><div class="cv" id="a"></div><div class="vs">VS</div><div class="cv" id="b"></div></div>
+<script src="/peliculas.js"></script>
+<script>
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const F=PELICULAS.map(([s,n,t,y,d,o])=>({id:s+String(n).padStart(3,"0"),s,n,t,y,d,o}));
+function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
+function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
+function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
+function tone(f){ return ((f.n * 7 + (f.s === "am" ? 3 : 0)) % 5) < 3 ? "t-dark" : "t-cream"; }
+function titleClass(t){ const o=["tl-xs","tl-s","tl-m","tl-l","tl-xl"]; const L=t.length; let i=L<=8?0:L<=14?1:L<=24?2:L<=36?3:4; const W=Math.max(...t.split(/\s+/).map(w=>w.length)); const b=W>=14?4:W>=12?3:W>=9?2:W>=7?1:0; return o[Math.max(i,b)]; }
+const tro='<svg viewBox="0 0 24 24"><path d="M7 3h10v4.5a5 5 0 01-4 4.9V15h3.5v2h-9v-2H11v-2.6a5 5 0 01-4-4.9zM3.5 4.5H6v3a3.4 3.4 0 01-2.5-3.2zM18 4.5h2.5v-.2A3.4 3.4 0 0118 7.5zM8 18.5h8V21H8z"/></svg>';
+function card(f){ const osc=f.o>0?`<span class="seal">${tro}${f.o}</span>`:"<span></span>"; return `<div class="vhs ${tone(f)} ${variant(f)} ${decClass(f.y)} s-${f.s}"><div class="vhs-top"><span>movieRetos</span><b>${esc(decName(f.y))}</b></div><div class="vhs-art"><span class="vhs-year">${f.y}</span></div><h3 class="vhs-title ${titleClass(f.t)}">${esc(f.t)}</h3><div class="vhs-meta">${esc(f.d)}</div><div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div><span class="sticker"><small>Nº</small>${String(f.n).padStart(3,"0")}</span></div>`; }
+const by=id=>F.find(f=>f.id===id);
+document.getElementById("a").innerHTML=card(by("az117"));
+document.getElementById("b").innerHTML=card(by("az030"));
+</script></body></html>

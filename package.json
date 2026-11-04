@@ -1,0 +1,13 @@
+{
+  "name": "movieretos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "movieRetos: el juego de películas para jugar en casa",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.157.0"
+  }
+}

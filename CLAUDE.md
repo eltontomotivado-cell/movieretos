@@ -1,0 +1,62 @@
+# movieRetos — guía del proyecto
+
+Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. Nació como una baraja imprimible de Diego Pérez (cuatro series de 128 cartas). Toda la interfaz está en español de España; los textos para el público se escriben con frases cortas y claras.
+
+## Cómo está montado
+
+- **Cloudflare Workers**, conectado a este repositorio de GitHub: cada cambio que llega a `main` se publica solo.
+- `public/`: la web. Son archivos estáticos que Cloudflare sirve gratis, sin build.
+  - `index.html`: esqueleto, metadatos y etiquetas para compartir.
+  - `style.css`: todo el diseño (tokens en `:root`, tema oscuro único a propósito).
+  - `app.js`: todo el juego, en JavaScript sin dependencias. Las vistas son funciones `VIEWS.x.body()` que devuelven HTML; las acciones van por delegación con `data-act`.
+  - `peliculas.js`: datos de las cartas (ver más abajo).
+  - `sw.js`: modo sin conexión. **Sube el número de `CACHE` cuando cambies `app.js`, `style.css` o `peliculas.js`.**
+  - `manifest.webmanifest` e `icons/`: la web se instala en el móvil como una app (PWA).
+  - `fonts/`: fuentes servidas desde el propio dominio, sin Google Fonts (licencia OFL, sacadas de Fontsource).
+- `src/worker.js`: el servidor del ranking. Solo atiende `/api/*` (`run_worker_first`).
+  - Un único Durable Object `RankingStore` con SQLite guarda torneos, duelos, estadísticas por película y pares ganador/perdedor. Procesa las peticiones de una en una, así que los contadores no se pisan.
+  - `GET /api/ranking`: estadísticas de todas las películas, una foto del ranking al empezar el día (UTC) para las flechas de «hoy» y las últimas campeonas. Tiene caché de 15 s en el borde, que se borra con cada voto.
+  - `GET /api/film/:id`: la «bestia negra» y la «víctima favorita» de una película.
+  - `POST /api/torneo`: el móvil envía el torneo entero cada vez que cambia: `{id, key, at, deck, size, duels:["w>l",…]}`. El servidor calcula la diferencia con lo guardado, aplica o deshace duelos (el botón Deshacer del juego) y responde con el puesto de la última ganadora.
+  - Antitrampas: el cuadro tiene que ser una eliminatoria real (cada película juega una vez por ronda y solo pasan las ganadoras), los tamaños son 8–512, solo quien tiene la `key` puede modificar su torneo, y hay un límite de 40 votos por minuto por conexión. La IP solo se usa resumida (hash) y nunca se guarda.
+  - Elo con K = 32 y base 1500. Al deshacer se resta el punto exacto que ese duelo transfirió (columna `k`).
+- Plan gratuito de Cloudflare: los archivos estáticos son ilimitados; Workers y Durable Objects tienen límites diarios (100.000 peticiones al día). Si algún día se superan, el ranking deja de guardar hasta las 00:00 UTC, pero el juego sigue funcionando.
+
+## Datos de las películas (`public/peliculas.js`)
+
+`const PELICULAS = [[serie, nº, título, año, dirección, óscar], …]`
+
+- Series: `az` Azul, `am` Amarilla, `ve` Verde, `ro` Rosa. Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
+- Los títulos van en español de España y en mayúsculas de frase. El número de Óscar cuenta solo los competitivos ganados.
+- **Nunca cambies el número de una carta**: los ids están guardados en el ranking. Para añadir una serie, usa un prefijo nuevo y añádelo a `SERIES` en `app.js` y a `FILM_RE` en `worker.js`.
+- Las cartas impresas originales tenían erratas (Terminator 2 de 1981, Amadeus «de Spielberg», la carta 73 azul titulada «Una mente maravillosa» siendo Ace Ventura…). Los datos de aquí ya están corregidos.
+
+## Diseño
+
+- Estética de videoclub: cada película es una carátula VHS de diseño propio, con franjas de color por década (`.dec-70`, `.dec-80`…), tres variantes (`v-diag`, `v-sun`, `v-bars`), una pegatina redonda con el número de carta en el color de la serie y un sello dorado con los Óscar. En el inicio hay una estantería de lomos que corre sola.
+- Fuentes: Big Shoulders Display (títulos), Figtree (interfaz), Courier Prime (datos), VT323 (rótulos de vídeo «▶ PLAY»), Tilt Neon (modo Neón) y Neonderthaw (logo).
+- **Sin carteles oficiales ni fotos de actores.** Tienen derechos de los estudios. Las sinopsis de las cartas impresas eran de FilmAffinity y tampoco se usan. Las descripciones nuevas las escribe Claude con la voz de Diego (directa, con gancho, sin destripes) y las revisa él.
+- Prioridad absoluta: que el juego se entienda a la primera y se juegue con pocos toques.
+
+## Modos de juego
+
+- **Batalla**: eliminatorias por votación; se vuelve a barajar en cada ronda; empates por Óscar, moneda o el votante más veterano; «entradas de cine» opcionales (lotería secreta: quien tenga la entrada de la ganadora se lleva el Óscar). Hay botón de partida rápida (16 películas de todas las series).
+- **Neón**: el título se escribe letra a letra; quien acierta gana tantos puntos como letras faltaban.
+- **Creativo**: robas carta y tiras el dado (Teatro, Neón, Vocales, Preguntas, Dibujar, Eres la estrella).
+- **Clasificación**: Global (servidor) y «Este móvil» (localStorage). Tres pestañas: Puntuación (Elo), Campeonas y Más votadas.
+
+## Pendiente (por orden de prioridad)
+
+1. Descripciones propias de cada película (botón «i» en las cintas del duelo y ficha).
+2. Imagen para compartir la campeona (canvas + Web Share con archivo).
+3. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
+4. Votación con varios móviles, con código de sala (estilo Jackbox).
+5. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
+6. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
+7. Afiliados (Amazon) en las fichas, cuando haya tráfico.
+
+## Comandos
+
+- `npm install` y después `npx wrangler dev`: la web y el ranking en local, en http://localhost:8787.
+- `npx wrangler deploy`: publica a mano (normalmente no hace falta: publica Cloudflare al hacer push).
+- `tools/`: utilidades de desarrollo (fuentes, iconos e imagen para compartir, prueba completa con Playwright). No se publican.

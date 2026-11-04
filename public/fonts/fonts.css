@@ -1,0 +1,233 @@
+/* big-shoulders-display-latin-ext-700-normal */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/big-shoulders-display-latin-ext-700-normal.woff2) format('woff2');
+}
+
+/* big-shoulders-display-latin-700-normal */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/big-shoulders-display-latin-700-normal.woff2) format('woff2');
+}
+
+/* big-shoulders-display-latin-ext-800-normal */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(/fonts/big-shoulders-display-latin-ext-800-normal.woff2) format('woff2');
+}
+
+/* big-shoulders-display-latin-800-normal */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(/fonts/big-shoulders-display-latin-800-normal.woff2) format('woff2');
+}
+
+/* big-shoulders-display-latin-ext-900-normal */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url(/fonts/big-shoulders-display-latin-ext-900-normal.woff2) format('woff2');
+}
+
+/* big-shoulders-display-latin-900-normal */
+@font-face {
+  font-family: 'Big Shoulders Display';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url(/fonts/big-shoulders-display-latin-900-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-ext-400-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/figtree-latin-ext-400-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-400-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/figtree-latin-400-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-ext-500-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(/fonts/figtree-latin-ext-500-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-500-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(/fonts/figtree-latin-500-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-ext-600-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(/fonts/figtree-latin-ext-600-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-600-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(/fonts/figtree-latin-600-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-ext-700-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/figtree-latin-ext-700-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-700-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/figtree-latin-700-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-ext-800-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(/fonts/figtree-latin-ext-800-normal.woff2) format('woff2');
+}
+
+/* figtree-latin-800-normal */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(/fonts/figtree-latin-800-normal.woff2) format('woff2');
+}
+
+/* courier-prime-latin-ext-400-normal */
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/courier-prime-latin-ext-400-normal.woff2) format('woff2');
+}
+
+/* courier-prime-latin-400-normal */
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/courier-prime-latin-400-normal.woff2) format('woff2');
+}
+
+/* courier-prime-latin-ext-700-normal */
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/courier-prime-latin-ext-700-normal.woff2) format('woff2');
+}
+
+/* courier-prime-latin-700-normal */
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/courier-prime-latin-700-normal.woff2) format('woff2');
+}
+
+/* neonderthaw-latin-ext-400-normal */
+@font-face {
+  font-family: 'Neonderthaw';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/neonderthaw-latin-ext-400-normal.woff2) format('woff2');
+}
+
+/* neonderthaw-latin-400-normal */
+@font-face {
+  font-family: 'Neonderthaw';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/neonderthaw-latin-400-normal.woff2) format('woff2');
+}
+
+/* vt323-latin-ext-400-normal */
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/vt323-latin-ext-400-normal.woff2) format('woff2');
+}
+
+/* vt323-latin-400-normal */
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/vt323-latin-400-normal.woff2) format('woff2');
+}
+
+/* tilt-neon-latin-ext-400-normal */
+@font-face {
+  font-family: 'Tilt Neon';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/tilt-neon-latin-ext-400-normal.woff2) format('woff2');
+}
+
+/* tilt-neon-latin-400-normal */
+@font-face {
+  font-family: 'Tilt Neon';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(/fonts/tilt-neon-latin-400-normal.woff2) format('woff2');
+}

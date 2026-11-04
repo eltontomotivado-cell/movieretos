@@ -1,0 +1,282 @@
+// movieRetos — servidor del ranking global.
+// Los archivos de /public los sirve Cloudflare directamente (gratis, sin pasar por aquí).
+// Este Worker solo atiende /api/*. Todo el ranking vive en un único Durable Object
+// con base de datos SQLite, que procesa las peticiones de una en una: así los
+// contadores nunca se pisan aunque jueguen muchas personas a la vez.
+
+import { DurableObject } from "cloudflare:workers";
+
+const FILM_RE = /^(az|am|ve|ro)(\d{3})$/;
+const SIZES = new Set([8, 16, 32, 64, 128, 256, 512]);
+const TORNEO_RE = /^t[a-z0-9]{8,32}$/;
+const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
+const K = 32;               // factor Elo
+const BASE = 1500;          // puntuación inicial
+const MAX_BODY = 16 * 1024; // un torneo de 512 películas ocupa ~7 KB
+
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra },
+  });
+}
+const isFilm = id => {
+  const m = FILM_RE.exec(id);
+  return !!m && +m[2] >= 1 && +m[2] <= 128;
+};
+const today = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- Worker: enruta /api/* al Durable Object ---------- */
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    const stub = env.RANKING.get(env.RANKING.idFromName("global"));
+
+    if (request.method === "GET" && url.pathname === "/api/ranking") {
+      // Caché de 15 s en el borde: miles de visitas leen el ranking con una sola consulta.
+      const cache = caches.default;
+      const key = new Request(url.origin + "/api/ranking", { method: "GET" });
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = await stub.fetch("https://do/ranking");
+      const out = new Response(res.body, res);
+      out.headers.set("cache-control", "public, max-age=15");
+      ctx.waitUntil(cache.put(key, out.clone()));
+      return out;
+    }
+    if (request.method === "GET" && url.pathname.startsWith("/api/film/")) {
+      const id = url.pathname.slice("/api/film/".length);
+      if (!isFilm(id)) return json({ error: "Película desconocida" }, 404);
+      return stub.fetch("https://do/film?id=" + id);
+    }
+    if (request.method === "POST" && url.pathname === "/api/torneo") {
+      const len = +(request.headers.get("content-length") || 0);
+      if (len > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
+      const body = await request.text();
+      if (body.length > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
+      // Para limitar abusos se usa un resumen de la IP; la IP en sí no se guarda.
+      const ip = request.headers.get("cf-connecting-ip") || "0";
+      const ipHash = await sha256(ip + "|movieretos");
+      const res = await stub.fetch("https://do/torneo", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
+      // Un voto nuevo: se borra la copia del ranking en caché para que se vea al momento.
+      if (res.ok) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/ranking", { method: "GET" })));
+      return res;
+    }
+    return json({ error: "No encontrado" }, 404);
+  },
+};
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ---------- Validación: el torneo tiene que ser un cuadro de eliminatorias real ---------- */
+function checkBracket(size, duels) {
+  if (!SIZES.has(size)) return "Tamaño no válido";
+  if (!Array.isArray(duels) || duels.length > size - 1) return "Demasiados duelos";
+  const parsed = [];
+  for (const d of duels) {
+    if (typeof d !== "string") return "Duelo no válido";
+    const p = d.split(">");
+    if (p.length !== 2 || !isFilm(p[0]) || !isFilm(p[1]) || p[0] === p[1]) return "Duelo no válido";
+    parsed.push(p);
+  }
+  // Ronda a ronda: cada película juega una sola vez por ronda, y en las rondas
+  // siguientes solo juegan las que ganaron en la anterior.
+  let i = 0, roundSize = size, alive = null;
+  while (i < parsed.length) {
+    const nDuels = roundSize / 2;
+    const seen = new Set(), winners = new Set();
+    for (let j = 0; j < nDuels && i < parsed.length; j++, i++) {
+      const [w, l] = parsed[i];
+      if (seen.has(w) || seen.has(l)) return "Una película no puede jugar dos veces en la misma ronda";
+      if (alive && (!alive.has(w) || !alive.has(l))) return "Juega una película ya eliminada";
+      seen.add(w); seen.add(l); winners.add(w);
+    }
+    alive = winners;
+    roundSize = nDuels;
+  }
+  return null;
+}
+
+/* ---------- Durable Object: el ranking ---------- */
+export class RankingStore extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.hits = new Map(); // límite de peticiones por IP (en memoria)
+    ctx.blockConcurrencyWhile(async () => this.init());
+  }
+
+  init() {
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS torneos (id TEXT PRIMARY KEY, keyhash TEXT NOT NULL, at INTEGER, upd INTEGER,
+        deck TEXT, size INTEGER, n INTEGER DEFAULT 0, champ TEXT, runner TEXT, done INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS torneos_done ON torneos(done, upd);
+      CREATE TABLE IF NOT EXISTS duelos (torneo TEXT NOT NULL, idx INTEGER NOT NULL, w TEXT NOT NULL, l TEXT NOT NULL,
+        k REAL NOT NULL, PRIMARY KEY (torneo, idx));
+      CREATE TABLE IF NOT EXISTS stats (id TEXT PRIMARY KEY, elo REAL, w INTEGER, l INTEGER, titles INTEGER, finals INTEGER);
+      CREATE TABLE IF NOT EXISTS pairs (w TEXT NOT NULL, l TEXT NOT NULL, c INTEGER NOT NULL, PRIMARY KEY (w, l));
+      CREATE INDEX IF NOT EXISTS pairs_l ON pairs(l, c);
+      CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+    `);
+    this.stats = new Map();
+    for (const r of this.sql.exec("SELECT id, elo, w, l, titles, finals FROM stats")) this.stats.set(r.id, { ...r });
+    const m = {};
+    for (const r of this.sql.exec("SELECT k, v FROM meta")) m[r.k] = r.v;
+    this.totals = { duels: +(m.duels || 0), done: +(m.done || 0), torneos: +(m.torneos || 0) };
+    this.updated = +(m.updated || 0);
+    this.snapDate = m.snapDate || "";
+    this.snap = m.snap ? JSON.parse(m.snap) : [];
+  }
+
+  s(id) {
+    let s = this.stats.get(id);
+    if (!s) { s = { id, elo: BASE, w: 0, l: 0, titles: 0, finals: 0 }; this.stats.set(id, s); }
+    return s;
+  }
+  saveStat(s) {
+    this.sql.exec("INSERT INTO stats (id, elo, w, l, titles, finals) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET elo=excluded.elo, w=excluded.w, l=excluded.l, titles=excluded.titles, finals=excluded.finals",
+      s.id, s.elo, s.w, s.l, s.titles, s.finals);
+  }
+  setMeta(k, v) { this.sql.exec("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v)); }
+  saveTotals() {
+    this.setMeta("duels", this.totals.duels); this.setMeta("done", this.totals.done);
+    this.setMeta("torneos", this.totals.torneos); this.setMeta("updated", this.updated);
+  }
+  filmsArray(map) {
+    const out = [];
+    for (const s of map.values()) if (s.w + s.l > 0) out.push([s.id, Math.round(s.elo * 10) / 10, s.w, s.l, s.titles, s.finals]);
+    return out;
+  }
+  // Foto del ranking al empezar cada día (UTC), para las flechas de «hoy».
+  rollDay() {
+    const d = today();
+    if (this.snapDate === d) return;
+    this.snap = this.filmsArray(this.stats);
+    this.snapDate = d;
+    this.setMeta("snapDate", d);
+    this.setMeta("snap", JSON.stringify(this.snap));
+  }
+  eloPos(id) {
+    const arr = [...this.stats.values()].filter(s => s.w + s.l > 0).sort((a, b) => b.elo - a.elo || b.w - a.w);
+    return arr.findIndex(s => s.id === id);
+  }
+  rateLimited(ip) {
+    const now = Date.now();
+    const list = (this.hits.get(ip) || []).filter(t => now - t < 60000);
+    list.push(now);
+    this.hits.set(ip, list);
+    if (this.hits.size > 5000) this.hits.clear();
+    return list.length > 40; // más de 40 votos por minuto desde la misma conexión: sospechoso
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    this.rollDay();
+    if (url.pathname === "/ranking") return this.getRanking();
+    if (url.pathname === "/film") return this.getFilm(url.searchParams.get("id"));
+    if (url.pathname === "/torneo") return this.postTorneo(request);
+    return json({ error: "No encontrado" }, 404);
+  }
+
+  getRanking() {
+    const champs = [...this.sql.exec("SELECT champ, size, deck, upd FROM torneos WHERE done = 1 ORDER BY upd DESC LIMIT 10")]
+      .map(r => [r.champ, r.size, r.deck, r.upd]);
+    return json({
+      v: 1, updated: this.updated, totals: this.totals,
+      films: this.filmsArray(this.stats),
+      day: { date: this.snapDate, films: this.snap },
+      champs,
+    });
+  }
+
+  getFilm(id) {
+    if (!isFilm(id)) return json({ error: "Película desconocida" }, 404);
+    const s = this.stats.get(id) || null;
+    const nem = [...this.sql.exec("SELECT w AS id, c FROM pairs WHERE l = ? ORDER BY c DESC LIMIT 1", id)][0] || null;
+    const vic = [...this.sql.exec("SELECT l AS id, c FROM pairs WHERE w = ? ORDER BY c DESC LIMIT 1", id)][0] || null;
+    return json({ id, stats: s, nemesis: nem, victim: vic, pos: s ? this.eloPos(id) : -1 });
+  }
+
+  async postTorneo(request) {
+    const ip = request.headers.get("x-ip") || "0";
+    if (this.rateLimited(ip)) return json({ error: "Demasiados votos seguidos. Respira y sigue en un minuto." }, 429);
+    let b;
+    try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    if (!b || typeof b !== "object") return json({ error: "Datos no válidos" }, 400);
+    const id = String(b.id || ""), key = String(b.key || "");
+    if (!TORNEO_RE.test(id) || !KEY_RE.test(key)) return json({ error: "Identificador no válido" }, 400);
+    const size = +b.size;
+    const duels = Array.isArray(b.duels) ? b.duels : [];
+    const err = checkBracket(size, duels);
+    if (err) return json({ error: err }, 422);
+    const deck = String(b.deck || "").slice(0, 16).replace(/[^a-z+]/g, "");
+    const now = Date.now();
+    const at = Math.min(+b.at || now, now);
+    const keyhash = await sha256(key);
+
+    const row = [...this.sql.exec("SELECT keyhash, size, n, champ, runner, done FROM torneos WHERE id = ?", id)][0];
+    if (row && row.keyhash !== keyhash) return json({ error: "Este torneo es de otra persona" }, 403);
+    if (row && row.size !== size) return json({ error: "No se puede cambiar el tamaño" }, 422);
+
+    // Duelos ya guardados de este torneo
+    const old = [...this.sql.exec("SELECT idx, w, l, k FROM duelos WHERE torneo = ? ORDER BY idx", id)];
+    let common = 0;
+    while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
+
+    const lastWinner = duels.length ? duels[duels.length - 1].split(">")[0] : null;
+    const before = lastWinner ? this.eloPos(lastWinner) : -1;
+    const touched = new Map();
+    const touch = s => touched.set(s.id, s);
+
+    // 1) Deshacer lo que ya no está (botón «Deshacer» del juego)
+    if (row && row.done) {
+      const c = this.s(row.champ); c.titles--; c.finals--; touch(c);
+      if (row.runner) { const r = this.s(row.runner); r.finals--; touch(r); }
+      this.totals.done--;
+    }
+    for (let i = old.length - 1; i >= common; i--) {
+      const d = old[i];
+      const W = this.s(d.w), L = this.s(d.l);
+      W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
+      this.sql.exec("UPDATE pairs SET c = c - 1 WHERE w = ? AND l = ?", d.w, d.l);
+      this.sql.exec("DELETE FROM duelos WHERE torneo = ? AND idx = ?", id, d.idx);
+      this.totals.duels--;
+    }
+    // 2) Aplicar los duelos nuevos
+    for (let i = common; i < duels.length; i++) {
+      const [w, l] = duels[i].split(">");
+      const W = this.s(w), L = this.s(l);
+      const ew = 1 / (1 + Math.pow(10, (L.elo - W.elo) / 400));
+      const k = K * (1 - ew);
+      W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
+      this.sql.exec("INSERT INTO duelos (torneo, idx, w, l, k) VALUES (?,?,?,?,?)", id, i, w, l, k);
+      this.sql.exec("INSERT INTO pairs (w, l, c) VALUES (?,?,1) ON CONFLICT(w, l) DO UPDATE SET c = c + 1", w, l);
+      this.totals.duels++;
+    }
+    // 3) ¿Torneo terminado?
+    const done = duels.length === size - 1 && duels.length > 0;
+    let champ = null, runner = null;
+    if (done) {
+      const [w, l] = duels[duels.length - 1].split(">");
+      champ = w; runner = l;
+      const c = this.s(champ); c.titles++; c.finals++; touch(c);
+      const r = this.s(runner); r.finals++; touch(r);
+      this.totals.done++;
+    }
+    if (!row) this.totals.torneos++;
+    this.sql.exec(`INSERT INTO torneos (id, keyhash, at, upd, deck, size, n, champ, runner, done) VALUES (?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET upd=excluded.upd, n=excluded.n, champ=excluded.champ, runner=excluded.runner, done=excluded.done`,
+      id, keyhash, at, now, deck, size, duels.length, champ, runner, done ? 1 : 0);
+    for (const s of touched.values()) this.saveStat(s);
+    this.updated = now;
+    this.saveTotals();
+
+    const after = lastWinner ? this.eloPos(lastWinner) : -1;
+    const total = [...this.stats.values()].filter(s => s.w + s.l > 0).length;
+    return json({ ok: true, n: duels.length, last: lastWinner ? { id: lastWinner, prev: before, pos: after, total } : null });
+  }
+}

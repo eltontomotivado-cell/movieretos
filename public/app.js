@@ -1,0 +1,1099 @@
+
+(function(){
+"use strict";
+
+/* ================= Datos ================= */
+const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
+const FILMS = RAW.map(([s,n,t,y,d,o]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o}));
+const BY_ID = Object.create(null);
+FILMS.forEach(f => { BY_ID[f.id] = f; });
+const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa"};
+const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
+const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
+const NUM_WORD = {1:"una",2:"dos",3:"tres",4:"cuatro",5:"cinco",6:"seis"};
+function normSeries(v){
+  if(Array.isArray(v)){ const a = SERIES_KEYS.filter(k => v.includes(k)); return a.length ? a : SERIES_KEYS.slice(); }
+  if(typeof v === "string" && v.includes("+")) return normSeries(v.split("+"));
+  if(!v || v === "all") return SERIES_KEYS.slice();
+  return SERIES_KEYS.includes(v) ? [v] : SERIES_KEYS.slice();
+}
+function deckIds(v){ const set = normSeries(v); return FILMS.filter(f => set.includes(f.s)).map(f => f.id); }
+function deckName(v){
+  const set = normSeries(v);
+  if(set.length === SERIES_KEYS.length) return SERIES_KEYS.length === 2 ? "Las dos series" : "Todas las series";
+  if(set.length === 1) return SERIES[set[0]];
+  return set.map(k => SERIES[k].replace("Serie ","")).join(" + ");
+}
+function deckCode(v){ return normSeries(v).join("+"); }
+function toggleSeries(cur, k){
+  if(k === "all") return SERIES_KEYS.slice();
+  const set = normSeries(cur);
+  if(set.includes(k)) return set.length > 1 ? set.filter(x => x !== k) : set;
+  return SERIES_KEYS.filter(x => x === k || set.includes(x));
+}
+function seriesPicker(sel, act){
+  const set = normSeries(sel);
+  const n = deckIds(set).length;
+  return `<div class="decks">${SERIES_KEYS.map(k => `<button class="deck s-${k}" data-act="${act}" data-v="${k}" aria-pressed="${set.includes(k)}"><div class="sw"></div><b>${esc(SERIES[k])}</b><span>${COUNT[k]} cartas</span></button>`).join("")}</div>
+    <p class="hint" style="margin-top:8px">${n} películas en el mazo${set.length < SERIES_KEYS.length ? ` · <button class="link" data-act="${act}" data-v="all">Usar todas</button>` : ""}</p>`;
+}
+const SIZES = [8,16,32,64,128,256,512];
+const SECS_PER_DUEL = 20;
+
+/* ================= Utilidades ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function rnd(n){ try{ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%n; }catch(e){ return Math.floor(Math.random()*n); } }
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function uid(){ return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function lsGet(k, d){ try{ const v=localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+const reduceMotion = () => { try{ return matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){ return false; } };
+function ago(ms){
+  const s = Math.max(0, Math.round((Date.now()-ms)/1000));
+  if(s < 60) return "hace un momento";
+  const m = Math.round(s/60); if(m < 60) return "hace " + m + " min";
+  const h = Math.round(m/60); if(h < 24) return "hace " + h + " h";
+  const d = Math.round(h/24); return d === 1 ? "ayer" : "hace " + d + " días";
+}
+function dateShort(ms){ try{ return new Date(ms).toLocaleDateString("es-ES",{day:"numeric",month:"short"}); }catch(e){ return ""; } }
+function roundName(n){ return ({2:"Final",4:"Semifinales",8:"Cuartos de final",16:"Octavos de final",32:"Dieciseisavos",64:"Treintaidosavos"})[n] || ("Ronda de " + n); }
+function roundShort(n){ return ({2:"Final",4:"Semifinal",8:"Cuartos",16:"Octavos",32:"Dieciseisavos",64:"Treintaidosavos"})[n] || ("Ronda de " + n); }
+function minutes(size){ const m = Math.max(1, Math.round((size-1)*SECS_PER_DUEL/60)); return m < 60 ? "≈ " + m + " min" : "≈ " + (Math.round(m/6)/10).toString().replace(".",",") + " h"; }
+
+/* ================= Iconos ================= */
+const I = {
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chev:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>',
+  scale:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z"/></svg>',
+  trophy:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4.5a5 5 0 01-4 4.9V15h3.5v2h-9v-2H11v-2.6a5 5 0 01-4-4.9zM3.5 4.5H6v3a3.4 3.4 0 01-2.5-3.2zM18 4.5h2.5v-.2A3.4 3.4 0 0118 7.5zM8 18.5h8V21H8z"/></svg>',
+  coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>',
+  elder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M8 21v-6l-2-1 2-5h8l2 5-2 1v6"/></svg>',
+  vs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l3.5 9L10 5M20 6.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.3 0 3.2 6.3 1.8 6.3 5.2 0 1.5-1.4 2.5-3.3 2.5-1.4 0-2.6-.6-3.2-1.6"/><path d="M4 19h16" opacity=".5"/></svg>',
+  dice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  podium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg>'
+};
+const FACES = [
+  {k:"teatro", n:"Teatro", r:"1, 2, 3… ¡acción! Haz mímica hasta que adivinen la película. Puedes recrear escenas, pero sin decir nombres propios.",
+   ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10v6a5 5 0 01-10 0z"/><path d="M6 8h.01M10 8h.01M6 11.5c1.2 1 2.8 1 4 0"/><path d="M13 9h8v5a5 5 0 01-9.6 2"/><path d="M15 12h.01M19 12h.01M15.5 16c1-.8 2-.8 3 0"/></svg>'},
+  {k:"neon", n:"Neón", r:"Escribe el título de la película en el aire con el dedo. Despacio, que es un cartel luminoso.",
+   ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V4.5a1.5 1.5 0 013 0V10"/><path d="M12 10V9a1.5 1.5 0 013 0v1.5M15 10.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-4.6-2.2L4 15.6a1.5 1.5 0 012.2-2L9 16"/><path d="M4 4l1.5 1.5M2.5 8.5h2M7 1.5v2"/></svg>'},
+  {k:"vocales", n:"Vocales", r:"Describe la película usando una sola vocal para todo. Con la i: «isti pilicili si triti di in…». Sin nombres propios.",
+   ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9v6M14.5 12a2.5 2.5 0 10-5 0 2.5 2.5 0 005 0z"/></svg>'},
+  {k:"preguntas", n:"Preguntas", r:"Los demás tienen 3 preguntas de sí o no cada uno. Pueden resolver cuando quieran, pero quien falle queda eliminado de esta carta.",
+   ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 015 .8c0 1.8-2.5 2.2-2.5 4M12 17h.01"/></svg>'},
+  {k:"dibujar", n:"Dibujar", r:"Dibuja la película en un papel. No valen letras ni números.",
+   ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>'},
+  {k:"estrella", n:"Eres la estrella", r:"Elige tú la prueba que prefieras.",
+   ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/></svg>'}
+];
+
+/* ================= Carta ================= */
+function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
+function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
+function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
+function tone(f){ return ((f.n * 7 + (f.s === "am" ? 3 : 0)) % 5) < 3 ? "t-dark" : "t-cream"; }
+function titleClass(t){
+  const order = ["tl-xs","tl-s","tl-m","tl-l","tl-xl"];
+  const L = t.length; let i = L<=8?0:L<=14?1:L<=24?2:L<=36?3:4;
+  const W = Math.max(...t.split(/\s+/).map(w => w.length));
+  const byWord = W>=14?4:W>=12?3:W>=9?2:W>=7?1:0;
+  return order[Math.max(i, byWord)];
+}
+function cardHTML(f, extra){
+  const osc = f.o > 0 ? `<span class="seal" title="${f.o} Óscar">${I.trophy}${f.o}</span>` : "<span></span>";
+  return `<div class="vhs ${tone(f)} ${variant(f)} ${decClass(f.y)} s-${f.s} ${extra||""}">
+    <div class="vhs-top"><span>movieRetos</span><b>${esc(decName(f.y))}</b></div>
+    <div class="vhs-art" aria-hidden="true"><span class="vhs-year">${f.y}</span></div>
+    <h3 class="vhs-title ${titleClass(f.t)}">${esc(f.t)}</h3>
+    <div class="vhs-meta">${esc(f.d)}</div>
+    <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
+    <span class="sticker" aria-hidden="true"><small>Nº</small>${String(f.n).padStart(3,"0")}</span>
+  </div>`;
+}
+function spineHTML(f){
+  return `<button class="spine ${tone(f)} ${decClass(f.y)} s-${f.s}" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}"><span class="sp-band"></span><span class="sp-t">${esc(f.t)}</span><span class="sp-n"></span></button>`;
+}
+
+/* Estantería del videoclub: se construye una vez y sigue corriendo entre pantallas */
+const SHELF_T0 = performance.now();
+let shelfEl = null;
+function getShelf(){
+  if(!shelfEl){
+    const ids = shuffle(FILMS.map(f => f.id));
+    const rowA = ids.slice(0, 36), rowB = ids.slice(36, 72);
+    const row = list => { const h = list.map(id => spineHTML(BY_ID[id])).join(""); return `<div class="shelf-row"><div class="track">${h}${h}</div></div>`; };
+    const wrap = document.createElement("div");
+    wrap.className = "shelf"; wrap.setAttribute("aria-label", "Estantería de películas");
+    wrap.innerHTML = row(rowA) + row(rowB);
+    shelfEl = wrap;
+  }
+  const t = (performance.now() - SHELF_T0)/1000;
+  const tr = shelfEl.querySelectorAll(".track");
+  if(tr[0]) tr[0].style.animationDelay = (-(t % 120)) + "s";
+  if(tr[1]) tr[1].style.animationDelay = (-(t % 150)) + "s";
+  return shelfEl;
+}
+setInterval(() => {
+  if(S.view !== "home" || !shelfEl || reduceMotion() || document.hidden) return;
+  const sp = shelfEl.querySelectorAll(".spine:not(.out)");
+  if(!sp.length) return;
+  const el = sp[rnd(sp.length)];
+  el.classList.add("out");
+  setTimeout(() => el.classList.remove("out"), 1700);
+}, 900);
+
+/* ================= Estado ================= */
+const S = {
+  view: "home",
+  setup: lsGet("mr.setup", {deck:"all", size:16, tickets:false, players:["",""]}),
+  install: null,
+  game: null,
+  cr: null,
+  crSetup: lsGet("mr.crsetup", {deck:"all", time:60, penalty:false, players:["",""]}),
+  rank: {scope:null, tab:"elo", serie:"all"},
+  ne: null,
+  neSetup: lsGet("mr.nesetup", {deck:"all", rounds:10, speed:650, players:["",""]}),
+  busy: false
+};
+if(!Array.isArray(S.setup.players) || S.setup.players.length < 2) S.setup.players = ["",""];
+if(!Array.isArray(S.crSetup.players) || S.crSetup.players.length < 2) S.crSetup.players = ["",""];
+if(!Array.isArray(S.neSetup.players) || S.neSetup.players.length < 2) S.neSetup.players = ["",""];
+
+/* ================= Almacenamiento: este móvil + ranking global ================= */
+let LOCAL = lsGet("mr.torneos", []);
+if(!Array.isArray(LOCAL)) LOCAL = [];
+let dataVersion = 0;
+const NET = { state:"connecting", data:lsGet("mr.rk", null), offline:false };
+
+function saveLocalDoc(doc){
+  const i = LOCAL.findIndex(d => d.id === doc.id);
+  if(i >= 0) LOCAL[i] = doc; else LOCAL.push(doc);
+  if(LOCAL.length > 300) LOCAL = LOCAL.slice(-300);
+  lsSet("mr.torneos", LOCAL);
+}
+
+/* Cola de envíos al ranking global. Se guarda en el móvil: si no hay conexión,
+   la partida se sube sola cuando vuelva. */
+let pending = lsGet("mr.pending", {});
+if(!pending || typeof pending !== "object" || Array.isArray(pending)) pending = {};
+let writing = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function queueGlobal(doc){ pending[doc.id] = doc; lsSet("mr.pending", pending); flush(); }
+async function flush(){
+  if(writing) return;
+  writing = true;
+  try{
+    for(let tries = 0; tries < 50; tries++){
+      const ids = Object.keys(pending); if(!ids.length) break;
+      const id = ids[0], doc = pending[id];
+      let res;
+      try{
+        res = await fetch("/api/torneo", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(doc)});
+      }catch(e){ NET.offline = true; refreshStatus(); break; }
+      NET.offline = false;
+      if(res.status === 429){ await sleep(6000); continue; }
+      if(pending[id] === doc){ delete pending[id]; lsSet("mr.pending", pending); }
+      if(res.ok){
+        const r = await res.json().catch(() => null);
+        if(r && r.last && doc.announce && !Object.keys(pending).length) announceMove(r.last);
+        refreshRankingSoon();
+      }
+    }
+  }finally{ writing = false; }
+}
+window.addEventListener("online", () => flush());
+function announceMove(m){
+  if(S.view !== "duel" && S.view !== "champ") return;
+  const f = BY_ID[m.id]; if(!f) return;
+  const t = esc(f.t);
+  if(m.pos >= 0 && m.prev >= 0 && m.pos < m.prev) toast(`${t} sube al puesto ${m.pos+1} <span class="up">▲${m.prev-m.pos}</span>`, true);
+  else if(m.pos >= 0 && m.prev < 0 && m.pos < 10 && m.total >= 12) toast(`${t} entra en la clasificación: puesto ${m.pos+1}`, true);
+}
+
+async function fetchRanking(){
+  try{
+    const r = await fetch("/api/ranking");
+    if(!r.ok) throw new Error(String(r.status));
+    const d = await r.json();
+    if(!d || !Array.isArray(d.films)) throw new Error("datos");
+    NET.data = d; NET.state = "live"; lsSet("mr.rk", d); bump();
+  }catch(e){ NET.state = NET.data ? "stale" : "error"; }
+  refreshStatus();
+}
+let refreshT = null;
+function refreshRankingSoon(){ clearTimeout(refreshT); refreshT = setTimeout(fetchRanking, 1200); }
+setInterval(() => { if(!document.hidden && (S.view === "home" || S.view === "ranking")) fetchRanking(); }, 30000);
+
+function validDoc(d){
+  if(!d || typeof d !== "object") return null;
+  const duels = Array.isArray(d.duels) ? d.duels.filter(x => typeof x === "string" && /^(az|am|ve|ro)\d{3}>(az|am|ve|ro)\d{3}$/.test(x) && (() => { const p=x.split(">"); return BY_ID[p[0]] && BY_ID[p[1]] && p[0]!==p[1]; })()) : [];
+  return {id:String(d.id||""), at:+d.at||0, upd:+d.upd||+d.at||0, deck:d.deck, size:+d.size||0, duels, champ: BY_ID[d.champ] ? d.champ : null, done: !!d.done && !!BY_ID[d.champ]};
+}
+
+/* ================= Estadísticas ================= */
+function computeStats(docs, excludeId){
+  const st = new Map(); let nd = 0, nt = 0, last = 0;
+  const get = id => { let s = st.get(id); if(!s){ s = {id, elo:1500, w:0, l:0, titles:0, finals:0, beat:{}, lost:{}}; st.set(id, s); } return s; };
+  const sorted = docs.filter(d => d.id !== excludeId).sort((a,b) => a.at - b.at);
+  for(const d of sorted){
+    for(const du of d.duels){
+      const [w, l] = du.split(">");
+      const W = get(w), L = get(l);
+      const ew = 1/(1+Math.pow(10,(L.elo-W.elo)/400));
+      const k = 32*(1-ew);
+      W.elo += k; L.elo -= k; W.w++; L.l++;
+      W.beat[l] = (W.beat[l]||0)+1; L.lost[w] = (L.lost[w]||0)+1; nd++;
+    }
+    if(d.done){
+      nt++;
+      get(d.champ).titles++; get(d.champ).finals++;
+      const lastDuel = d.duels[d.duels.length-1];
+      if(lastDuel){ const ru = lastDuel.split(">")[1]; if(ru !== d.champ) get(ru).finals++; }
+    }
+    last = Math.max(last, d.upd||d.at);
+  }
+  return {st, nd, nt, last};
+}
+function netStats(rows){
+  const st = new Map();
+  if(Array.isArray(rows)) for(const r of rows){
+    if(Array.isArray(r) && BY_ID[r[0]]) st.set(r[0], {id:r[0], elo:+r[1]||1500, w:+r[2]||0, l:+r[3]||0, titles:+r[4]||0, finals:+r[5]||0});
+  }
+  return st;
+}
+function buildLists(stats, serie){
+  const arr = [...stats.st.values()].filter(s => serie === "all" || BY_ID[s.id].s === serie);
+  const wr = s => s.w/((s.w+s.l)||1);
+  return {
+    elo: arr.filter(s => s.w+s.l > 0).sort((a,b) => b.elo-a.elo || b.w-a.w),
+    champ: arr.filter(s => s.titles > 0).sort((a,b) => b.titles-a.titles || b.finals-a.finals || b.elo-a.elo),
+    votes: arr.filter(s => s.w > 0).sort((a,b) => b.w-a.w || wr(b)-wr(a) || b.elo-a.elo)
+  };
+}
+function movesOf(lists, base){
+  const moves = {};
+  for(const t of ["elo","champ","votes"]){
+    const bpos = {}; const has = base && base[t].length;
+    if(has) base[t].forEach((s,i) => { bpos[s.id] = i; });
+    moves[t] = {};
+    lists[t].forEach((s,i) => { moves[t][s.id] = has ? (s.id in bpos ? bpos[s.id]-i : "new") : 0; });
+  }
+  return moves;
+}
+const rankCache = new Map();
+function rankData(scope, serie){
+  const key = scope + "|" + serie + "|" + dataVersion;
+  if(rankCache.has(key)) return rankCache.get(key);
+  let out;
+  if(scope === "global"){
+    const D = NET.data || {};
+    const t = D.totals || {};
+    const stats = {st:netStats(D.films), nd:+t.duels||0, nt:+t.done||0, last:+D.updated||0};
+    const lists = buildLists(stats, serie);
+    const base = D.day && Array.isArray(D.day.films) ? buildLists({st:netStats(D.day.films)}, serie) : null;
+    const champs = (Array.isArray(D.champs) ? D.champs : []).filter(c => Array.isArray(c) && BY_ID[c[0]]).map(c => ({champ:c[0], size:+c[1]||0, upd:+c[3]||0}));
+    out = {stats, lists, moves:movesOf(lists, base), champs, sinceLabel:"hoy"};
+  }else{
+    const docs = LOCAL.map(validDoc).filter(Boolean);
+    const stats = computeStats(docs);
+    const lists = buildLists(stats, serie);
+    let latest = null; for(const d of docs){ if(d.duels.length && (!latest || (d.upd||0) > (latest.upd||0))) latest = d; }
+    const base = latest ? buildLists(computeStats(docs, latest.id), serie) : null;
+    const champs = docs.filter(d => d.done).sort((a,b) => (b.upd||0)-(a.upd||0));
+    out = {stats, lists, moves:movesOf(lists, base), champs, sinceLabel:"última partida"};
+  }
+  if(rankCache.size > 30) rankCache.clear();
+  rankCache.set(key, out);
+  return out;
+}
+function globalOk(){ return !!NET.data; }
+function defaultScope(){ return globalOk() ? "global" : "local"; }
+function curScope(){ const s = S.rank.scope; if(s === "global" && !globalOk()) return "local"; return s || defaultScope(); }
+function bump(){ dataVersion++; }
+
+/* ================= Conexión al ranking global ================= */
+function connectGlobal(){ fetchRanking(); flush(); }
+function statusInfo(){
+  const n = Object.keys(pending).length;
+  if(NET.offline && n) return {cls:"warn", txt:`Sin conexión · ${n} ${n===1?"partida pendiente":"partidas pendientes"} de subir`};
+  if(NET.state === "live") return {cls:"live", txt:"Ranking global en directo"};
+  if(NET.state === "connecting") return {cls:"warn", txt:"Conectando con el ranking global…"};
+  if(NET.state === "stale") return {cls:"warn", txt:"Sin conexión · último ranking guardado"};
+  return {cls:"warn", txt:"Sin conexión con el ranking global"};
+}
+let statusTimer = null;
+function refreshStatus(){
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    if(S.view === "home" || S.view === "ranking") render(true);
+    else if(S.view === "champ"){ const el = $("#saved-line"); if(el) el.textContent = savedLine(); }
+  }, 60);
+}
+
+/* ================= Navegación y render ================= */
+const VIEWS = {};
+function go(view){
+  const cf = document.getElementById("confetti"); if(cf) cf.remove();
+  S.view = view;
+  if(view === "ranking"){ if(location.hash !== "#ranking") history.replaceState(null, "", "#ranking"); }
+  else if(view === "reglas"){ if(location.hash !== "#reglas") history.replaceState(null, "", "#reglas"); }
+  else if(location.hash) history.replaceState(null, "", location.pathname + location.search);
+  keepAwake(view === "duel" || view === "cr" || view === "ne");
+  render();
+}
+function render(soft){
+  const v = VIEWS[S.view] || VIEWS.home;
+  const main = $("#view");
+  const scroll = soft ? main.scrollTop : 0;
+  $("#topbar").innerHTML = v.top ? v.top() : "";
+  main.className = v.fixed ? "fixed" : "";
+  main.innerHTML = v.body();
+  main.scrollTop = scroll;
+  if(v.mount) v.mount();
+}
+function topBack(title, sub, act){
+  return `<button class="icon-btn" data-act="${act||"home"}" aria-label="Volver">${I.back}</button>
+    <h1 class="tb-title">${sub ? `<span class="tb-sub">${esc(sub)}</span>` : ""}${esc(title)}</h1>`;
+}
+
+/* ---------- Inicio ---------- */
+VIEWS.home = {
+  top: () => "",
+  body(){
+    const g = lsGet("mr.current", null);
+    const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
+    const scope = defaultScope();
+    const rd = rankData(scope, "all");
+    const top = rd.lists.elo.slice(0,3);
+    const st = statusInfo();
+    let podium;
+    if(top.length){
+      const order = [top[1], top[0], top[2]];
+      podium = `<div class="podium">${order.map((s,i) => s ? `<div class="pod"><span class="pod-title">${esc(BY_ID[s.id].t)}</span><span class="pod-sub">${Math.round(s.elo)} pts</span><div class="pod-step">${[2,1,3][i]}</div></div>` : `<div class="pod"></div>`).join("")}</div>`;
+    }else{
+      podium = `<p class="empty">La clasificación está vacía. La primera batalla que juguéis la estrena, y a partir de ahí se mueve con cada duelo.</p>`;
+    }
+    return `<section class="home">
+      <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
+      <div id="shelf-slot"></div>
+      <p class="tagline">${FILMS.length} películas, ${NUM_WORD[SERIES_KEYS.length] || SERIES_KEYS.length} series y una sola pantalla para jugar en casa.</p>
+      <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
+      ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
+      <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
+      <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
+      <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Robas carta, tiras el dado y haces que la adivinen: mímica, dibujo, vocales…</p></span><span class="chev">${I.chev}</span></button>
+      <div class="panel">
+        <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
+        ${podium}
+        <div style="margin-top:12px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
+      </div>
+      ${installHTML()}
+      <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button></div>
+      <p class="rewind">Rebobine antes de devolver</p>
+    </section>`;
+  },
+  mount(){ const slot = $("#shelf-slot"); if(slot) slot.replaceWith(getShelf()); }
+};
+
+/* ---------- Preparar batalla ---------- */
+VIEWS.btsetup = {
+  top: () => topBack("Batalla", "Preparar"),
+  body(){
+    const su = S.setup;
+    const max = deckIds(su.deck).length;
+    while(su.size > max && su.size > 8) su.size /= 2;
+    const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+      ${su.players.length < 12 ? `<button class="ghost" data-act="bt-addp">+ Añadir jugador</button>` : ""}</div>` : "";
+    return `<section class="setup">
+      <div><span class="field-label">Series</span>${seriesPicker(su.deck, "bt-deck")}</div>
+      <div><span class="field-label">Películas en el torneo</span>
+        <div class="chips">${SIZES.map(n => `<button class="chip" data-act="bt-size" data-v="${n}" aria-pressed="${su.size===n}" ${n>max?"disabled":""}>${n}<small>${minutes(n)}</small></button>`).join("")}</div>
+        <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
+      </div>
+      <div>
+        <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
+        ${players}
+      </div>
+      <button class="btn primary" data-act="bt-start">Empezar batalla</button>
+    </section>`;
+  }
+};
+
+/* ---------- Lógica de batalla ---------- */
+function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
+function startBattle(cfg){
+  const su = cfg || S.setup;
+  const pool = deckIds(su.deck);
+  let size = su.size; while(size > pool.length && size > 8) size /= 2;
+  const ids = shuffle(pool).slice(0, size);
+  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode(su.deck), size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
+  if(su.tickets){
+    const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+    const holder = {};
+    shuffle(ids).forEach((id,i) => { holder[id] = i % names.length; });
+    g.tickets = {names, holder};
+  }
+  if(!cfg) lsSet("mr.setup", su);
+  S.game = g; saveCurrent();
+  go("duel");
+}
+function saveCurrent(){ if(S.game) lsSet("mr.current", S.game); }
+function gameDoc(g){ return {id:g.id, v:1, at:g.at, upd:Date.now(), deck:g.deck, size:g.size, duels:g.duels.slice(), champ:g.champion || null, done:!!g.champion}; }
+function persistGame(announce){
+  const g = S.game; if(!g) return;
+  if(!g.key) g.key = newKey();
+  saveCurrent();
+  const doc = gameDoc(g);
+  if(!g.duels.length){ LOCAL = LOCAL.filter(d => d.id !== g.id); lsSet("mr.torneos", LOCAL); }
+  else saveLocalDoc(doc);
+  if(g.duels.length || g.sent){ g.sent = true; queueGlobal(Object.assign({}, doc, {key:g.key, announce:!!announce})); }
+  bump();
+}
+function curPair(g){ return [g.round[g.idx*2], g.round[g.idx*2+1]]; }
+
+function pick(side){
+  const g = S.game; if(!g || S.busy || g.champion) return;
+  const [a, b] = curPair(g);
+  const w = side === 0 ? a : b, l = side === 0 ? b : a;
+  S.busy = true;
+  const els = document.querySelectorAll(".pick");
+  if(els.length === 2){
+    els[side].classList.add("win"); els[1-side].classList.add("lose");
+    els[side].querySelector(".stamp").textContent = "Zona Óscar";
+    els[1-side].querySelector(".stamp").textContent = "A la basura";
+  }
+  vibrate(18);
+  g.stack.push(JSON.stringify({round:g.round, next:g.next, idx:g.idx, n:g.duels.length, champion:g.champion}));
+  if(g.stack.length > 25) g.stack.shift();
+  g.duels.push(w + ">" + l);
+  g.next.push(w);
+  g.idx++;
+  if(g.idx*2 >= g.round.length){
+    if(g.next.length === 1){ g.champion = g.next[0]; }
+    else { g.round = shuffle(g.next); g.next = []; g.idx = 0; g.showRound = true; }
+  }
+  persistGame(true);
+  setTimeout(() => {
+    S.busy = false;
+    if(g.champion){ lsDel("mr.current"); go("champ"); }
+    else render();
+  }, reduceMotion() ? 250 : 720);
+}
+function undo(){
+  const g = S.game; if(!g || !g.stack.length || S.busy) return;
+  const prev = JSON.parse(g.stack.pop());
+  g.round = prev.round; g.next = prev.next; g.idx = prev.idx; g.champion = prev.champion || null;
+  g.duels = g.duels.slice(0, prev.n);
+  g.showRound = false;
+  persistGame(false);
+  if(S.view !== "duel") go("duel"); else render();
+}
+
+/* ---------- Duelo ---------- */
+VIEWS.duel = {
+  fixed: true,
+  top(){
+    const g = S.game;
+    const n = g.round.length;
+    return `<button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button>
+      <h1 class="tb-title"><span class="tb-sub osd">▶ Play · duelo ${g.idx+1}/${n/2}</span>${esc(roundName(n))}</h1>
+      <span class="status ${statusInfo().cls}" title="${esc(statusInfo().txt)}"><i></i></span>`;
+  },
+  body(){
+    const g = S.game;
+    const [a, b] = curPair(g);
+    const fa = BY_ID[a], fb = BY_ID[b];
+    const pct = Math.round(g.duels.length/(g.size-1)*100);
+    return `<section class="duel">
+        <button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>
+        <div class="vs" aria-hidden="true">VS</div>
+        <button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>
+      </section>
+      <footer class="duel-bar">
+        <p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>
+        <div class="duel-actions">
+          <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
+          <span class="duel-count">${g.duels.length}/${g.size-1}</span>
+          <button class="pill-btn" data-act="tie">${I.scale}Empate</button>
+        </div>
+        <div class="progress" aria-label="Progreso del torneo"><i style="width:${pct}%"></i></div>
+      </footer>`;
+  },
+  mount(){
+    const g = S.game;
+    if(g.showRound){ g.showRound = false; saveCurrent(); showRound(g); }
+  }
+};
+
+function showRound(g){
+  const n = g.round.length;
+  const list = g.round.map(id => `<span class="s-${BY_ID[id].s}">${esc(BY_ID[id].t)}</span>`).join("");
+  $("#layer").innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(roundName(n))}">
+    <div class="round-card">
+      <span class="round-eyebrow">${g.duels.length ? "Siguiente ronda" : esc(deckName(g.deck))}</span>
+      <h2 class="round-name">${esc(roundName(n))}</h2>
+      <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
+      ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
+      <p class="hint">Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura.</p>
+      <button class="btn primary" data-act="close-layer">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
+    </div></div>`;
+}
+
+/* ---------- Empate ---------- */
+function openTie(){
+  const g = S.game; const [a, b] = curPair(g); const fa = BY_ID[a], fb = BY_ID[b];
+  openSheet(`<h2>Empate</h2><p class="lead">Poneos de acuerdo en cómo desempatar:</p>
+    <button class="opt" data-act="tie-oscars">${I.trophy.replace('<svg','<svg fill="currentColor" style="color:var(--oro)"')}<span><b>La que más Óscar tenga</b><span>${esc(fa.t)}: ${fa.o} · ${esc(fb.t)}: ${fb.o}</span></span></button>
+    <button class="opt" data-act="tie-coin">${I.coin}<span><b>Lanzar una moneda</b><span>Cara para una, cruz para la otra.</span></span></button>
+    <button class="opt" data-act="tie-elder">${I.elder}<span><b>Decide el votante más veterano</b><span>Que toque él su película.</span></span></button>`);
+}
+function tieOscars(){
+  const g = S.game; const [a, b] = curPair(g); const fa = BY_ID[a], fb = BY_ID[b];
+  if(fa.o === fb.o){ toast(`Empatan también en Óscar (${fa.o}). Toca lanzar la moneda.`); setTimeout(tieCoin, 300); return; }
+  closeSheet(); setTimeout(() => pick(fa.o > fb.o ? 0 : 1), 150);
+}
+function tieCoin(){
+  const g = S.game; const [a, b] = curPair(g); const fa = BY_ID[a], fb = BY_ID[b];
+  const res = rnd(2);
+  openSheet(`<h2>A cara o cruz</h2><p class="lead">Cara: ${esc(fa.t)}. Cruz: ${esc(fb.t)}.</p>
+    <div class="coin-stage"><div class="coin ${res===0?"spin-a":"spin-b"}"><div class="coin-face">${esc(fa.t)}</div><div class="coin-face back">${esc(fb.t)}</div></div></div>`);
+  setTimeout(() => { closeSheet(); pick(res); }, reduceMotion() ? 600 : 2100);
+}
+
+/* ---------- Campeona ---------- */
+function savedLine(){
+  const n = Object.keys(pending).length;
+  if(n && NET.offline) return "Guardada en este móvil. Se subirá al ranking global en cuanto vuelva la conexión.";
+  if(n) return "Subiendo al ranking global…";
+  return "Guardada en el ranking global y en este móvil.";
+}
+async function shareChamp(){
+  const g = S.game; if(!g || !g.champion) return;
+  const c = BY_ID[g.champion];
+  const text = `Mi mejor película en movieRetos: ${c.t}. Ganó una batalla de ${g.size} películas a votación. ¿Cuál sería la tuya?`;
+  const url = location.origin + "/";
+  try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url}); return; } }
+  catch(e){ if(e && e.name === "AbortError") return; }
+  try{ await navigator.clipboard.writeText(text + " " + url); toast("Copiado. Pégalo en WhatsApp o donde quieras."); }
+  catch(e){ toast(text); }
+}
+VIEWS.champ = {
+  top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(deckName(S.game.deck))} · ${S.game.size} películas</span>Fin de la batalla</h1>`,
+  body(){
+    const g = S.game; const c = BY_ID[g.champion];
+    const path = g.duels.filter(d => d.startsWith(g.champion + ">")).map(d => d.split(">")[1]);
+    let n = g.size;
+    const rounds = path.map(() => { const r = roundShort(n); n /= 2; return r; });
+    let ticket = "";
+    if(g.tickets){
+      const who = g.tickets.names[g.tickets.holder[g.champion]];
+      const ru = path[path.length-1];
+      const whoRu = ru != null ? g.tickets.names[g.tickets.holder[ru]] : null;
+      ticket = `<div class="ticket"><small>Entrada nº ${String(c.n).padStart(3,"0")} · El Óscar es para</small><b>${esc(who)}</b><span>${whoRu && whoRu !== who ? `${esc(whoRu)} tenía la entrada de la finalista.` : "¡Se lleva la estatuilla!"}</span></div>`;
+    }
+    return `<section class="champ">
+      <span class="champ-eyebrow">Mejor película</span>
+      <h1>${esc(c.t)}</h1>
+      <div class="champ-card">${cardHTML(c)}</div>
+      ${ticket}
+      <div><span class="field-label" style="text-align:left">Su camino a la estatuilla</span>
+        <ol class="path">${path.map((id,i) => `<li><span class="rd">${esc(rounds[i])}</span><span class="who">eliminó a <b>${esc(BY_ID[id].t)}</b></span><span class="dot ${BY_ID[id].s}"></span></li>`).join("")}</ol></div>
+      <p class="saved" id="saved-line">${esc(savedLine())}</p>
+      <button class="btn gold" data-act="share">Compartir mi campeona</button>
+      <div class="btn-row"><button class="btn secondary" data-act="go" data-to="ranking">Clasificación</button><button class="btn primary" data-act="bt-again">Otra batalla</button></div>
+      <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
+    </section>`;
+  },
+  mount(){ confetti(); }
+};
+function confetti(){
+  if(reduceMotion()) return;
+  const cv = document.createElement("canvas"); cv.id = "confetti"; document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"); const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.width = innerWidth*dpr, H = cv.height = innerHeight*dpr;
+  const cols = ["#ff3ea5","#1db6d9","#f7c948","#ebbd4f","#ffffff","#5b6cff"];
+  const ps = Array.from({length:140}, () => ({x:Math.random()*W, y:-Math.random()*H*.6, r:(4+Math.random()*6)*dpr, c:cols[rnd(cols.length)], vy:(2+Math.random()*3)*dpr, vx:(Math.random()-.5)*2*dpr, a:Math.random()*6, va:(Math.random()-.5)*.3}));
+  const t0 = performance.now();
+  (function frame(t){
+    ctx.clearRect(0,0,W,H);
+    ps.forEach(p => { p.y += p.vy; p.x += p.vx; p.a += p.va; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); ctx.restore(); });
+    if(t - t0 < 3600 && document.body.contains(cv)) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+
+/* ---------- Clasificación ---------- */
+const TABS = {elo:{n:"Puntuación", unit:"pts"}, champ:{n:"Campeonas", unit:"títulos"}, votes:{n:"Más votadas", unit:"duelos"}};
+VIEWS.ranking = {
+  top: () => topBack("Clasificación", "movieRetos"),
+  body(){
+    const R = S.rank;
+    const scope = curScope();
+    const rd = rankData(scope, R.serie);
+    const list = rd.lists[R.tab];
+    const mv = rd.moves[R.tab];
+    const st = statusInfo();
+    const gOk = globalOk();
+    const notes = {
+      elo: "Puntuación al estilo del ajedrez (sistema Elo): todas empiezan con 1500. Ganar a una favorita da muchos puntos; caer ante una modesta quita muchos.",
+      champ: scope === "global" ? "Las que más batallas han ganado. Las flechas indican cuánto han subido o bajado hoy." : "Las que más batallas han ganado. Las flechas comparan con la clasificación antes de la última partida.",
+      votes: "Las que más duelos han ganado a votación, sumando todas las batallas."
+    };
+    const rows = list.length ? `<ol class="rows">${list.slice(0,100).map((s,i) => {
+      const f = BY_ID[s.id]; const m = mv[s.id];
+      const mvh = m === "new" ? `<span class="mv new">NUEVA</span>` : m > 0 ? `<span class="mv up">▲${m}</span>` : m < 0 ? `<span class="mv down">▼${-m}</span>` : `<span class="mv same">–</span>`;
+      const val = R.tab === "elo" ? Math.round(s.elo) : R.tab === "champ" ? s.titles : s.w;
+      const sub = R.tab === "champ" ? `${s.finals} ${s.finals===1?"final":"finales"} · ${Math.round(s.elo)} pts` : `${f.y} · ${s.w} G – ${s.l} P`;
+      return `<li><button class="row" data-act="film" data-id="${s.id}"><span class="pos">${i+1}</span>${mvh}<span class="row-main"><span class="row-title">${esc(f.t)}</span><span class="row-sub"><span class="dot ${f.s}"></span>${sub}</span></span><span class="row-val">${val}<small>${TABS[R.tab].unit}</small></span></button></li>`;
+    }).join("")}</ol>` : `<p class="empty" style="padding:16px 0">${R.tab === "champ" ? "Todavía ninguna batalla ha llegado al final." : "Todavía no hay duelos. Jugad una batalla y la clasificación empezará a moverse desde el primer voto."}</p>`;
+    const feed = R.tab === "champ" && rd.champs.length ? `<div><span class="field-label">Últimas campeonas</span><ul class="feed">${rd.champs.slice(0,8).map(d => `<li><b>${esc(BY_ID[d.champ].t)}</b><span>${d.size} pelis · ${dateShort(d.upd||d.at)}</span></li>`).join("")}</ul></div>` : "";
+    const scopeNote = scope === "local"
+      ? "Solo las partidas jugadas en este móvil."
+      : "Todas las partidas jugadas en movieretos.com, de toda la gente. Las flechas dicen cuánto ha subido o bajado cada película hoy.";
+    return `<section class="rank">
+      <div class="seg"><button data-act="rk-scope" data-v="global" aria-pressed="${scope==="global"}" ${gOk?"":"disabled"}>Global</button><button data-act="rk-scope" data-v="local" aria-pressed="${scope==="local"}">Este móvil</button></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="status ${scope==="global"?st.cls:""}"><i></i>${esc(scope==="global"?st.txt:"Clasificación de este móvil")}</span><span class="tab-note">${esc(scopeNote)}</span></div>
+      <div class="tabs" role="tablist">${Object.entries(TABS).map(([k,t]) => `<button role="tab" data-act="rk-tab" data-v="${k}" aria-selected="${R.tab===k}">${t.n}</button>`).join("")}</div>
+      <p class="tab-note">${esc(notes[R.tab])}</p>
+      <div class="filters">${[["all","Todas",""]].concat(SERIES_KEYS.map(k => [k, SERIES[k].replace("Serie ",""), k])).map(([k,n,d]) => `<button data-act="rk-serie" data-v="${k}" aria-pressed="${R.serie===k}">${d?`<span class="dot ${d}"></span>`:""}${n}</button>`).join("")}</div>
+      ${rows}
+      ${feed}
+      <p class="meta-line">${rd.stats.nd} duelos y ${rd.stats.nt} batallas completas${rd.stats.last ? " · última partida " + ago(rd.stats.last) : ""}</p>
+    </section>`;
+  }
+};
+function rivalsHTML(nem, vic){
+  return (nem && BY_ID[nem.id] ? `<div class="rival"><span style="flex:1"><small>Su bestia negra</small><b>${esc(BY_ID[nem.id].t)}</b></span><span class="hint">la eliminó ${nem.n} ${nem.n===1?"vez":"veces"}</span></div>` : "")
+    + (vic && BY_ID[vic.id] ? `<div class="rival"><span style="flex:1"><small>Su víctima favorita</small><b>${esc(BY_ID[vic.id].t)}</b></span><span class="hint">ganó ${vic.n} ${vic.n===1?"vez":"veces"}</span></div>` : "");
+}
+function openFilm(id){
+  const scope = curScope();
+  const rd = rankData(scope, "all");
+  const s = rd.stats.st.get(id); const f = BY_ID[id]; if(!f) return;
+  const pos = rd.lists.elo.findIndex(x => x.id === id);
+  const top = o => { let best = null, n = 0; for(const k in (o||{})){ if(o[k] > n){ n = o[k]; best = k; } } return best ? {id:best, n} : null; };
+  const nem = s && scope === "local" ? top(s.lost) : null, vic = s && scope === "local" ? top(s.beat) : null;
+  if(s && scope === "global"){
+    fetch("/api/film/" + id).then(r => r.ok ? r.json() : null).then(d => {
+      const box = $("#rivals"); if(!box || !d) return;
+      const fix = x => x && x.c > 0 ? {id:x.id, n:x.c} : null;
+      box.innerHTML = rivalsHTML(fix(d.nemesis), fix(d.victim));
+    }).catch(() => {});
+  }
+  const pct = s && (s.w+s.l) ? Math.round(s.w/(s.w+s.l)*100) : 0;
+  openSheet(`<div class="detail-card">${cardHTML(f)}</div>
+    ${s ? `<div class="stats">
+      <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
+      <div class="stat"><b>${Math.round(s.elo)}</b><span>Puntos</span></div>
+      <div class="stat"><b>${s.titles}</b><span>${s.titles===1?"Título":"Títulos"}</span></div>
+      <div class="stat"><b>${s.w}–${s.l}</b><span>Duelos G–P</span></div>
+      <div class="stat"><b>${pct}%</b><span>Victorias</span></div>
+      <div class="stat"><b>${s.finals}</b><span>Finales</span></div></div>
+      <div id="rivals">${rivalsHTML(nem, vic)}</div>`
+    : `<p class="lead">Esta película todavía no ha jugado ningún duelo.</p>`}
+    <p class="hint">${esc(decName(f.y))} · ${f.o ? f.o + " Óscar" : "Sin Óscar"} · ${esc(SERIES[f.s])}, carta ${f.n}</p>`);
+}
+
+/* ---------- Creativo: preparar ---------- */
+VIEWS.crsetup = {
+  top: () => topBack("Creativo", "Preparar"),
+  body(){
+    const su = S.crSetup;
+    return `<section class="setup">
+      <div><span class="field-label">Jugadores o equipos</span>
+        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+        ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
+      <div><span class="field-label">Series</span>${seriesPicker(su.deck, "cr-deck")}</div>
+      <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
+      <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde una de sus cartas ganadas.</span></span></button>
+      <button class="btn primary" data-act="cr-start" style="background:var(--amarilla);color:#2a1300;box-shadow:0 6px 24px #f7c94844">Empezar partida</button>
+    </section>`;
+  }
+};
+function crStart(){
+  const su = S.crSetup;
+  const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(deckIds(su.deck)), time:su.time, penalty:su.penalty, phase:"pass", film:null, face:null, vowel:null, end:0};
+  lsSet("mr.crsetup", su);
+  go("cr");
+}
+function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(deckIds(S.crSetup.deck)); c.film = c.deck.pop(); }
+let crTimer = null;
+function crTick(){
+  const c = S.cr; const el = $("#cr-timer"); if(!c || c.phase !== "play" || !el){ clearInterval(crTimer); return; }
+  const left = Math.max(0, Math.ceil((c.end - Date.now())/1000));
+  el.textContent = left;
+  el.classList.toggle("low", left <= 10 && left > 0);
+  if(left === 0){ el.classList.add("done"); el.textContent = "¡Tiempo!"; el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); }
+}
+VIEWS.cr = {
+  fixed: true,
+  top(){
+    const c = S.cr;
+    return `<button class="icon-btn" data-act="cr-quit" aria-label="Terminar partida">${I.x}</button>
+      <h1 class="tb-title"><span class="tb-sub">Creativo</span>${c.phase === "end" ? "Fin de la partida" : "Turno de " + esc(c.players[c.turn].n)}</h1>`;
+  },
+  body(){
+    const c = S.cr;
+    const scores = `<div class="scores">${c.players.map((p,i) => `<span class="score ${i===c.turn?"on":""}">${esc(p.n)} <b>${p.c}</b></span>`).join("")}</div>`;
+    const f = c.film ? BY_ID[c.film] : null;
+    const face = c.face != null ? FACES[c.face] : null;
+    const left = c.players[(c.turn+1) % c.players.length].n;
+    let inner = "";
+    if(c.phase === "pass"){
+      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Pasa el móvil</p><h2 class="cr-big">${esc(c.players[c.turn].n)}</h2><p class="cr-lead">Que nadie más mire la pantalla.</p></div>
+        <button class="btn gold" data-act="cr-reveal">Ver mi carta</button>`;
+    }else if(c.phase === "card"){
+      inner = `<div class="cr-card"><div class="cr-cover">${cardHTML(f)}</div></div>
+        <div class="btn-row"><button class="btn secondary" data-act="cr-other">No la conozco</button><button class="btn gold" data-act="cr-roll">Tirar el dado</button></div>`;
+    }else if(c.phase === "dice"){
+      inner = `<div class="cr-center"><div class="die rolling" id="die">${FACES[0].ico}</div><p class="face-name" id="die-name">&nbsp;</p></div>`;
+    }else if(c.phase === "face"){
+      const pickStar = face.k === "estrella";
+      inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto">
+          <div class="die">${face.ico}</div>
+          <p class="face-name">${esc(face.n)}</p>
+          <p class="face-rule">${esc(face.r)}</p>
+          ${face.k === "vocales" ? `<p class="hint">La vocal la elige ${esc(left)}, a tu izquierda.</p><div class="vowels">${["a","e","i","o","u"].map(v => `<button data-act="cr-vowel" data-v="${v}" aria-pressed="${c.vowel===v}">${v}</button>`).join("")}</div>` : ""}
+          ${pickStar ? `<div class="faces-grid">${FACES.slice(0,5).map((fc,i) => `<button class="face-opt" data-act="cr-face" data-i="${i}">${fc.ico}${esc(fc.n)}</button>`).join("")}</div>` : ""}
+        </div>
+        ${pickStar ? "" : `<button class="btn gold" data-act="cr-go" ${face.k==="vocales" && !c.vowel ? "disabled" : ""}>${c.time ? `¡Acción! (${c.time} s)` : "¡Acción!"}</button>`}`;
+    }else if(c.phase === "play"){
+      inner = `<div class="cr-center">
+          <p class="round-eyebrow" style="color:var(--amarilla)">${esc(face.n)}${face.k==="vocales" && c.vowel ? " · solo la " + c.vowel.toUpperCase() : ""}</p>
+          ${c.time ? `<div class="timer" id="cr-timer">${c.time}</div>` : `<div class="cr-big">¡Adivinad!</div>`}
+          <button class="peek" id="peek" type="button">Mantén pulsado para ver tu carta</button>
+          <div class="peek-box" id="peek-box"></div>
+        </div>
+        <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
+    }else if(c.phase === "who"){
+      inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Era ${esc(f.t)}</p><h2 class="cr-big" style="font-size:40px">¿Quién la adivinó?</h2>
+          <div class="players">${c.players.map((p,i) => i === c.turn ? "" : `<button class="opt" data-act="cr-winner" data-i="${i}"><span><b>${esc(p.n)}</b><span>${p.c} ${p.c===1?"carta":"cartas"}</span></span></button>`).join("")}</div></div>
+        <button class="btn secondary" data-act="cr-back-play">Volver</button>`;
+    }else if(c.phase === "end"){
+      const sorted = c.players.slice().sort((a,b) => b.c - a.c);
+      inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Final de la partida</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
+          <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
+        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn gold" data-act="cr-restart">Otra partida</button></div>`;
+    }
+    return `<section class="cr">${c.phase === "end" ? "" : scores}${inner}</section>`;
+  },
+  mount(){
+    const c = S.cr;
+    if(c.phase === "dice") rollDie();
+    if(c.phase === "play" && c.time){ clearInterval(crTimer); crTick(); crTimer = setInterval(crTick, 250); }
+    const peek = $("#peek"), box = $("#peek-box");
+    if(peek && box){
+      const show = e => { e.preventDefault(); box.textContent = BY_ID[c.film].t; };
+      const hide = () => { box.textContent = ""; };
+      peek.addEventListener("pointerdown", show); peek.addEventListener("pointerup", hide); peek.addEventListener("pointerleave", hide); peek.addEventListener("pointercancel", hide);
+      peek.addEventListener("contextmenu", e => e.preventDefault());
+    }
+  }
+};
+function rollDie(){
+  const c = S.cr; const result = rnd(6);
+  const die = $("#die"), name = $("#die-name");
+  if(reduceMotion()){ c.face = result; c.phase = "face"; render(); return; }
+  let i = 0, delay = 60;
+  const step = () => {
+    i++;
+    const f = i < 14 ? FACES[rnd(6)] : FACES[result];
+    if(die) die.innerHTML = f.ico;
+    if(i >= 14){ if(die) die.classList.remove("rolling"); if(name) name.textContent = f.n; vibrate(30); setTimeout(() => { c.face = result; c.vowel = null; c.phase = "face"; render(); }, 650); return; }
+    delay *= 1.16; setTimeout(step, delay);
+  };
+  setTimeout(step, delay);
+}
+function crNext(){ const c = S.cr; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.vowel = null; c.phase = "pass"; render(); }
+
+/* ---------- Neón ---------- */
+function playersInputs(list, key, act){
+  return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+    ${list.length < 12 ? `<button class="ghost" data-act="${act}-addp">+ Añadir jugador</button>` : ""}</div>`;
+}
+VIEWS.nesetup = {
+  top: () => topBack("Neón", "Preparar"),
+  body(){
+    const su = S.neSetup;
+    return `<section class="setup">
+      <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">N</span><span class="ch">E</span><span class="ch">Ó</span><span class="ch">N</span></span></div></div>
+      <p class="hint">El título de una película se va escribiendo solo, letra a letra. Quien lo sepa, que lo grite: gana tantos puntos como letras faltaban por escribir.</p>
+      <div><span class="field-label">Jugadores o equipos</span>${playersInputs(su.players, "ne", "ne")}</div>
+      <div><span class="field-label">Series</span>${seriesPicker(su.deck, "ne-deck")}</div>
+      <div><span class="field-label">Rondas</span><div class="chips">${[5,10,15,20].map(v => `<button class="chip" data-act="ne-rounds" data-v="${v}" aria-pressed="${su.rounds===v}">${v}</button>`).join("")}</div></div>
+      <div><span class="field-label">Velocidad del boli</span><div class="chips">${[[900,"Tranquila"],[650,"Normal"],[420,"Rápida"]].map(([v,n]) => `<button class="chip" data-act="ne-speed" data-v="${v}" aria-pressed="${su.speed===v}">${n}</button>`).join("")}</div></div>
+      <button class="btn neonb" data-act="ne-start">Encender</button>
+    </section>`;
+  }
+};
+function neStart(){
+  const su = S.neSetup;
+  const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(deckIds(su.deck)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
+  lsSet("mr.nesetup", su);
+  go("ne");
+}
+const neLetters = t => [...t].filter(c => c !== " ").length;
+let neTimer = null;
+function neBuild(box, chars, upto, animateLast){
+  box.innerHTML = ""; let word = null;
+  for(let i = 0; i < upto; i++) word = neAdd(box, word, chars[i], animateLast && i === upto-1);
+  return word;
+}
+function neAdd(box, word, c, anim){
+  if(c === " "){ box.appendChild(document.createTextNode(" ")); return null; }
+  if(!word){ word = document.createElement("span"); word.className = "w"; box.appendChild(word); }
+  const sp = document.createElement("span"); sp.className = "ch" + (anim ? " on" : ""); sp.textContent = c; word.appendChild(sp);
+  return word;
+}
+function neRun(){
+  clearInterval(neTimer);
+  const ne = S.ne; const box = $("#neon"); if(!box || !ne) return;
+  const chars = [...BY_ID[ne.film].t.toUpperCase()];
+  let word = neBuild(box, chars, ne.pos, false);
+  const tick = () => {
+    if(S.view !== "ne" || ne.phase !== "writing"){ clearInterval(neTimer); return; }
+    while(ne.pos < chars.length && chars[ne.pos] === " "){ word = neAdd(box, word, " ", false); ne.pos++; }
+    if(ne.pos >= chars.length){ clearInterval(neTimer); ne.phase = "judge"; ne.pts = 1; setTimeout(render, 700); return; }
+    word = neAdd(box, word, chars[ne.pos], !reduceMotion()); ne.pos++;
+  };
+  neTimer = setInterval(tick, ne.speed);
+  if(ne.pos === 0) setTimeout(tick, 250);
+}
+VIEWS.ne = {
+  fixed: true,
+  top(){
+    const ne = S.ne;
+    return `<button class="icon-btn" data-act="ne-quit" aria-label="Terminar partida">${I.x}</button>
+      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Neón</h1>`;
+  },
+  body(){
+    const ne = S.ne;
+    const scores = `<div class="scores">${ne.players.map(p => `<span class="score">${esc(p.n)} <b>${p.c}</b></span>`).join("")}</div>`;
+    const f = ne.film ? BY_ID[ne.film] : null;
+    let inner = "";
+    if(ne.phase === "ready"){
+      inner = `<div class="neon-stage"><div class="neon-text"><span class="w"><span class="ch">?</span></span></div></div>
+        <p class="neon-hint">Ronda ${ne.round} de ${ne.rounds} · todos mirando</p>
+        <button class="btn neonb" data-act="ne-go">Encender el cartel</button>`;
+    }else if(ne.phase === "writing"){
+      inner = `<div class="neon-stage"><div class="neon-text" id="neon" aria-live="off"></div></div>
+        <p class="neon-hint">Quien lo sepa, que lo grite</p>
+        <button class="btn neonb" data-act="ne-stop">¡La tengo!</button>`;
+    }else if(ne.phase === "check"){
+      inner = `<div class="neon-stage"><div class="neon-text" id="neon"></div></div>
+        <p class="neon-hint">Dila en voz alta · vale ${ne.pts} ${ne.pts===1?"punto":"puntos"}</p>
+        <button class="btn neonb" data-act="ne-check">Comprobar</button>`;
+    }else if(ne.phase === "judge"){
+      inner = `<div class="judge">
+          <div class="cr-cover">${cardHTML(f)}</div>
+          <div class="judge-list"><p class="neon-hint" style="text-align:left">${ne.pts > 1 ? "¿Ha acertado?" : "¿Alguien la acertó?"}</p>
+            ${ne.players.map((p,i) => `<button class="opt" data-act="ne-award" data-i="${i}"><span><b>${esc(p.n)}</b><span>${p.c} ${p.c===1?"punto":"puntos"}</span></span><span class="pts">+${ne.pts}</span></button>`).join("")}
+            <button class="opt" data-act="ne-award" data-i="-1"><span><b>${ne.pts > 1 ? "Ha fallado" : "Nadie"}</b><span>Ronda sin puntos</span></span></button>
+          </div></div>`;
+    }else if(ne.phase === "end"){
+      const sorted = ne.players.slice().sort((a,b) => b.c - a.c);
+      inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Fin de la emisión</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
+          <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
+        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn neonb" data-act="ne-restart">Otra partida</button></div>`;
+    }
+    return `<section class="cr">${ne.phase === "end" ? "" : scores}${inner}</section>`;
+  },
+  mount(){
+    const ne = S.ne;
+    if(ne.phase === "writing") neRun();
+    if(ne.phase === "check"){ const box = $("#neon"); if(box) neBuild(box, [...BY_ID[ne.film].t.toUpperCase()], ne.pos, false); }
+  }
+};
+
+/* ---------- Reglas ---------- */
+VIEWS.reglas = {
+  top: () => topBack("Cómo se juega", "movieRetos"),
+  body(){
+    const decs = [["dec-cl","Clásicos"],["dec-70","Años 70"],["dec-80","Años 80"],["dec-90","Años 90"],["dec-00","Años 2000"],["dec-10","Años 2010"],["dec-20","Años 2020"]];
+    return `<section class="rules">
+      <div><h2>Batalla</h2></div>
+      <ol>
+        <li>Elegid mazo y cuántas películas entran. Se sacan al azar.</li>
+        <li>Salen dos cartas. Votad a mano alzada y tocad la que gane: <strong>pasa a la zona Óscar</strong>. La otra va a la basura.</li>
+        <li>Al acabar cada ronda se vuelve a barajar, como con las cartas de papel, hasta que solo queda <strong>una ganadora</strong>.</li>
+        <li><strong>Empate:</strong> decide el votante más veterano, gana la que tenga más Óscar o se lanza una moneda. Acordadlo antes de empezar.</li>
+        <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
+      </ol>
+      <h3>La clasificación</h3>
+      <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>puntuación</strong> (sistema Elo, el del ajedrez), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
+      <div><h2>Neón</h2></div>
+      <ol>
+        <li>Pulsad «Encender el cartel»: el título de una película empieza a escribirse solo, letra a letra.</li>
+        <li>Quien lo sepa, lo grita. Se pulsa «¡La tengo!», lo dice en voz alta y se comprueba.</li>
+        <li>Si acierta, gana tantos puntos como letras faltaban por escribir. Si falla, la ronda se queda sin puntos.</li>
+      </ol>
+      <div><h2>Creativo</h2></div>
+      <ol>
+        <li>En tu turno robas carta sin que nadie la vea y tiras el dado.</li>
+        <li>Haz que los demás adivinen la película como diga el dado. Quien la adivine se queda la carta.</li>
+        <li>Gana quien más cartas consiga.</li>
+      </ol>
+      <div class="die-faces">${FACES.map(f => `<div>${f.ico}<span><b>${esc(f.n)}</b><span>${esc(f.r)}</span></span></div>`).join("")}</div>
+      <h3>La carta</h3>
+      <p>Cada carta lleva su número de la serie, el año, la dirección y los Óscar que ganó. El color de fondo indica la década:</p>
+      <div class="legend">${decs.map(([c,n]) => `<div class="${c}">${n}</div>`).join("")}</div>
+      <button class="btn primary" data-act="go" data-to="btsetup" style="margin-top:6px">Jugar una batalla</button>
+    </section>`;
+  }
+};
+
+/* ================= Instalar en el móvil ================= */
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function isStandalone(){ try{ return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }catch(e){ return false; } }
+function installHTML(){
+  if(isStandalone()) return "";
+  if(S.install) return `<button class="install" data-act="install"><b>Instálala en tu móvil</b><span>Icono en la pantalla de inicio, a pantalla completa y sin conexión.</span></button>`;
+  if(IS_IOS) return `<p class="install"><b>Tenla como una app</b><span>En Safari, toca Compartir y luego «Añadir a pantalla de inicio».</span></p>`;
+  return "";
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.install = e; if(S.view === "home") render(true); });
+window.addEventListener("appinstalled", () => { S.install = null; toast("movieRetos ya está en tu pantalla de inicio"); });
+
+/* ================= Hojas y avisos ================= */
+function openSheet(html){
+  $("#layer").innerHTML = `<div class="sheet-wrap" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
+}
+function closeSheet(){ $("#layer").innerHTML = ""; }
+let toastT = null;
+function toast(msg, html){
+  const old = document.querySelector(".toast"); if(old) old.remove();
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status");
+  if(html) t.innerHTML = msg; else t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2000);
+}
+
+/* ================= Pantalla encendida ================= */
+let wake = null;
+async function keepAwake(on){
+  try{
+    if(on && !wake && navigator.wakeLock){ wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); }
+    else if(!on && wake){ const w = wake; wake = null; await w.release(); }
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && (S.view === "duel" || S.view === "cr" || S.view === "ne")) keepAwake(true); });
+
+/* ================= Acciones ================= */
+const A = {
+  home(){ closeSheet(); go("home"); },
+  go(el){ go(el.dataset.to); },
+  resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
+  "bt-deck"(el){ S.setup.deck = toggleSeries(S.setup.deck, el.dataset.v); render(true); },
+  "bt-quick"(){ startBattle({deck:"all", size:16, tickets:false, players:[]}); },
+  share(){ shareChamp(); },
+  install(){ const e = S.install; if(!e) return; S.install = null; e.prompt(); render(true); },
+  "bt-size"(el){ S.setup.size = +el.dataset.v; render(true); },
+  "bt-tickets"(){ S.setup.tickets = !S.setup.tickets; render(true); },
+  "bt-addp"(){ S.setup.players.push(""); render(true); const i = $("#bt-p" + (S.setup.players.length-1)); if(i) i.focus(); },
+  "bt-delp"(el){ S.setup.players.splice(+el.dataset.i, 1); render(true); },
+  "bt-start"(){ startBattle(); },
+  "bt-again"(){ go("btsetup"); },
+  "bt-quit"(){
+    openSheet(`<h2>¿Salir de la batalla?</h2><p class="lead">Los ${S.game.duels.length} duelos jugados ya cuentan en la clasificación. Puedes continuarla más tarde desde el inicio.</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir jugando</button><button class="btn primary" data-act="bt-leave">Salir</button></div>
+      <button class="link" data-act="bt-abandon" style="display:block;margin:14px auto 0">Abandonar del todo</button>`);
+  },
+  "bt-leave"(){ closeSheet(); go("home"); },
+  "bt-abandon"(){ lsDel("mr.current"); S.game = null; closeSheet(); go("home"); },
+  pick(el){ pick(+el.dataset.side); },
+  undo(){ undo(); },
+  tie(){ openTie(); },
+  "tie-oscars"(){ tieOscars(); },
+  "tie-coin"(){ tieCoin(); },
+  "tie-elder"(){ closeSheet(); toast("Que el más veterano toque su película"); },
+  "close-layer"(){ closeSheet(); },
+  "sheet-bg"(el, e){ if(e.target === el) closeSheet(); },
+  "rk-scope"(el){ S.rank.scope = el.dataset.v; render(true); },
+  "rk-tab"(el){ S.rank.tab = el.dataset.v; render(true); },
+  "rk-serie"(el){ S.rank.serie = el.dataset.v; render(true); },
+  film(el){ openFilm(el.dataset.id); },
+  "cr-deck"(el){ S.crSetup.deck = toggleSeries(S.crSetup.deck, el.dataset.v); render(true); },
+  "cr-time"(el){ S.crSetup.time = +el.dataset.v; render(true); },
+  "cr-pen"(){ S.crSetup.penalty = !S.crSetup.penalty; render(true); },
+  "cr-addp"(){ S.crSetup.players.push(""); render(true); const i = $("#cr-p" + (S.crSetup.players.length-1)); if(i) i.focus(); },
+  "cr-delp"(el){ S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
+  "cr-start"(){ crStart(); },
+  "cr-restart"(){ go("crsetup"); },
+  "cr-reveal"(){ crDraw(); S.cr.phase = "card"; render(); },
+  "cr-other"(){ crDraw(); render(); },
+  "cr-roll"(){ S.cr.phase = "dice"; render(); },
+  "cr-face"(el){ S.cr.face = +el.dataset.i; S.cr.vowel = null; render(); },
+  "cr-vowel"(el){ S.cr.vowel = el.dataset.v; render(true); },
+  "cr-go"(){ const c = S.cr; c.phase = "play"; c.end = Date.now() + c.time*1000; render(); },
+  "cr-hit"(){ clearInterval(crTimer); S.cr.phase = "who"; render(); },
+  "cr-back-play"(){ S.cr.phase = "play"; render(); },
+  "cr-winner"(el){ const c = S.cr; const p = c.players[+el.dataset.i]; p.c++; toast(`${p.n} se queda ${BY_ID[c.film].t}`); crNext(); },
+  "cr-fail"(){ clearInterval(crTimer); const c = S.cr; const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
+  "cr-quit"(){
+    openSheet(`<h2>¿Terminar la partida?</h2><p class="lead">Se muestra la clasificación final con las cartas de cada uno.</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn gold" data-act="cr-end">Terminar</button></div>`);
+  },
+  "cr-end"(){ clearInterval(crTimer); closeSheet(); S.cr.phase = "end"; keepAwake(false); render(); },
+  "ne-deck"(el){ S.neSetup.deck = toggleSeries(S.neSetup.deck, el.dataset.v); render(true); },
+  "ne-rounds"(el){ S.neSetup.rounds = +el.dataset.v; render(true); },
+  "ne-speed"(el){ S.neSetup.speed = +el.dataset.v; render(true); },
+  "ne-addp"(){ S.neSetup.players.push(""); render(true); const i = $("#ne-p" + (S.neSetup.players.length-1)); if(i) i.focus(); },
+  "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); },
+  "ne-start"(){ neStart(); },
+  "ne-restart"(){ go("nesetup"); },
+  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = shuffle(deckIds(S.neSetup.deck)); ne.film = ne.deck.pop(); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
+  "ne-stop"(){ const ne = S.ne; if(ne.phase !== "writing") return; clearInterval(neTimer); const t = [...BY_ID[ne.film].t]; ne.pts = Math.max(1, neLetters(t.slice(ne.pos).join(""))); ne.phase = "check"; vibrate(40); render(); },
+  "ne-check"(){ S.ne.phase = "judge"; render(); },
+  "ne-award"(el){
+    const ne = S.ne; const i = +el.dataset.i;
+    if(i >= 0){ ne.players[i].c += ne.pts; toast(`+${ne.pts} para ${ne.players[i].n}`); }
+    ne.round++; ne.film = null; ne.pos = 0;
+    ne.phase = ne.round > ne.rounds ? "end" : "ready";
+    if(ne.phase === "end") keepAwake(false);
+    render();
+  },
+  "ne-quit"(){
+    openSheet(`<h2>¿Apagar el cartel?</h2><p class="lead">Se muestra la clasificación final con los puntos de cada uno.</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="ne-end">Terminar</button></div>`);
+  },
+  "ne-end"(){ clearInterval(neTimer); closeSheet(); S.ne.phase = "end"; keepAwake(false); render(); }
+};
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if(!el) return;
+  if(el.disabled) return;
+  const fn = A[el.dataset.act]; if(fn) fn(el, e);
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
+  if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); }
+  if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); }
+});
+document.addEventListener("keydown", e => {
+  if(S.view === "duel" && !$("#layer").innerHTML){
+    if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") pick(0);
+    else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") pick(1);
+  }
+  if(e.key === "Escape" && $("#layer").innerHTML) closeSheet();
+});
+window.addEventListener("hashchange", () => {
+  if(location.hash === "#ranking" && S.view !== "ranking") go("ranking");
+  else if(location.hash === "#reglas" && S.view !== "reglas") go("reglas");
+});
+
+/* ================= Arranque ================= */
+function start(){
+  if(location.hash === "#ranking") S.view = "ranking";
+  else if(location.hash === "#reglas") S.view = "reglas";
+  render();
+  connectGlobal();
+  if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+start();
+})();
