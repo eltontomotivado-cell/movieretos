@@ -637,17 +637,56 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 /* Clasificación: franja con los colores de la carátula */
 .row-main.pal{border-left:5px solid;border-image:linear-gradient(180deg,var(--c1),var(--c3),var(--c5)) 1;padding-left:9px}
 
-/* Duelo: tira de progreso de la ronda y botón «De qué va» debajo de la carta */
-.strip{display:flex;gap:4px;padding:2px 0 8px}
-.strip i{flex:1;min-width:0;height:8px;border-radius:4px;background:var(--sala-3)}
-.strip i.done{background:linear-gradient(90deg,var(--c1),var(--c3),var(--c5))}
-.strip i.now{background:var(--texto);animation:nowpulse 1.4s ease-in-out infinite}
+/* ---------- Duelo ---------- */
+.round-strip{display:flex;gap:4px;padding:2px 0 8px;flex:none}
+.round-strip i{flex:1;min-width:0;height:8px;border-radius:4px;background:var(--sala-3)}
+.round-strip i.done{background:linear-gradient(90deg,var(--c1),var(--c3),var(--c5))}
+.round-strip i.now{background:var(--texto);animation:nowpulse 1.4s ease-in-out infinite}
 @keyframes nowpulse{50%{opacity:.35}}
-.duel{container-type:size}
-.slot{display:flex;flex-direction:column;align-items:center;gap:8px;aspect-ratio:auto;height:100%;max-height:100%;justify-content:center}
-.slot .pick{flex:none;width:min(100%,calc((100cqh - 46px) * 10 / 16.5));height:auto;aspect-ratio:10/16.5;max-height:none}
-.info-btn{position:static;transform:none;width:min(100%,220px);height:34px}
-.slot .info-btn{align-self:center}
-@media (prefers-reduced-motion:reduce){.strip i.now{animation:none}}
-.duel{gap:8px}
-.duel .vs{top:calc(50% - 15cqh);width:50px;height:50px;font-size:21px}
+@media (prefers-reduced-motion:reduce){.round-strip i.now{animation:none}}
+.vhs-title{font-size:var(--fs)}
+.land-head{display:none}
+/* Móvil y tablet pequeña (lo que no es «pantalla grande»): el botón De qué va va dentro de la cinta */
+.stage:not(.wide) .duel{container-type:size;gap:12px;padding-top:0}
+.stage:not(.wide) .slot{position:relative;height:100%;max-height:100%;aspect-ratio:auto}
+.stage:not(.wide) .slot .pick{width:100%;height:100%;aspect-ratio:auto;max-height:none}
+.stage:not(.wide) .info-btn{position:absolute;z-index:9;height:30px;padding:0 12px;border-radius:999px;background:var(--texto);color:var(--sala);font-weight:800;font-size:12px;white-space:nowrap;box-shadow:0 4px 14px #000a}
+
+/* Vertical: dos cintas apaisadas, una sobre otra */
+@media (orientation:portrait){
+  .stage:not(.wide) .duel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:10px}
+  .stage:not(.wide) .duel .vs{top:50%;left:18%;width:46px;height:46px;font-size:20px}
+  .stage:not(.wide) .info-btn{right:10px;bottom:10px;left:auto;transform:none}
+  .stage:not(.wide) .vhs{display:block}
+  .stage:not(.wide) .vhs-art{left:0;top:0;bottom:0;width:36%;height:auto}
+  .stage:not(.wide) .vhs-art::after{background:linear-gradient(90deg,#0000 35%,var(--cov) 100%)}
+  .stage:not(.wide) .vhs-top{display:none}
+  .stage:not(.wide) .vhs-band{position:absolute;left:36%;right:0;top:0;bottom:0;padding:0 4cqw 38px 0;justify-content:center;gap:1.5cqw}
+  .stage:not(.wide) .vhs-title{font-size:var(--fsw)}
+  .stage:not(.wide) .vhs-meta{font-size:max(11px,3.6cqw)}
+  .stage:not(.wide) .vhs-foot{position:absolute;right:3cqw;top:3cqw;margin:0;font-size:max(11px,3.8cqw)}
+  .stage:not(.wide) .vhs-foot .fmt{display:none}
+  .stage:not(.wide) .sticker{top:50%;margin-top:-7.5cqw;bottom:auto;left:6cqw;right:auto;width:15cqw;height:15cqw;font-size:5cqw}
+  .stage:not(.wide) .sticker small{font-size:3.4cqw}
+  .stage:not(.wide) .pick.mine::after{top:8px;left:38%;transform:none}
+}
+
+/* Horizontal (móvil o tablet pequeña): dos portadas altas y una columna a la derecha con la ronda, los votos y los botones */
+@media (orientation:landscape){
+  body[data-view="duel"][data-wide="0"] #app{max-width:1100px}
+  body[data-view="duel"][data-wide="0"] .topbar{display:none}
+  main.is-duel:not(.is-wide){display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:minmax(0,1fr);column-gap:16px;padding-top:8px}
+  main.is-duel:not(.is-wide) .stage{grid-column:1;grid-row:1}
+  main.is-duel:not(.is-wide) .duel{grid-template-columns:1fr 1fr}
+  main.is-duel:not(.is-wide) .duel-bar{grid-column:2;grid-row:1;justify-content:flex-start;overflow-y:auto;padding-block:0 8px;gap:8px}
+  main.is-duel:not(.is-wide) .land-head{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:20px;line-height:1;text-transform:uppercase}
+  main.is-duel:not(.is-wide) .duel-actions{grid-template-columns:1fr 1fr;gap:6px}
+  main.is-duel:not(.is-wide) .duel-count,main.is-duel:not(.is-wide) .votebar .hint,main.is-duel:not(.is-wide) .vb-code{display:none}
+  main.is-duel:not(.is-wide) .pill-btn{padding:0 6px;font-size:13px}
+  .stage:not(.wide) .slot{width:min(100%,calc(100cqh * 10 / 16.5));height:auto;aspect-ratio:10/16.5;margin-inline:auto;align-self:center}
+  .stage:not(.wide) .info-btn{left:8px;bottom:6px;width:30px;height:30px;padding:0;font-size:0;display:grid;place-items:center}
+  .stage:not(.wide) .info-btn::before{content:"i";font-size:17px;font-weight:900}
+  .stage:not(.wide) .vhs-band{padding-bottom:38px}
+  .stage:not(.wide) .vhs-foot{position:absolute;right:8px;bottom:6px;margin:0}
+  .stage:not(.wide) .vhs-foot .fmt{display:none}
+}

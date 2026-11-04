@@ -163,17 +163,20 @@ function emW(w){
   measureCtx.font = '900 100px "Big Shoulders Display"';
   return emCache[w] = measureCtx.measureText(w).width / 100;
 }
-function titleSize(t){
+function fitTitle(t, boxW, boxH, maxFs){
   const words = t.toUpperCase().split(/\s+/), space = .25;
   const W = Math.max(.5, ...words.map(emW));
-  let fs = Math.min(25, 87 / W);
+  let fs = Math.min(maxFs, (boxW - 1) / W);
   for(;;){
-    const per = 88 / fs; let lines = 1, cur = 0;
+    const per = boxW / fs; let lines = 1, cur = 0;
     for(const w of words){ const wl = emW(w), need = cur ? cur + space + wl : wl; if(need <= per) cur = need; else { lines++; cur = wl; } }
-    if(lines * fs * .9 <= 40 || fs <= 8) return Math.round(fs * 10) / 10;
+    if(lines * fs * .9 <= boxH || fs <= 6) return Math.round(fs * 10) / 10;
     fs -= .5;
   }
 }
+/* Carta vertical: 88 de ancho y 40 de alto. Tira apaisada del duelo: 58 de ancho y 26 de alto (en % del ancho). */
+const titleSize = t => fitTitle(t, 88, 40, 25);
+const titleSizeWide = t => fitTitle(t, 58, 26, 12);
 function cardHTML(f, extra){
   const osc = f.o > 0 ? `<span class="seal" title="${f.o} Óscar">${I.trophy}${f.o}</span>` : "<span></span>";
   return `<div class="vhs ${variant(f)} s-${f.s} ${extra||""}" style="${paletteStyle(f)}">
@@ -181,7 +184,7 @@ function cardHTML(f, extra){
     <div class="vhs-top"><span>movieRetos</span><b>${esc(decName(f.y))}</b></div>
     <span class="sticker" aria-hidden="true"><small>Nº</small>${String(f.n).padStart(3,"0")}</span>
     <div class="vhs-band">
-      <h3 class="vhs-title" style="font-size:${titleSize(f.t)}cqw">${esc(f.t)}</h3>
+      <h3 class="vhs-title" style="--fs:${titleSize(f.t)}cqw;--fsw:${titleSizeWide(f.t)}cqw">${esc(f.t)}</h3>
       <div class="vhs-meta">${f.y} · <b>${esc(f.d)}</b></div>
       <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
     </div>
@@ -458,6 +461,7 @@ function render(soft){
   const scroll = soft ? main.scrollTop : 0;
   $("#topbar").innerHTML = v.top ? v.top() : "";
   main.className = v.fixed ? "fixed" : "";
+  document.body.dataset.view = S.view;
   main.innerHTML = v.body();
   main.scrollTop = scroll;
   if(v.mount) v.mount();
@@ -703,7 +707,7 @@ VIEWS.duel = {
     const mine = g.sala && SALA.state && SALA.state.open && SALA.state.duel && SALA.state.duel.id === duelKey(g) && SALA.state.you ? SALA.state.you.vote : null;
     const desc = f => { const x = fichaOf(f.id); return `<div class="duel-desc"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${x ? `<p>${esc(x.d)}</p>` : ""}</div>`; };
     const pairs = g.round.length / 2;
-    const strip = !wide && pairs <= 32 ? `<div class="strip" role="img" aria-label="Duelo ${g.idx+1} de ${pairs}">${Array.from({length:pairs}, (_, i) => i < g.idx && g.next[i] ? `<i class="done" style="${paletteStyle(BY_ID[g.next[i]])}"></i>` : `<i class="${i === g.idx ? "now" : ""}"></i>`).join("")}</div>` : "";
+    const strip = !wide && pairs <= 32 ? `<div class="round-strip" role="img" aria-label="Duelo ${g.idx+1} de ${pairs}">${Array.from({length:pairs}, (_, i) => i < g.idx && g.next[i] ? `<i class="done" style="${paletteStyle(BY_ID[g.next[i]])}"></i>` : `<i class="${i === g.idx ? "now" : ""}"></i>`).join("")}</div>` : "";
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
       ${strip}<section class="duel">
         <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
@@ -713,6 +717,7 @@ VIEWS.duel = {
       ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
       </div>
       <footer class="duel-bar">
+        <div class="land-head"><button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button><span>${esc(roundName(g.round.length))} · ${g.idx+1}/${g.round.length/2}</span></div>
         ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>`}
         <div class="duel-actions">
           <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
@@ -725,6 +730,7 @@ VIEWS.duel = {
   mount(){
     const g = S.game, showing = g.showRound;
     fitDuel();
+    $("#view").classList.add("is-duel");
     if(g.sala){
       if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
       if(!showing) salaSendDuel();
