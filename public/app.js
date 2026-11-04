@@ -4,7 +4,7 @@
 
 /* ================= Datos ================= */
 const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
-const FILMS = RAW.map(([s,n,t,y,d,o]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o}));
+const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o, g: typeof g === "string" && g ? g.split("+") : []}));
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
 const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa"};
@@ -51,8 +51,29 @@ const SIZES = [8,16,32,64,128,256,512];
 const DECADES = [["all","Todas"],["cl","Clásicos"],["70","Años 70"],["80","Años 80"],["90","Años 90"],["00","Años 2000"],["10","Años 2010"],["20","Años 2020"]];
 const MUNDIAL = {cl:"Mundial de los clásicos","70":"Mundial de los 70","80":"Mundial de los 80","90":"Mundial de los 90","00":"Mundial de los 2000","10":"Mundial de los 2010","20":"Mundial de los 2020"};
 function decKey(y){ if(y < 1970) return "cl"; const d = Math.floor(y/10)*10; return String(d).slice(2); }
-function poolFor(su){ const ids = deckIds(su.deck); const d = su.decade; return (!d || d === "all") ? ids : ids.filter(id => decKey(BY_ID[id].y) === d); }
-function battleName(g){ return g.decade && MUNDIAL[g.decade] ? MUNDIAL[g.decade] : deckName(g.deck); }
+const THEMES = [["all","Todas"],["fam","Para toda la familia"],["ani","Animación"],["com","Comedia"],["acc","Acción y aventura"],["mie","Miedo y suspense"],["rom","Romance"],["cf","Ciencia ficción y fantasía"],["dra","Drama"],["his","Historia y guerra"],["cri","Crimen y mafia"],["mus","Música y baile"]];
+const THEME_NAME = Object.fromEntries(THEMES);
+const HAS_THEMES = FILMS.some(f => f.g.length);
+const BATTLE_OF = {fam:"Batalla en familia", ani:"Batalla de animación", com:"Batalla de comedias", acc:"Batalla de acción y aventura", mie:"Batalla de miedo", rom:"Batalla romántica", cf:"Batalla de ciencia ficción", dra:"Batalla de dramas", his:"Batalla de historia", cri:"Batalla de crimen", mus:"Batalla musical"};
+function poolFor(su){
+  const th = su.theme && su.theme !== "all" ? su.theme : null;
+  const d = su.decade && su.decade !== "all" ? su.decade : null;
+  return deckIds("all").filter(id => { const f = BY_ID[id]; return (!th || f.g.includes(th)) && (!d || decKey(f.y) === d); });
+}
+function battleName(g){
+  const th = g.theme && BATTLE_OF[g.theme], de = g.decade && MUNDIAL[g.decade];
+  if(th && de) return th + " · " + (Object.fromEntries(DECADES)[g.decade] || "").toLowerCase();
+  return th || de || "Todas las películas";
+}
+/* Selector de temática y década, con cuántas películas quedan */
+function filterPicker(su, act, min){
+  const themeChips = THEMES.map(([k,n]) => { const c = poolFor(Object.assign({}, su, {theme:k})).length; return `<button class="chip" data-act="${act}-theme" data-v="${k}" aria-pressed="${(su.theme||"all")===k}" ${c < min ? "disabled" : ""}>${esc(n)}<small>${c} pelis</small></button>`; }).join("");
+  const decChips = DECADES.map(([k,n]) => { const c = poolFor(Object.assign({}, su, {decade:k})).length; return `<button class="chip" data-act="${act}-dec" data-v="${k}" aria-pressed="${(su.decade||"all")===k}" ${c < min ? "disabled" : ""}>${n}<small>${c} pelis</small></button>`; }).join("");
+  const n = poolFor(su).length;
+  return `${HAS_THEMES ? `<div><span class="field-label">¿Qué películas?</span><div class="chips">${themeChips}</div></div>` : ""}
+    <div><span class="field-label">Década</span><div class="chips">${decChips}</div>
+      <p class="hint" style="margin-top:8px">${n} películas en el mazo${(su.theme && su.theme !== "all") || (su.decade && su.decade !== "all") ? ` · <button class="link" data-act="${act}-reset">Quitar filtros</button>` : ""}</p></div>`;
+}
 const SECS_PER_DUEL = 20;
 
 /* ================= Utilidades ================= */
@@ -298,7 +319,7 @@ function netStats(rows){
   return st;
 }
 function buildLists(stats, serie){
-  const arr = [...stats.st.values()].filter(s => serie === "all" || BY_ID[s.id].s === serie);
+  const arr = [...stats.st.values()].filter(s => serie === "all" || (BY_ID[s.id] && BY_ID[s.id].g.includes(serie)));
   const wr = s => s.w/((s.w+s.l)||1);
   return {
     elo: arr.filter(s => s.w+s.l > 0).sort((a,b) => b.elo-a.elo || b.w-a.w),
@@ -417,6 +438,7 @@ VIEWS.home = {
       <div id="shelf-slot"></div>
       <p class="tagline">${FILMS.length} películas, ${NUM_WORD[SERIES_KEYS.length] || SERIES_KEYS.length} series y una sola pantalla para jugar en casa.</p>
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
+      ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida en familia</button>` : ""}
       ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
       <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
@@ -442,13 +464,10 @@ VIEWS.btsetup = {
     const su = S.setup;
     const max = poolFor(su).length;
     while(su.size > max && su.size > 8) su.size /= 2;
-    const decChips = DECADES.map(([k,n]) => { const c = poolFor(Object.assign({}, su, {decade:k})).length; return `<button class="chip" data-act="bt-dec" data-v="${k}" aria-pressed="${(su.decade||"all")===k}" ${c < 8 ? "disabled" : ""}>${n}<small>${c} pelis</small></button>`; }).join("");
     const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
       ${su.players.length < 12 ? `<button class="ghost" data-act="bt-addp">+ Añadir jugador</button>` : ""}</div>` : "";
     return `<section class="setup">
-      <div><span class="field-label">Series</span>${seriesPicker(su.deck, "bt-deck")}</div>
-      <div><span class="field-label">Década</span><div class="chips">${decChips}</div>
-        ${su.decade && su.decade !== "all" ? `<p class="hint" style="margin-top:8px">${esc(MUNDIAL[su.decade])}: solo películas de esa época.</p>` : ""}</div>
+      ${filterPicker(su, "bt", 8)}
       <div><span class="field-label">Películas en el torneo</span>
         <div class="chips">${SIZES.map(n => `<button class="chip" data-act="bt-size" data-v="${n}" aria-pressed="${su.size===n}" ${n>max?"disabled":""}>${n}<small>${minutes(n)}</small></button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
@@ -474,7 +493,7 @@ function startBattle(cfg){
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
   const ids = shuffle(pool).slice(0, size);
-  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode(su.deck), decade:su.decade && su.decade !== "all" ? su.decade : null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
+  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:su.theme && su.theme !== "all" ? su.theme : null, decade:su.decade && su.decade !== "all" ? su.decade : null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
     const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
     const holder = {};
@@ -783,7 +802,7 @@ VIEWS.ranking = {
       <div style="display:flex;flex-direction:column;gap:4px"><span class="status ${scope==="global"?st.cls:""}"><i></i>${esc(scope==="global"?st.txt:"Clasificación de este móvil")}</span><span class="tab-note">${esc(scopeNote)}</span></div>
       <div class="tabs" role="tablist">${Object.entries(TABS).map(([k,t]) => `<button role="tab" data-act="rk-tab" data-v="${k}" aria-selected="${R.tab===k}">${t.n}</button>`).join("")}</div>
       <p class="tab-note">${esc(notes[R.tab])}</p>
-      <div class="filters">${[["all","Todas",""]].concat(SERIES_KEYS.map(k => [k, SERIES[k].replace("Serie ",""), k])).map(([k,n,d]) => `<button data-act="rk-serie" data-v="${k}" aria-pressed="${R.serie===k}">${d?`<span class="dot ${d}"></span>`:""}${n}</button>`).join("")}</div>
+      <div class="filters scroll" ${HAS_THEMES ? "" : "hidden"}>${THEMES.map(([k,n]) => `<button data-act="rk-serie" data-v="${k}" aria-pressed="${R.serie===k}">${esc(n)}</button>`).join("")}</div>
       ${rows}
       ${feed}
       <p class="meta-line">${rd.stats.nd} duelos y ${rd.stats.nt} batallas completas${rd.stats.last ? " · última partida " + ago(rd.stats.last) : ""}</p>
@@ -833,7 +852,7 @@ VIEWS.crsetup = {
       <div><span class="field-label">Jugadores o equipos</span>
         <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
         ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
-      <div><span class="field-label">Series</span>${seriesPicker(su.deck, "cr-deck")}</div>
+      ${filterPicker(su, "cr", 8)}
       <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
       <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde una de sus cartas ganadas.</span></span></button>
       <button class="btn primary" data-act="cr-start" style="background:var(--amarilla);color:#2a1300;box-shadow:0 6px 24px #f7c94844">Empezar partida</button>
@@ -843,11 +862,11 @@ VIEWS.crsetup = {
 function crStart(){
   const su = S.crSetup;
   const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
-  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(deckIds(su.deck)), time:su.time, penalty:su.penalty, phase:"pass", film:null, face:null, vowel:null, end:0};
+  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, phase:"pass", film:null, face:null, vowel:null, end:0};
   lsSet("mr.crsetup", su);
   go("cr");
 }
-function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(deckIds(S.crSetup.deck)); c.film = c.deck.pop(); }
+function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(poolFor(S.crSetup)); c.film = c.deck.pop(); }
 let crTimer = null;
 function crTick(){
   const c = S.cr; const el = $("#cr-timer"); if(!c || c.phase !== "play" || !el){ clearInterval(crTimer); return; }
@@ -952,7 +971,7 @@ VIEWS.nesetup = {
       <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">N</span><span class="ch">E</span><span class="ch">Ó</span><span class="ch">N</span></span></div></div>
       <p class="hint">El título de una película se va escribiendo solo, letra a letra. Quien lo sepa, que lo grite: gana tantos puntos como letras faltaban por escribir.</p>
       <div><span class="field-label">Jugadores o equipos</span>${playersInputs(su.players, "ne", "ne")}</div>
-      <div><span class="field-label">Series</span>${seriesPicker(su.deck, "ne-deck")}</div>
+      ${filterPicker(su, "ne", 8)}
       <div><span class="field-label">Rondas</span><div class="chips">${[5,10,15,20].map(v => `<button class="chip" data-act="ne-rounds" data-v="${v}" aria-pressed="${su.rounds===v}">${v}</button>`).join("")}</div></div>
       <div><span class="field-label">Velocidad del boli</span><div class="chips">${[[900,"Tranquila"],[650,"Normal"],[420,"Rápida"]].map(([v,n]) => `<button class="chip" data-act="ne-speed" data-v="${v}" aria-pressed="${su.speed===v}">${n}</button>`).join("")}</div></div>
       <button class="btn neonb" data-act="ne-start">Encender</button>
@@ -962,7 +981,7 @@ VIEWS.nesetup = {
 function neStart(){
   const su = S.neSetup;
   const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
-  S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(deckIds(su.deck)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
+  S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
   lsSet("mr.nesetup", su);
   go("ne");
 }
@@ -1070,7 +1089,8 @@ VIEWS.reglas = {
       </ol>
       <div class="die-faces">${FACES.map(f => `<div>${f.ico}<span><b>${esc(f.n)}</b><span>${esc(f.r)}</span></span></div>`).join("")}</div>
       <h3>La carta</h3>
-      <p>Cada carta lleva su número de la serie, el año, la dirección y los Óscar que ganó. El color de fondo indica la década:</p>
+      <p>Antes de jugar eliges qué películas entran: todas, solo las de una temática («Para toda la familia», «Miedo y suspense», «Comedia»…) o solo las de una década. El torneo siempre es de 8, 16, 32 o más películas sacadas al azar de ese grupo, así que las rondas salen siempre exactas.</p>
+      <p>Cada carta lleva su número, el año, la dirección y los Óscar que ganó. La pegatina redonda tiene el color de la colección original de la baraja, y las franjas indican la década:</p>
       <div class="legend">${decs.map(([c,n]) => `<div class="${c}">${n}</div>`).join("")}</div>
       <button class="btn primary" data-act="go" data-to="btsetup" style="margin-top:6px">Jugar una batalla</button>
     </section>`;
@@ -1346,6 +1366,15 @@ const A = {
   resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
   "bt-deck"(el){ S.setup.deck = toggleSeries(S.setup.deck, el.dataset.v); render(true); },
   "bt-quick"(){ startBattle({deck:"all", size:16, tickets:false, players:[]}); },
+  "bt-quick-fam"(){ startBattle({deck:"all", theme:"fam", size:16, tickets:false, players:[]}); },
+  "bt-theme"(el){ S.setup.theme = el.dataset.v; render(true); },
+  "bt-reset"(){ S.setup.theme = "all"; S.setup.decade = "all"; render(true); },
+  "cr-theme"(el){ S.crSetup.theme = el.dataset.v; render(true); },
+  "cr-dec"(el){ S.crSetup.decade = el.dataset.v; render(true); },
+  "cr-reset"(){ S.crSetup.theme = "all"; S.crSetup.decade = "all"; render(true); },
+  "ne-theme"(el){ S.neSetup.theme = el.dataset.v; render(true); },
+  "ne-dec"(el){ S.neSetup.decade = el.dataset.v; render(true); },
+  "ne-reset"(){ S.neSetup.theme = "all"; S.neSetup.decade = "all"; render(true); },
   "bt-dec"(el){ S.setup.decade = el.dataset.v; render(true); },
   "bt-room"(){
     S.setup.room = !S.setup.room;
@@ -1439,7 +1468,7 @@ const A = {
   "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); },
   "ne-start"(){ neStart(); },
   "ne-restart"(){ go("nesetup"); },
-  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = shuffle(deckIds(S.neSetup.deck)); ne.film = ne.deck.pop(); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
+  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = shuffle(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
   "ne-stop"(){ const ne = S.ne; if(ne.phase !== "writing") return; clearInterval(neTimer); const t = [...BY_ID[ne.film].t]; ne.pts = Math.max(1, neLetters(t.slice(ne.pos).join(""))); ne.phase = "check"; vibrate(40); render(); },
   "ne-check"(){ S.ne.phase = "judge"; render(); },
   "ne-award"(el){
