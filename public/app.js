@@ -105,6 +105,7 @@ const I = {
   elder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M8 21v-6l-2-1 2-5h8l2 5-2 1v6"/></svg>',
   vs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l3.5 9L10 5M20 6.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.3 0 3.2 6.3 1.8 6.3 5.2 0 1.5-1.4 2.5-3.3 2.5-1.4 0-2.6-.6-3.2-1.6"/><path d="M4 19h16" opacity=".5"/></svg>',
   dice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   phones:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="9" height="15" rx="2"/><rect x="12.5" y="3" width="9" height="15" rx="2"/><path d="M6 17h2M16 15h2"/></svg>',
   podium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg>'
 };
@@ -412,6 +413,7 @@ window.addEventListener("popstate", () => {
 });
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
+  document.body.dataset.view = S.view;
   const main = $("#view");
   const scroll = soft ? main.scrollTop : 0;
   $("#topbar").innerHTML = v.top ? v.top() : "";
@@ -451,6 +453,7 @@ VIEWS.home = {
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
       <p class="tagline">${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
+      <div class="home-cols"><div class="home-main">
       ${retoCardHTML()}
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida infantil</button>` : ""}
@@ -460,6 +463,7 @@ VIEWS.home = {
       <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Robas carta, tiras el dado y haces que la adivinen: mímica, dibujo, vocales…</p></span><span class="chev">${I.chev}</span></button>
+      </div><div class="home-side">
       <div class="multi">
         <div class="multi-head"><span class="multi-ico" aria-hidden="true">${I.phones}</span><span><b>Jugar con varios móviles</b><span>Cada uno vota o adivina desde su teléfono. ¿Te han pasado un código o un QR?</span></span></div>
         <div class="btn-row"><button class="btn secondary" data-act="sala-help">Cómo funciona</button><button class="btn primary" data-act="go" data-to="join">Unirme a una sala</button></div>
@@ -470,6 +474,7 @@ VIEWS.home = {
         <div style="margin-top:12px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
       </div>
       ${installHTML()}
+      </div></div>
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
       <p class="rewind">Rebobine antes de devolver</p>
@@ -583,6 +588,44 @@ function undo(){
   if(S.view !== "duel") go("duel"); else render();
 }
 
+/* ---------- Pantalla grande (ordenador, tablet en horizontal, tele) ---------- */
+const WIDE_Q = "(min-width:1000px) and (min-height:560px)";
+const isWide = () => { try{ return matchMedia(WIDE_Q).matches; }catch(e){ return false; } };
+try{ matchMedia(WIDE_Q).addEventListener("change", () => { if(S.view === "duel" || S.view === "home") render(true); }); }catch(e){}
+function duelSideHTML(g){
+  const n = g.round.length;
+  let join = "";
+  if(g.sala && SALA.code){
+    ensureQR();
+    join = `<div class="side-join"><div class="sala-qr">${qrSVG(salaLink(SALA.code))}</div><div><span class="field-label">Únete con tu móvil</span><div class="sala-code">${esc(SALA.code)}</div><p class="hint">Escanea el QR o entra en <b>movieretos.com</b> → «Unirme a una sala».</p></div></div>`;
+  }else{
+    join = `<div class="side-keys"><span class="field-label">Desde el teclado</span><p><kbd>←</kbd> <kbd>→</kbd> o <kbd>1</kbd> <kbd>2</kbd> para elegir la que gane. <kbd>F</kbd> para pantalla completa.</p></div>`;
+  }
+  return `<aside class="stage-side" id="stage-side">
+    <div class="side-round"><span class="round-eyebrow">${esc(battleName(g))}</span><b>${esc(roundName(n))}</b><span>Duelo ${g.idx+1} de ${n/2} · ${g.duels.length} de ${g.size-1} jugados</span></div>
+    ${g.sala ? voteBarHTML() : ""}
+    ${join}
+  </aside>`;
+}
+// Las carátulas tan grandes como quepan en alto, sin deformarse
+function fitDuel(){
+  const d = $(".stage.wide .duel"); if(!d) return;
+  d.style.maxWidth = "none";
+  const h = d.clientHeight, gap = parseFloat(getComputedStyle(d).columnGap) || 40;
+  const colW = (d.clientWidth - gap) / 2;
+  const w = Math.max(160, Math.min(colW, Math.floor(h / 1.65)));
+  const total = Math.round(w * 2 + gap) + "px";
+  d.style.maxWidth = total;
+  const ds = $(".duel-descs"); if(ds) ds.style.maxWidth = total;
+}
+window.addEventListener("resize", () => { if(S.view === "duel") fitDuel(); });
+function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  }catch(e){}
+}
+
 /* ---------- Duelo ---------- */
 VIEWS.duel = {
   fixed: true,
@@ -591,6 +634,7 @@ VIEWS.duel = {
     const n = g.round.length;
     return `<button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button>
       <h1 class="tb-title"><span class="tb-sub osd">▶ Play · duelo ${g.idx+1}/${n/2}</span>${esc(roundName(n))}</h1>
+      <button class="icon-btn fs-btn" data-act="fullscreen" aria-label="Pantalla completa">${I.fs}</button>
       <span class="status ${statusInfo().cls}" title="${esc(statusInfo().txt)}"><i></i></span>`;
   },
   body(){
@@ -598,13 +642,18 @@ VIEWS.duel = {
     const [a, b] = curPair(g);
     const fa = BY_ID[a], fb = BY_ID[b];
     const pct = Math.round(g.duels.length/(g.size-1)*100);
-    return `<section class="duel">
-        <div class="slot"><button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${infoBtn(fa)}</div>
+    const wide = isWide();
+    const desc = f => { const x = fichaOf(f.id); return `<div class="duel-desc"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${x ? `<p>${esc(x.d)}</p>` : ""}</div>`; };
+    return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
+      <section class="duel">
+        <div class="slot"><button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
-        <div class="slot"><button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${infoBtn(fb)}</div>
+        <div class="slot"><button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
       </section>
+      ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
+      </div>
       <footer class="duel-bar">
-        ${g.sala ? voteBarHTML() : `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>`}
+        ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>`}
         <div class="duel-actions">
           <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
           <span class="duel-count">${g.duels.length}/${g.size-1}</span>
@@ -615,6 +664,7 @@ VIEWS.duel = {
   },
   mount(){
     const g = S.game, showing = g.showRound;
+    fitDuel();
     if(g.sala){
       if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
       if(!showing) salaSendDuel();
@@ -1706,7 +1756,9 @@ function salaApply(){
     if(st && (!st.cr || st.cr.id !== pub.id || st.cr.phase !== pub.phase || String(st.cr.scores) !== String(pub.scores))) crSendState();
   }
   if(S.view === "duel"){
-    const bar = $("#votebar"); if(bar) bar.outerHTML = voteBarHTML();
+    const side = $("#stage-side");
+    if(side && S.game){ side.outerHTML = duelSideHTML(S.game); }
+    else { const bar = $("#votebar"); if(bar) bar.outerHTML = voteBarHTML(); }
     const g = S.game, st = SALA.state;
     if(g && g.sala && st && (!st.duel || st.duel.id !== duelKey(g)) && !$(".overlay") && !S.busy && !g.champion) salaSendDuel();
   }
@@ -2064,6 +2116,7 @@ const A = {
     render(true);
   },
   "sala-help"(){ openSalaHelp(); },
+  fullscreen(){ toggleFullscreen(); },
   "round-go"(){ closeSheet(); if(S.game && S.game.sala) salaSendDuel(); },
   "res-next"(el){ clearInterval(resT); closeSheet(); pick(+el.dataset.side); },
   "res-wait"(el){
@@ -2276,6 +2329,7 @@ document.addEventListener("keydown", e => {
   if(S.view === "duel" && !$("#layer").innerHTML){
     if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") pick(0);
     else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") pick(1);
+    else if(e.key === "f" || e.key === "F") toggleFullscreen();
   }
   if(e.key === "Escape" && $("#layer").innerHTML) closeSheet();
   if(e.key === "Enter" && e.target && e.target.id === "rt-in"){ e.preventDefault(); A["rt-check"](); }
