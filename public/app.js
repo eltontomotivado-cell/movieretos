@@ -519,7 +519,7 @@ VIEWS.btsetup = {
     const su = S.setup;
     const max = poolFor(su).length;
     while(su.size > max && su.size > 8) su.size /= 2;
-    const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+    const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
       ${su.players.length < 12 ? `<button class="ghost" data-act="bt-addp">+ Añadir jugador</button>` : ""}</div>` : "";
     return `<section class="setup">
       ${filterPicker(su, "bt")}
@@ -531,8 +531,6 @@ VIEWS.btsetup = {
         <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
         <button class="switch-row" data-act="bt-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Votar cada uno con su móvil</b><span>Esta pantalla enseña los duelos y cada jugador vota desde su teléfono con un código de sala.</span></span></button>
         ${salaPanelHTML()}
-        ${su.room ? `<div style="margin-top:14px"><span class="field-label">Tiempo para votar cada duelo</span><div class="chips">${[[10,"10 s"],[12,"12 s"],[20,"20 s"],[0,"Sin límite"]].map(([v,n]) => `<button class="chip" data-act="bt-vt" data-v="${v}" aria-pressed="${(su.vt ?? 12) === v}">${n}</button>`).join("")}</div>
-          <p class="hint" style="margin-top:8px">${(su.vt ?? 12) ? "Quien no vote a tiempo pierde su voto en ese duelo. Al final de cada duelo se ve quién ha votado a cada película." : "La votación se cierra cuando han votado todos. Al final de cada duelo se ve quién ha votado a cada película."}</p></div>` : ""}
         ${su.room ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
       </div>
       <div>
@@ -545,6 +543,8 @@ VIEWS.btsetup = {
 };
 
 /* ---------- Lógica de batalla ---------- */
+function savedName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18); }
+function defName(p, i){ return (p||"").trim() || (i === 0 && savedName()) || ("Jugador " + (i+1)); }
 function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
 function startBattle(cfg){
   const su = cfg || S.setup;
@@ -553,13 +553,13 @@ function startBattle(cfg){
   const ids = shuffle(pool).slice(0, size);
   const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
-    const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+    const names = su.players.map((p,i) => defName(p,i));
     const holder = {};
     shuffle(ids).forEach((id,i) => { holder[id] = i % names.length; });
     g.tickets = {names, holder};
   }
   if(!cfg){ lsSet("mr.setup", Object.assign({}, su, {room:false})); }
-  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed, vt:su.vt ?? 12};
+  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed, vt:0};
   S.game = g; saveCurrent();
   go("duel");
 }
@@ -606,6 +606,14 @@ function pick(side){
     if(g.champion){ lsDel("mr.current"); go("champ"); }
     else render();
   }, reduceMotion() ? 250 : 720);
+}
+/* Tocar una carta: sin sala, gana al momento; con sala, es el voto del anfitrión */
+function tapPick(side){
+  const g = S.game; if(!g || S.busy || g.champion) return;
+  if(!g.sala) return pick(side);
+  const st = SALA.state;
+  if(!st || !st.open || !st.duel || st.duel.id !== duelKey(g)){ toast("Espera: se está mandando el duelo"); return; }
+  salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
 }
 function undo(){
   const g = S.game; if(!g || !g.stack.length || S.busy) return;
@@ -672,12 +680,13 @@ VIEWS.duel = {
     const fa = BY_ID[a], fb = BY_ID[b];
     const pct = Math.round(g.duels.length/(g.size-1)*100);
     const wide = isWide();
+    const mine = g.sala && SALA.state && SALA.state.open && SALA.state.duel && SALA.state.duel.id === duelKey(g) && SALA.state.you ? SALA.state.you.vote : null;
     const desc = f => { const x = fichaOf(f.id); return `<div class="duel-desc"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${x ? `<p>${esc(x.d)}</p>` : ""}</div>`; };
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
       <section class="duel">
-        <div class="slot"><button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
+        <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
-        <div class="slot"><button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
+        <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
       </section>
       ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
       </div>
@@ -711,7 +720,7 @@ function showRound(g){
       <h2 class="round-name">${esc(roundName(n))}</h2>
       <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
-      <p class="hint">${g.sala ? `Cada uno vota desde su móvil${g.sala.vt ? `, con ${g.sala.vt} segundos por duelo` : ""}. Gana la más votada y se ve quién ha votado a cada una.` : "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura."}</p>
+      <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura."}</p>
       <button class="btn primary" data-act="round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
 }
@@ -814,6 +823,16 @@ async function champImage(g){
   x.fillStyle = "#bba9c6"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
   x.fillStyle = "#9dfcc0"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
   return cv;
+}
+/* Compartir en cualquier juego: menú del móvil o, si no hay, copiar */
+async function shareOut(text, url){
+  try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
+  try{ await navigator.clipboard.writeText(text + " " + url); toast("Texto copiado"); }catch(e){ toast(text); }
+}
+function podiumText(list, unit){
+  const sorted = list.slice().sort((a,b) => b.c - a.c);
+  const medals = ["🥇","🥈","🥉"];
+  return sorted.map((p,i) => `${medals[i] || (i+1) + "."} ${p.n} ${p.c}`).join(" · ");
 }
 let shareText = "";
 async function shareChamp(){
@@ -961,7 +980,7 @@ VIEWS.crsetup = {
     if(su.goal == null) su.goal = 10;
     return `<section class="setup">
       <div><span class="field-label">Jugadores o equipos</span>
-        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
         ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
       ${filterPicker(su, "cr")}
       <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
@@ -979,7 +998,7 @@ VIEWS.crsetup = {
 };
 function crStart(){
   const su = S.crSetup;
-  const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  const names = su.players.map((p,i) => defName(p,i));
   S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
@@ -1116,7 +1135,8 @@ VIEWS.cr = {
       const sorted = c.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Final de la partida</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
           <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
-        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn gold" data-act="cr-restart">Otra partida</button></div>`;
+        <button class="btn gold" data-act="share-game" data-g="cr">Compartir el resultado</button>
+        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn secondary" data-act="cr-restart">Otra partida</button></div>`;
     }
     return `<section class="cr">${c.phase === "end" ? "" : scores}${inner}</section>`;
   },
@@ -1276,7 +1296,7 @@ const boardFace = c => c && c.phase === "play" && c.face != null && (FACES[c.fac
 
 /* ---------- Neón ---------- */
 function playersInputs(list, key, act){
-  return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+  return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
     ${list.length < 12 ? `<button class="ghost" data-act="${act}-addp">+ Añadir jugador</button>` : ""}</div>`;
 }
 VIEWS.nesetup = {
@@ -1296,7 +1316,7 @@ VIEWS.nesetup = {
 };
 function neStart(){
   const su = S.neSetup;
-  const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  const names = su.players.map((p,i) => defName(p,i));
   S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
   lsSet("mr.nesetup", su);
   go("ne");
@@ -1363,7 +1383,8 @@ VIEWS.ne = {
       const sorted = ne.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Fin de la emisión</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
           <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
-        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn neonb" data-act="ne-restart">Otra partida</button></div>`;
+        <button class="btn neonb" data-act="share-game" data-g="ne">Compartir el resultado</button>
+        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn secondary" data-act="ne-restart">Otra partida</button></div>`;
     }
     return `<section class="cr">${ne.phase === "end" ? "" : scores}${inner}</section>`;
   },
@@ -1720,6 +1741,7 @@ const SALA = { ws:null, code:null, role:null, key:null, pid:null, name:"", state
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 function newCode(){ let c = ""; for(let i = 0; i < 4; i++) c += CODE_LETTERS[rnd(CODE_LETTERS.length)]; return c; }
 function newPid(){ const a = "abcdefghijklmnopqrstuvwxyz0123456789"; let k = ""; for(let i = 0; i < 16; i++) k += a[rnd(a.length)]; return k; }
+function hostName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18) || "Anfitrión"; }
 function salaLink(code){ return location.origin + "/?sala=" + code; }
 function salaOpen(){ return !!(SALA.code && SALA.ws && SALA.ws.readyState === 1); }
 function salaSend(m){ if(salaOpen()) try{ SALA.ws.send(JSON.stringify(m)); }catch(e){} }
@@ -1732,7 +1754,7 @@ function salaConnect(){
   SALA.ws = ws;
   ws.onopen = () => {
     SALA.retry = 0; SALA.err = null;
-    ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
+    ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key, name:hostName()} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
     salaRefresh();
   };
   ws.onmessage = e => {
@@ -1781,7 +1803,12 @@ function salaApply(){
     render(true); return;
   }
   // Pantalla principal
-  if(S.view === "btsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(); return; }
+  if(S.view === "btsetup"){
+    const box = $("#sala-panel"); if(!box) return;
+    if(document.activeElement && document.activeElement.id === "sala-name"){ const l = $("#sala-list"); if(l) l.innerHTML = salaListHTML(); }
+    else box.outerHTML = salaPanelHTML();
+    return;
+  }
   if(S.view === "crsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(!!S.crSetup.room); crSendSetup(); return; }
   if(S.view === "cr" && S.cr && S.cr.sala){
     // Si la sala se ha reconectado o va por detrás, se le vuelve a mandar el turno
@@ -1794,6 +1821,8 @@ function salaApply(){
     else { const bar = $("#votebar"); if(bar) bar.outerHTML = voteBarHTML(); }
     const g = S.game, st = SALA.state;
     if(g && g.sala && st && (!st.duel || st.duel.id !== duelKey(g)) && !$(".overlay") && !S.busy && !g.champion) salaSendDuel();
+    const stm = SALA.state, gm = S.game, mine = stm && stm.open && stm.duel && gm && stm.duel.id === duelKey(gm) && stm.you ? stm.you.vote : null;
+    document.querySelectorAll(".pick").forEach((el, i) => el.classList.toggle("mine", mine === i));
   }
 }
 function salaOnState(){
@@ -1831,7 +1860,7 @@ function duelKey(g){ return g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.
 function salaSendDuel(){
   const g = S.game; if(!g || !g.sala || SALA.role !== "host" || g.champion) return;
   const [a, b] = curPair(g);
-  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2, mixed:!!g.sala.mixed, secs:g.sala.vt ?? 12});
+  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2, mixed:!!g.sala.mixed, secs:0});
 }
 
 /* Panel de la sala en la preparación de la batalla */
@@ -1844,21 +1873,25 @@ function ensureQR(){
   qrLoading = true;
   const sc = document.createElement("script"); sc.src = "/vendor/qrcode.js"; sc.onload = () => salaRefresh(); document.head.appendChild(sc);
 }
+function salaListHTML(){
+  const players = SALA.state ? SALA.state.players : [];
+  const n = players.length;
+  return `<span class="field-label">${n ? `Dentro: ${n}` : "Solo estás tú"}</span>
+    <div class="sala-players">${players.map(p => `<span class="chip-name ${p.host ? "on" : ""}">${esc(p.name)}${p.host ? " (tú)" : ""}</span>`).join("") || `<span class="hint">${salaOpen() ? "" : "Conectando la sala…"}</span>`}</div>`;
+}
 function salaPanelHTML(on){
   if(!(on === undefined ? S.setup.room : on) || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
   ensureQR();
-  const st = SALA.state;
-  const players = st ? st.players : [];
   const link = salaLink(SALA.code);
   return `<div id="sala-panel" class="sala-panel">
+    <div><span class="field-label">Tu nombre</span><input id="sala-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Anfitrión" value="${esc(lsGet("mr.name", "") || "")}"><p class="hint" style="margin-top:6px">Tú también votas, como uno más. Los demás escriben el suyo al entrar.</p></div>
     <div class="sala-code-row">
       <div class="sala-qr">${qrSVG(link)}</div>
       <div><span class="field-label">Código de la sala</span><div class="sala-code">${SALA.code}</div>
         <p class="hint">Que los demás escaneen el QR con la cámara. O que abran <b>movieretos.com</b>, toquen «Unirme a una sala» y escriban el código.</p></div>
     </div>
     <div class="btn-row"><button class="btn secondary" data-act="sala-share">Mandar el enlace</button><button class="btn secondary" data-act="sala-new">Otro código</button></div>
-    <div><span class="field-label">${players.length ? `Dentro: ${players.length}` : "Esperando jugadores…"}</span>
-      <div class="sala-players">${players.map(p => `<span class="chip-name">${esc(p.name)}</span>`).join("") || `<span class="hint">${salaOpen() ? "Todavía no ha entrado nadie." : "Conectando la sala…"}</span>`}</div></div>
+    <div id="sala-list">${salaListHTML()}</div>
   </div>`;
 }
 /* Barra de votos en la pantalla principal */
@@ -1875,12 +1908,20 @@ function voteBarHTML(){
   const short = id => { const t = BY_ID[id].t; return t.length > 16 ? t.slice(0, 15) + "…" : t; };
   const handRow = mixed && live && st.open ? `<div class="hand-row">${[a, b].map((id, i) => `<div class="hand"><span class="hand-t">${esc(short(id))}</span><span class="hand-ctl"><button class="hand-btn" data-act="hand" data-s="${i}" data-d="-1" aria-label="Quitar un voto a mano">−</button><b>${g.hand[i]}</b><button class="hand-btn" data-act="hand" data-s="${i}" data-d="1" aria-label="Sumar un voto a mano">+</button></span></div>`).join("")}</div>` : "";
   const handTotal = g.hand[0] + g.hand[1];
-  const count = !live ? "Mandando el duelo…" : mixed ? `Móviles: ${st.nvotes} de ${players.length} · A mano: ${handTotal}` : `Votos: ${st.nvotes} de ${players.length}`;
+  const voted = players.filter(p => p.voted).length;
+  const count = !live ? "Mandando el duelo…" : mixed ? `Móviles: ${voted} de ${players.length} · A mano: ${handTotal}` : `Han votado ${voted} de ${players.length}`;
+  const row = p => {
+    const state = !live ? "" : p.voted ? "✓" : "…";
+    const kick = !p.host && !p.on ? `<button class="chip-x" data-act="sala-kick" data-pid="${esc(p.pid)}" aria-label="Sacar a ${esc(p.name)} de la sala">×</button>` : "";
+    return `<span class="chip-name ${live && p.voted ? "on" : ""} ${p.on ? "" : "off"}">${state ? state + " " : ""}${esc(p.name)}${p.on ? "" : " · sin conexión"}${kick}</span>`;
+  };
+  const waiting = live && st.open && !mixed && players.length && voted < players.length ? `<p class="hint">Hasta que voten todos no pasa al siguiente. Si alguien se ha ido, sácalo con la ×.</p>` : "";
   return `<div id="votebar" class="votebar">
     <div class="vb-top"><span class="vb-count">${count}</span><span class="vb-timer" id="vb-timer"></span><span class="vb-code">Sala ${esc(SALA.code)}</span></div>
     ${handRow}
-    <div class="sala-players">${players.map(p => `<span class="chip-name ${live && p.voted ? "on" : ""}">${live && p.voted ? "✓ " : ""}${esc(p.name)}</span>`).join("") || `<span class="hint">${mixed ? "Nadie con móvil todavía. Sumad los votos a mano." : "Nadie en la sala todavía. Podéis votar a mano alzada."}</span>`}</div>
-    ${live && st.open && (st.nvotes + handTotal > 0) ? `<button class="btn ${mixed ? "primary" : "secondary"}" data-act="sala-close" style="height:44px">${mixed ? "Cerrar votación" : "Cerrar votación ya"}</button>` : ""}
+    <div class="sala-players">${players.map(row).join("")}</div>
+    ${waiting}
+    ${live && st.open && (voted + handTotal > 0) ? `<button class="btn ${mixed ? "primary" : "secondary"}" data-act="sala-close" style="height:44px">${mixed ? "Cerrar votación" : "Cerrar votación ya"}</button>` : ""}
   </div>`;
 }
 
@@ -1978,7 +2019,8 @@ function salaTimerTick(){
 }
 
 const JOIN_ERR = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar.",
-  nombre:"Ya hay alguien con ese nombre en la sala. Entra con otro, por ejemplo con tu inicial."};
+  nombre:"Ya hay alguien con ese nombre en la sala. Entra con otro, por ejemplo con tu inicial.",
+  fuera:"Te han sacado de la sala. Puedes volver a entrar con el código."};
 /* ---------- Jugador: entrar en una sala ---------- */
 VIEWS.join = {
   top: () => topBack("Unirse a una sala", "Jugar desde tu móvil"),
@@ -2015,7 +2057,7 @@ VIEWS.sala = {
       inner = salaCrHTML(st);
     }else if(st.champ && BY_ID[st.champ]){
       const c = BY_ID[st.champ];
-      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p></div>`;
+      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p><button class="btn gold" data-act="share-champ-room">Compartir</button></div>`;
     }else if(st.duel && BY_ID[st.duel.a] && BY_ID[st.duel.b]){
       const d = st.duel, mine = st.you ? st.you.vote : null;
       const fa = BY_ID[d.a], fb = BY_ID[d.b];
@@ -2160,13 +2202,8 @@ const A = {
   "tie-revote"(){ const g = S.game; if(!g || !g.sala) return; g.vtry = (g.vtry || 0) + 1; closeSheet(); salaSendDuel(); toast("Otra vez: ¡a votar!"); },
   "sala-help-join"(){ closeSheet(); go("join"); },
   "sala-new"(){ salaStart("host", newCode(), {key:newKey()}); render(true); },
-  async "sala-share"(){
-    const link = salaLink(SALA.code), text = `Entra en mi sala de movieRetos para votar: código ${SALA.code}`;
-    try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url:link}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
-    try{ await navigator.clipboard.writeText(text + " " + link); toast("Enlace copiado"); }catch(e){ toast(link); }
-  },
+  "sala-share"(){ shareOut(`Entra en mi sala de movieRetos para votar: código ${SALA.code}`, salaLink(SALA.code)); },
   "sala-close"(){ salaSend({t:"close"}); },
-  "bt-vt"(el){ S.setup.vt = +el.dataset.v; render(true); },
   "bt-mixed"(){ S.setup.mixed = !S.setup.mixed; render(true); },
   hand(el){
     const g = S.game; if(!g || !g.sala) return;
@@ -2186,7 +2223,8 @@ const A = {
     go("sala");
   },
   "sala-retry"(){ const code = SALA.code; salaStop(); SALA.role = null; S.joinCode = code || S.joinCode; go("join"); },
-  "sala-leave"(){ closeSheet(); salaStop(); SALA.role = null; go("home"); },
+  "sala-leave"(){ closeSheet(); if(SALA.role === "player") salaSend({t:"leave"}); salaStop(); SALA.role = null; go("home"); },
+  "sala-kick"(el){ salaSend({t:"kick", pid:el.dataset.pid}); },
   "sala-ask"(){
     openSheet(`<h2>¿Salir de la sala?</h2><p class="lead">Dejarás de votar desde este móvil. Puedes volver a entrar con el mismo código.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn primary" data-act="sala-leave">Salir</button></div>`);
@@ -2195,6 +2233,19 @@ const A = {
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
+  "share-game"(el){
+    const url = location.origin + "/";
+    if(el.dataset.g === "ne" && S.ne){
+      shareOut(`Neón en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
+    }else if(S.cr){
+      shareOut(`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url);
+    }
+  },
+  "share-champ-room"(){
+    const st = SALA.state; if(!st || !st.champ || !BY_ID[st.champ]) return;
+    const url = location.origin + "/";
+    shareOut(`Hemos votado la mejor película en movieRetos: ${BY_ID[st.champ].t}. ¿Cuál sería la tuya?`, url);
+  },
   install(){ const e = S.install; if(!e) return; S.install = null; e.prompt(); render(true); },
   "bt-size"(el){ S.setup.size = +el.dataset.v; render(true); },
   "bt-tickets"(){ S.setup.tickets = !S.setup.tickets; render(true); },
@@ -2209,7 +2260,7 @@ const A = {
   },
   "bt-leave"(){ closeSheet(); if(S.game && S.game.sala) salaSend({t:"idle", m:"La batalla está en pausa"}); go("home"); },
   "bt-abandon"(){ lsDel("mr.current"); if(S.game && S.game.sala){ salaSend({t:"idle", m:"La batalla ha terminado"}); } S.game = null; closeSheet(); go("home"); },
-  pick(el){ pick(+el.dataset.side); },
+  pick(el){ tapPick(+el.dataset.side); },
   undo(){ undo(); },
   tie(){ openTie(); },
   "tie-oscars"(){ tieOscars(); },
@@ -2347,7 +2398,7 @@ document.addEventListener("click", e => {
   if(el.disabled) return;
   const fn = A[el.dataset.act]; if(fn) fn(el, e);
 });
-let crNameT = null;
+let crNameT = null, hnT = null;
 document.addEventListener("submit", e => {
   if(e.target && e.target.id === "sala-guess-form"){ e.preventDefault(); salaGuess(); }
 });
@@ -2355,13 +2406,14 @@ document.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
   if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); clearTimeout(crNameT); crNameT = setTimeout(crSendSetup, 400); }
+  if(t.id === "sala-name"){ lsSet("mr.name", t.value.trim().slice(0, 18)); clearTimeout(hnT); hnT = setTimeout(() => salaSend({t:"hname", name:hostName()}), 400); }
   if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); }
 });
 document.addEventListener("keydown", e => {
   if(S.view === "duel" && !$("#layer").innerHTML){
-    if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") pick(0);
-    else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") pick(1);
+    if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") tapPick(0);
+    else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") tapPick(1);
     else if(e.key === "f" || e.key === "F") toggleFullscreen();
   }
   if(e.key === "Escape" && $("#layer").innerHTML) closeSheet();

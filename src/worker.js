@@ -415,10 +415,13 @@ const cleanGuess = g => String(g || "").replace(/[\u0000-\u001f\u007f<>]/g, "").
 export class Sala extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    // El ping de cada móvil se contesta sin despertar la sala
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     ctx.blockConcurrencyWhile(async () => {
-      this.st = (await ctx.storage.get("st")) || { hostHash: null, names: {}, duel: null, open: false, votes: {}, hand: [0, 0], result: null, champ: null, idle: "" };
+      this.st = (await ctx.storage.get("st")) || { hostHash: null, hostName: "", names: {}, duel: null, open: false, votes: {}, hand: [0, 0], result: null, champ: null, idle: "" };
       if (!Array.isArray(this.st.hand)) this.st.hand = [0, 0];
       if (!this.st.who) this.st.who = {};
+      if (typeof this.st.hostName !== "string") this.st.hostName = "";
     });
     // Creativo: los trazos del dibujo del turno actual solo viven en memoria
     this.strokes = []; this.strokesId = null; this.lastGuess = new Map();
@@ -432,9 +435,11 @@ export class Sala extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  async save() {
+  // Un voto solo guarda el estado; la alarma de limpieza se renueva en el resto de cambios
+  async save(light) {
     await this.ctx.storage.put("st", this.st);
-    // La alarma sirve para dos cosas: cerrar la votación cuando se acaba el tiempo y borrar la sala si nadie la usa
+    // La alarma sirve para dos cosas: cerrar la votación cuando se acaba el tiempo (si el anfitrión lo activa) y borrar la sala si nadie la usa
+    if (light) return;
     const st = this.st;
     await this.ctx.storage.setAlarm(st.open && st.deadline ? st.deadline : Date.now() + ROOM_TTL);
   }
@@ -460,18 +465,33 @@ export class Sala extends DurableObject {
     return [...seen];
   }
 
+  // Quienes juegan: todos los apuntados (aunque se les haya caído la conexión) y el anfitrión
+  roster() {
+    const st = this.st;
+    const on = new Set(this.connectedPlayers());
+    const list = [];
+    if (st.hostName) list.push({ pid: "host", name: st.hostName, host: true, on: true, voted: "host" in st.votes });
+    for (const pid of Object.keys(st.names)) list.push({ pid, name: st.names[pid] || "Jugador", on: on.has(pid), voted: pid in st.votes });
+    return list;
+  }
+
+  allVoted() {
+    const r = this.roster();
+    return r.length > 0 && r.every(p => p.voted);
+  }
+
   broadcast() {
     const st = this.st;
     const socks = this.sockets();
-    const on = this.connectedPlayers();
-    const players = on.map(pid => ({ pid, name: st.names[pid] || "Jugador", voted: pid in st.votes }));
+    const players = this.roster();
     const host = socks.some(s => s.att.role === "host");
-    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
+    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: players.filter(p => p.voted).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
       mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [],
       dl: st.open && st.deadline ? Math.max(0, st.deadline - Date.now()) : 0, pclosed: !!st.phoneClosed };
     for (const { ws, att } of socks) {
       if (!att.role) continue;
-      const you = att.role === "player" ? { pid: att.pid, vote: st.votes[att.pid] ?? null, ri: st.who[att.pid] ?? null } : null;
+      const key = att.role === "host" ? "host" : att.pid;
+      const you = { pid: key, vote: st.votes[key] ?? null, ri: att.role === "player" ? (st.who[att.pid] ?? null) : null };
       try { ws.send(JSON.stringify({ ...base, you })); } catch (e) {}
     }
   }
@@ -511,17 +531,18 @@ export class Sala extends DurableObject {
         const h = await sha256(key);
         if (st.hostHash && st.hostHash !== h) return err("ocupada", true);
         st.hostHash = h;
+        const hn = cleanName(m.name);
+        if (hn) st.hostName = hn;
         ws.serializeAttachment({ role: "host" });
       } else {
         const pid = String(m.pid || "");
         const name = cleanName(m.name);
         if (!PID_RE.test(pid) || !name) return err("datos", true);
         if (!st.hostHash) return err("noexiste", true);
-        const on = this.connectedPlayers();
-        if (!on.includes(pid) && on.length >= MAX_PLAYERS) return err("llena", true);
+        if (!(pid in st.names) && Object.keys(st.names).length >= MAX_PLAYERS) return err("llena", true);
         // Un nombre, una persona: no se puede entrar dos veces con el mismo nombre desde otro móvil o navegador
         const low = name.toLowerCase();
-        if (on.some(o => o !== pid && (st.names[o] || "").toLowerCase() === low)) return err("nombre", true);
+        if (low === (st.hostName || "").toLowerCase() || this.connectedPlayers().some(o => o !== pid && (st.names[o] || "").toLowerCase() === low)) return err("nombre", true);
         st.names[pid] = name;
         ws.serializeAttachment({ role: "player", pid });
       }
@@ -571,6 +592,22 @@ export class Sala extends DurableObject {
         st.open = true; st.votes = {}; st.hand = [0, 0]; st.result = null; st.champ = null; st.idle = "";
       } else if (m.t === "hand" && st.duel && st.open && m.id === st.duel.id && Array.isArray(m.v)) {
         st.hand = [0, 1].map(i => Math.max(0, Math.min(99, Math.floor(+m.v[i] || 0))));
+      } else if (m.t === "hname") {
+        const hn = cleanName(m.name);
+        if (!hn) return;
+        st.hostName = hn;
+      } else if (m.t === "hostvote") {
+        if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
+        if ("host" in st.votes) return; // un voto por persona y duelo, y no se cambia
+        st.votes.host = m.c;
+        if (!st.duel.mixed && this.allVoted()) this.closeVoting();
+        await this.save(true); this.broadcast(); return;
+      } else if (m.t === "kick") {
+        const pid = String(m.pid || "");
+        if (!(pid in st.names)) return;
+        delete st.names[pid]; delete st.votes[pid]; delete st.who[pid];
+        for (const s2 of this.sockets()) if (s2.att.role === "player" && s2.att.pid === pid) { try { s2.ws.send('{"t":"error","e":"fuera"}'); s2.ws.close(4000, "fuera"); } catch (e) {} }
+        if (st.open && st.duel && !st.duel.mixed && this.allVoted()) this.closeVoting();
       } else if (m.t === "close") {
         this.closeVoting();
       } else if (m.t === "result" && st.duel && m.id === st.duel.id && (m.w === st.duel.a || m.w === st.duel.b)) {
@@ -601,16 +638,21 @@ export class Sala extends DurableObject {
       this.sendTo(a => a.role === "host", { t: "guess", pid: att.pid, ri: st.who[att.pid] ?? null, name: st.names[att.pid] || "", g });
       return;
     }
+    if (att.role === "player" && m.t === "leave") {
+      delete st.names[att.pid]; delete st.votes[att.pid]; delete st.who[att.pid];
+      if (st.open && st.duel && !st.duel.mixed && this.allVoted()) this.closeVoting();
+      await this.save(); this.broadcast(); return;
+    }
 
     if (att.role === "player" && m.t === "vote") {
+      if (!(att.pid in st.names)) return;
       if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
       if (att.pid in st.votes) return; // un voto por persona y duelo, y no se cambia
       if (st.phoneClosed || (st.deadline && Date.now() > st.deadline + 300)) return; // fuera de tiempo
       st.votes[att.pid] = m.c;
-      const on = this.connectedPlayers();
-      // Han votado todos los móviles: se cierra sola (salvo si también se vota a mano)
-      if (!st.duel.mixed && on.length && on.every(pid => pid in st.votes)) this.closeVoting();
-      await this.save(); this.broadcast(); return;
+      // Han votado todos los apuntados: se cierra sola (salvo si también se vota a mano)
+      if (!st.duel.mixed && this.allVoted()) this.closeVoting();
+      await this.save(true); this.broadcast(); return;
     }
   }
 

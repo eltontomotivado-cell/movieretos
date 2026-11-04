@@ -614,3 +614,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .res-row b em{font-size:26px}
   .res-row span{font-size:18px}
 }
+.chip-name.off{opacity:.65;border-style:dashed}
+.chip-x{margin-left:6px;width:20px;height:20px;border-radius:50%;background:var(--sala-2);border:1px solid var(--linea);font-size:14px;line-height:1;color:var(--texto)}
+.pick.mine .vhs{box-shadow:0 0 0 3px var(--oro),0 0 26px #ebbd4f88}
+.pick.mine::after{content:"Tu voto";position:absolute;left:50%;top:-12px;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:var(--oro);color:#1b1206;font-weight:800;font-size:12px;z-index:3}
