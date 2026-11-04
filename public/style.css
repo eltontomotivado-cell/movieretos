@@ -524,3 +524,14 @@ noscript p{padding:24px;color:var(--texto)}
 .guess .btn{width:auto;padding:0 20px;height:54px}
 .guess-msg{min-height:1.4em;text-align:center;font-size:14px;font-weight:700;color:var(--texto-2);padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
 .guess-msg.no{color:var(--amarilla)}
+.cr-desc{text-align:left;font-size:14px;line-height:1.5;color:var(--texto);padding:10px 12px;border-radius:12px;background:var(--sala-2);border:1px solid var(--linea);text-wrap:pretty}
+.cr-desc span{display:block;font-family:var(--f-osd);font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--amarilla);margin-bottom:2px}
+.btn.swap{flex-direction:column;gap:0;line-height:1.1}
+.btn.swap small{font-size:12px;font-weight:600;color:var(--texto-2);letter-spacing:0}
+@media (max-height:720px){
+  .cr-turn{grid-template-columns:minmax(0,33%) minmax(0,1fr)}
+  .cr-turn-die .die{width:80px;height:80px;border-radius:18px}
+  .cr-turn-die .die svg{width:44px;height:44px}
+  .cr-turn-die .face-name{font-size:26px}
+  .cr-desc{font-size:13px;line-height:1.45;padding:8px 10px}
+}

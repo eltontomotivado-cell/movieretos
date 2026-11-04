@@ -951,6 +951,7 @@ function crAward(i, typed){
   if(c.goal && c.players.some(x => x.c >= c.goal)){ c.phase = "end"; keepAwake(false); render(); confetti(); sfx("win"); return; }
   crNext();
 }
+const CR_SWAPS = 2; // veces por turno que se puede cambiar la carta con «No la conozco»
 function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(poolFor(S.crSetup)); c.film = c.deck.pop(); }
 function crSave(){ if(S.cr) lsSet("mr.cr", S.cr); }
 let crTimer = null;
@@ -981,20 +982,21 @@ VIEWS.cr = {
     }else if(c.phase === "card"){
       const needStar = face && face.k === "estrella";
       const needVowel = face && face.k === "vocales" && !c.vowel;
+      const swapsLeft = Math.max(0, CR_SWAPS - (c.swaps || 0));
       inner = `<div class="cr-turn">
           <div class="cr-turn-card"><div class="cr-cover">${cardHTML(f)}</div></div>
           <div class="cr-turn-die">
             <div class="die${face ? "" : " rolling"}" id="die">${(face || FACES[0]).ico}</div>
             <p class="face-name" id="die-name">${face ? esc(c.star ? "Estrella: " + face.n : face.n) : "&nbsp;"}</p>
-            ${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}">¿De qué va?</button>` : ""}
           </div>
         </div>
         <div class="cr-turn-rule">
+          ${fichaOf(f.id) ? `<p class="cr-desc"><span>De qué va</span>${esc(fichaOf(f.id).d)}</p>` : ""}
           ${!face ? `<p class="face-rule">Tirando el dado…</p>`
             : needStar ? `<p class="face-rule">Eres la estrella: elige tú la prueba.</p><div class="faces-grid">${FACES.slice(0,5).map((fc,i) => `<button class="face-opt" data-act="cr-face" data-i="${i}">${fc.ico}${esc(fc.n)}</button>`).join("")}</div>`
             : `<p class="face-rule">${esc(face.r)}</p>${face.k === "vocales" ? `<p class="hint">La vocal la elige ${esc(left)}, a tu izquierda.</p><div class="vowels">${["a","e","i","o","u"].map(v => `<button data-act="cr-vowel" data-v="${v}" aria-pressed="${c.vowel===v}">${v}</button>`).join("")}</div>` : ""}`}
         </div>
-        <div class="btn-row"><button class="btn secondary" data-act="cr-other">No la conozco</button><button class="btn gold" data-act="cr-go" ${!face || needStar || needVowel ? "disabled" : ""}>${c.time ? `¡Acción! · ${c.time} s` : "¡Acción!"}</button></div>`;
+        <div class="btn-row"><button class="btn secondary swap" data-act="cr-other" ${swapsLeft ? "" : "disabled"}>${swapsLeft ? `No la conozco<small>${swapsLeft === 1 ? "queda 1 cambio" : "quedan " + swapsLeft + " cambios"}</small>` : "Sin más cambios"}</button><button class="btn gold" data-act="cr-go" ${!face || needStar || needVowel ? "disabled" : ""}>${c.time ? `¡Acción! · ${c.time} s` : "¡Acción!"}</button></div>`;
     }else if(boardFace(c)){
       const draw = face.k === "dibujar";
       inner = `<div class="board-top">
@@ -1064,7 +1066,7 @@ function rollDie(){
   };
   setTimeout(step, delay);
 }
-function crNext(){ const c = S.cr; c.tn = (c.tn || 0) + 1; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
+function crNext(){ const c = S.cr; c.tn = (c.tn || 0) + 1; c.swaps = 0; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
 
 /* ================= Pizarra: dibujar y escribir en neón con el dedo ================= */
 // Los trazos se guardan con coordenadas de 0 a 1 sobre una pizarra de proporción 3:4,
@@ -2077,8 +2079,8 @@ const A = {
   "pen-undo"(){ if(crBoard) crBoard.undo(); },
   "pen-clear"(){ if(crBoard) crBoard.clear(); },
   "cr-goal"(el){ S.crSetup.goal = +el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
-  "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; render(); },
-  "cr-other"(){ crDraw(); render(true); },
+  "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; S.cr.swaps = 0; render(); },
+  "cr-other"(){ const c = S.cr; if((c.swaps || 0) >= CR_SWAPS) return; c.swaps = (c.swaps || 0) + 1; crDraw(); render(true); },
   "cr-face"(el){ S.cr.face = +el.dataset.i; S.cr.star = true; S.cr.vowel = null; render(true); },
   "cr-vowel"(el){ S.cr.vowel = el.dataset.v; render(true); },
   "cr-go"(){ const c = S.cr; c.phase = "play"; c.end = Date.now() + c.time*1000; render(); },
