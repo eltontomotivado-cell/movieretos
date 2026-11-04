@@ -309,7 +309,8 @@ export class Sala extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.st = (await ctx.storage.get("st")) || { hostHash: null, names: {}, duel: null, open: false, votes: {}, result: null, champ: null, idle: "" };
+      this.st = (await ctx.storage.get("st")) || { hostHash: null, names: {}, duel: null, open: false, votes: {}, hand: [0, 0], result: null, champ: null, idle: "" };
+      if (!Array.isArray(this.st.hand)) this.st.hand = [0, 0];
     });
   }
 
@@ -347,7 +348,7 @@ export class Sala extends DurableObject {
     const on = this.connectedPlayers();
     const players = on.map(pid => ({ pid, name: st.names[pid] || "Jugador", voted: pid in st.votes }));
     const host = socks.some(s => s.att.role === "host");
-    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, result: st.result, champ: st.champ, idle: st.idle };
+    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle };
     for (const { ws, att } of socks) {
       if (!att.role) continue;
       const you = att.role === "player" ? { pid: att.pid, vote: st.votes[att.pid] ?? null } : null;
@@ -359,7 +360,8 @@ export class Sala extends DurableObject {
     const st = this.st;
     if (!st.open || !st.duel) return;
     st.open = false;
-    const v = [0, 0];
+    // Votos de los móviles + votos a mano alzada que apunta la pantalla principal
+    const v = [st.hand[0] || 0, st.hand[1] || 0];
     for (const c of Object.values(st.votes)) v[c]++;
     st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false };
   }
@@ -397,8 +399,10 @@ export class Sala extends DurableObject {
 
     if (att.role === "host") {
       if (m.t === "duel" && isFilm(m.a) && isFilm(m.b) && m.a !== m.b && typeof m.id === "string" && m.id.length <= 64) {
-        st.duel = { id: m.id, a: m.a, b: m.b, label: String(m.label || "").slice(0, 40), idx: +m.idx || 0, total: +m.total || 0 };
-        st.open = true; st.votes = {}; st.result = null; st.champ = null; st.idle = "";
+        st.duel = { id: m.id, a: m.a, b: m.b, label: String(m.label || "").slice(0, 40), idx: +m.idx || 0, total: +m.total || 0, mixed: !!m.mixed };
+        st.open = true; st.votes = {}; st.hand = [0, 0]; st.result = null; st.champ = null; st.idle = "";
+      } else if (m.t === "hand" && st.duel && st.open && m.id === st.duel.id && Array.isArray(m.v)) {
+        st.hand = [0, 1].map(i => Math.max(0, Math.min(99, Math.floor(+m.v[i] || 0))));
       } else if (m.t === "close") {
         this.closeVoting();
       } else if (m.t === "result" && st.duel && m.id === st.duel.id && (m.w === st.duel.a || m.w === st.duel.b)) {
@@ -416,7 +420,8 @@ export class Sala extends DurableObject {
       if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
       st.votes[att.pid] = m.c;
       const on = this.connectedPlayers();
-      if (on.length && on.every(pid => pid in st.votes)) this.closeVoting(); // han votado todos: se cierra sola
+      // Han votado todos los móviles: se cierra sola (salvo si también se vota a mano)
+      if (!st.duel.mixed && on.length && on.every(pid => pid in st.votes)) this.closeVoting();
       await this.save(); this.broadcast(); return;
     }
   }

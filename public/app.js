@@ -456,6 +456,7 @@ VIEWS.btsetup = {
       <div>
         <button class="switch-row" data-act="bt-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Votar cada uno con su móvil</b><span>Esta pantalla enseña los duelos y cada jugador vota desde su teléfono con un código de sala.</span></span></button>
         ${salaPanelHTML()}
+        ${su.room ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
       </div>
       <div>
         <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
@@ -481,7 +482,7 @@ function startBattle(cfg){
     g.tickets = {names, holder};
   }
   if(!cfg){ lsSet("mr.setup", Object.assign({}, su, {room:false})); }
-  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key};
+  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed};
   S.game = g; saveCurrent();
   go("duel");
 }
@@ -1050,7 +1051,7 @@ VIEWS.reglas = {
         <li>Salen dos cartas. Votad a mano alzada y tocad la que gane: <strong>pasa a la zona Óscar</strong>. La otra va a la basura.</li>
         <li>Al acabar cada ronda se vuelve a barajar, como con las cartas de papel, hasta que solo queda <strong>una ganadora</strong>.</li>
         <li><strong>Empate:</strong> decide el votante más veterano, gana la que tenga más Óscar o se lanza una moneda. Acordadlo antes de empezar.</li>
-        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, activa «Votar cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Cuando han votado todos, gana la más votada; si hay empate, desempata la pantalla principal.</li>
+        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, activa «Votar cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Cuando han votado todos, gana la más votada; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
         <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
       </ol>
       <h3>La clasificación</h3>
@@ -1156,7 +1157,7 @@ function duelKey(g){ return g ? g.id + ":" + g.duels.length : ""; }
 function salaSendDuel(){
   const g = S.game; if(!g || !g.sala || SALA.role !== "host" || g.champion) return;
   const [a, b] = curPair(g);
-  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2});
+  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2, mixed:!!g.sala.mixed});
 }
 
 /* Panel de la sala en la preparación de la batalla */
@@ -1194,10 +1195,18 @@ function voteBarHTML(){
   if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span></div>`;
   const players = st.players || [];
   const live = st.duel && st.duel.id === duelKey(g);
+  const mixed = !!g.sala.mixed;
+  if(g.handKey !== duelKey(g)){ g.handKey = duelKey(g); g.hand = [0, 0]; }
+  const [a, b] = curPair(g);
+  const short = id => { const t = BY_ID[id].t; return t.length > 16 ? t.slice(0, 15) + "…" : t; };
+  const handRow = mixed && live && st.open ? `<div class="hand-row">${[a, b].map((id, i) => `<div class="hand"><span class="hand-t">${esc(short(id))}</span><span class="hand-ctl"><button class="hand-btn" data-act="hand" data-s="${i}" data-d="-1" aria-label="Quitar un voto a mano">−</button><b>${g.hand[i]}</b><button class="hand-btn" data-act="hand" data-s="${i}" data-d="1" aria-label="Sumar un voto a mano">+</button></span></div>`).join("")}</div>` : "";
+  const handTotal = g.hand[0] + g.hand[1];
+  const count = !live ? "Mandando el duelo…" : mixed ? `Móviles: ${st.nvotes} de ${players.length} · A mano: ${handTotal}` : `Votos: ${st.nvotes} de ${players.length}`;
   return `<div id="votebar" class="votebar">
-    <div class="vb-top"><span class="vb-count">${live ? `Votos: ${st.nvotes} de ${players.length}` : "Mandando el duelo…"}</span><span class="vb-code">Sala ${esc(SALA.code)}</span></div>
-    <div class="sala-players">${players.map(p => `<span class="chip-name ${live && p.voted ? "on" : ""}">${live && p.voted ? "✓ " : ""}${esc(p.name)}</span>`).join("") || `<span class="hint">Nadie en la sala todavía. Podéis votar a mano alzada.</span>`}</div>
-    ${live && st.open && st.nvotes > 0 ? `<button class="btn secondary" data-act="sala-close" style="height:44px">Cerrar votación ya</button>` : ""}
+    <div class="vb-top"><span class="vb-count">${count}</span><span class="vb-code">Sala ${esc(SALA.code)}</span></div>
+    ${handRow}
+    <div class="sala-players">${players.map(p => `<span class="chip-name ${live && p.voted ? "on" : ""}">${live && p.voted ? "✓ " : ""}${esc(p.name)}</span>`).join("") || `<span class="hint">${mixed ? "Nadie con móvil todavía. Sumad los votos a mano." : "Nadie en la sala todavía. Podéis votar a mano alzada."}</span>`}</div>
+    ${live && st.open && (st.nvotes + handTotal > 0) ? `<button class="btn ${mixed ? "primary" : "secondary"}" data-act="sala-close" style="height:44px">${mixed ? "Cerrar votación" : "Cerrar votación ya"}</button>` : ""}
   </div>`;
 }
 
@@ -1241,7 +1250,7 @@ VIEWS.sala = {
           <span class="vote-cover">${cardHTML(f)}</span><span class="vote-txt"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${mine === c ? `<em>Tu voto</em>` : ""}</span></button>`;
       let status;
       const left = Math.max(0, st.players.length - st.nvotes);
-      if(st.open) status = mine == null ? "Toca tu favorita" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
+      if(st.open) status = mine == null ? "Toca tu favorita" : d.mixed ? "Votado. Falta que se cuenten los votos a mano" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
       else if(res && res.w) status = `Gana ${esc(BY_ID[res.w].t)} · ${res.votes[0]} a ${res.votes[1]}`;
       else if(res) status = `Empate a ${res.votes[0]}. Desempata la pantalla principal`;
       else status = "Votación cerrada";
@@ -1351,6 +1360,12 @@ const A = {
     try{ await navigator.clipboard.writeText(text + " " + link); toast("Enlace copiado"); }catch(e){ toast(link); }
   },
   "sala-close"(){ salaSend({t:"close"}); },
+  "bt-mixed"(){ S.setup.mixed = !S.setup.mixed; render(true); },
+  hand(el){
+    const g = S.game; if(!g || !g.sala) return;
+    const i = +el.dataset.s; g.hand[i] = Math.max(0, Math.min(99, g.hand[i] + (+el.dataset.d)));
+    salaSend({t:"hand", id:duelKey(g), v:g.hand}); vibrate(10); salaRefresh();
+  },
   "sala-vote"(el){ const st = SALA.state; if(!st || !st.duel || !st.open) return; salaSend({t:"vote", id:st.duel.id, c:+el.dataset.c}); vibrate(15); sfx("pick"); },
   "join-go"(){
     const code = ($("#join-code").value || "").toUpperCase().replace(/[^A-Z]/g, "");

@@ -52,15 +52,16 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 - Imagen para compartir la campeona: carátula dibujada en canvas a 1080×1350, compartida con Web Share como archivo, o mostrada para guardarla si el móvil no lo permite.
 - Sonido opcional sintetizado con Web Audio (sin archivos), con botón en el inicio y activado por defecto.
 - Estantería del inicio en una sola balda.
-- Votar cada uno con su móvil: sala con código de 4 letras y QR, recuento en directo en la pantalla principal, cierre automático cuando votan todos, empates en la pantalla principal y campeona en todos los móviles.
+- Votar cada uno con su móvil: sala con código de 4 letras y QR, recuento en directo en la pantalla principal, cierre automático cuando votan todos (salvo en modo mixto «Hay gente sin móvil», donde la pantalla principal suma votos a mano con + y − y cierra ella), empates en la pantalla principal y campeona en todos los móviles.
 - Fichas: botón «De qué va» en cada cinta del duelo, en la ficha y en Creativo. El texto está en `public/fichas.json`: `{"az001": {"d": descripción, "x": dato de videoclub o null}}`.
 
 ## Pendiente (por orden de prioridad)
 
-1. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
-2. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
-3. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
-4. Afiliados (Amazon) en las fichas, cuando haya tráfico.
+1. Modo familiar con películas infantiles: filtro «Para toda la familia» y, más adelante, una serie infantil propia. Sin móviles para los niños: votan a mano alzada (o «Hay gente sin móvil» en una sala). Textos y fichas aptos para niños.
+2. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
+3. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
+4. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
+5. Afiliados (Amazon) en las fichas, cuando haya tráfico.
 
 ## Comandos
 
