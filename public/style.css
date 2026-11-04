@@ -154,23 +154,25 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .dec-20{--c1:#c3f7ea;--c2:#5fe3c3;--c3:#2bb6dc;--c4:#5b62f2;--c5:#a252ff}
 .vhs{position:relative;container-type:size;width:100%;height:100%;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;background:var(--cov);color:var(--ink);text-align:left;isolation:isolate;box-shadow:0 0 0 1px #000a,0 12px 26px #000b}
 .vhs::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:linear-gradient(112deg,#ffffff26 0%,#ffffff08 22%,transparent 36%,transparent 72%,#ffffff10 100%)}
-.vhs-top{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5cqw 6cqw 3cqw;font-family:var(--f-osd);font-size:max(11px,min(7.5cqw,4.2cqh));line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.vhs-top{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5cqw 6cqw 3cqw;font-family:var(--f-osd);font-size:max(11px,min(7.5cqw,4.2cqh));line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 .vhs-top b{font-weight:400;background:var(--ink);color:var(--cov);padding:2px 5px 1px;border-radius:2px}
-.vhs-art{position:relative;flex:1;min-height:8cqh;overflow:hidden}
-.vhs-year{position:absolute;left:5cqw;top:1cqw;z-index:1;font-family:var(--f-display);font-weight:900;font-size:min(31cqw,22cqh);line-height:.8;color:transparent;-webkit-text-stroke:1.2px var(--ink);opacity:.25;letter-spacing:-.01em}
-.v-diag .vhs-art::before{content:"";position:absolute;inset:0;background:linear-gradient(35deg,transparent 0 20%,var(--c5) 20% 30%,var(--c4) 30% 40%,var(--c3) 40% 50%,var(--c2) 50% 60%,var(--c1) 60% 70%,transparent 70%)}
-.v-bars .vhs-art::before{content:"";position:absolute;left:0;right:0;bottom:6%;height:58%;background:linear-gradient(180deg,var(--c1) 0 17%,transparent 17% 21%,var(--c2) 21% 37%,transparent 37% 41%,var(--c3) 41% 58%,transparent 58% 62%,var(--c4) 62% 79%,transparent 79% 83%,var(--c5) 83% 100%)}
-.v-sun .vhs-art::before{content:"";position:absolute;left:50%;bottom:-6cqw;width:72cqw;aspect-ratio:1;border-radius:50%;transform:translateX(-50%);background:linear-gradient(180deg,var(--c1) 0%,var(--c2) 35%,var(--c4) 75%,var(--c5) 100%);
-  -webkit-mask:linear-gradient(180deg,#000 0 50%,transparent 50% 54%,#000 54% 62%,transparent 62% 67%,#000 67% 73%,transparent 73% 79%,#000 79% 84%,transparent 84% 91%,#000 91%);
-  mask:linear-gradient(180deg,#000 0 50%,transparent 50% 54%,#000 54% 62%,transparent 62% 67%,#000 67% 73%,transparent 73% 79%,#000 79% 84%,transparent 84% 91%,#000 91%)}
-.vhs-title{position:relative;z-index:2;padding:3cqw 6cqw 0;font-family:var(--f-display);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:.005em;text-wrap:balance;overflow-wrap:break-word;hyphens:manual}
-.tl-xs{font-size:min(22cqw,15cqh)} .tl-s{font-size:min(16.5cqw,11cqh)} .tl-m{font-size:min(13.5cqw,9cqh)} .tl-l{font-size:min(11.5cqw,7.6cqh)} .tl-xl{font-size:min(10cqw,6.6cqh)}
-.vhs-meta{padding:2.5cqw 6cqw 0;font-family:var(--f-type);font-size:max(10px,min(5.8cqw,3.4cqh));line-height:1.2;color:var(--sub)}
-.vhs-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4cqw 6cqw 5cqw;font-family:var(--f-osd);font-size:max(10px,min(6.6cqw,3.8cqh));line-height:1;letter-spacing:.05em}
-.vhs-foot .fmt{border:1.5px solid currentColor;padding:2px 4px 1px;border-radius:2px;white-space:nowrap}
+/* Dibujo de arriba: degradado con los colores de la película, que se funde con la banda del título */
+.vhs-art{position:absolute;left:0;right:0;top:0;height:64%;z-index:0}
+.vhs-art::before{content:"";position:absolute;inset:0;background:var(--art)}
+.vhs-art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000a 0,#0000 22%,#0000 50%,var(--cov) 100%)}
+.v-diag{--art:linear-gradient(160deg,var(--c1) 0,var(--c2) 30%,var(--c3) 58%,var(--c4) 82%,var(--c5) 100%)}
+.v-sun{--art:radial-gradient(120% 90% at 50% 100%,var(--c5) 0,var(--c4) 22%,var(--c3) 44%,var(--c2) 68%,var(--c1) 100%)}
+.v-bars{--art:linear-gradient(180deg,var(--c1) 0 20%,var(--c2) 20% 40%,var(--c3) 40% 60%,var(--c4) 60% 80%,var(--c5) 80% 100%)}
+.vhs-band{position:relative;z-index:3;margin-top:auto;display:flex;flex-direction:column;gap:2cqw;padding:0 6cqw 5cqw}
+.vhs-title{margin:0;font-family:var(--f-display);font-weight:900;text-transform:uppercase;line-height:.88;letter-spacing:.005em;text-wrap:balance;overflow-wrap:break-word;hyphens:manual}
+.vhs-meta{font-family:var(--f-type);font-size:max(9px,5.4cqw);line-height:1.2;opacity:.85}
+.vhs-meta b{font-weight:400;color:var(--hi)}
+.vhs-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:1cqw;font-family:var(--f-osd);font-size:max(10px,min(6.2cqw,3.8cqh));line-height:1;letter-spacing:.05em}
+.vhs-foot .fmt{border:1.5px solid currentColor;padding:2px 4px 1px;border-radius:2px;white-space:nowrap;opacity:.75}
+@container (max-width: 110px){ .vhs-meta,.vhs-foot{display:none} }
 .seal{display:inline-flex;align-items:center;gap:2px;background:var(--oro);color:#2a1a00;border-radius:999px;padding:2px 7px 2px 5px;font-family:var(--f-display);font-weight:900;font-size:max(12px,min(7.5cqw,4.4cqh));line-height:1}
 .seal svg{width:1em;height:1em;fill:currentColor}
-.sticker{position:absolute;z-index:5;top:12cqw;right:4cqw;width:21cqw;height:21cqw;border-radius:50%;background:var(--sc);color:#160c1a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--f-display);font-weight:900;font-size:7cqw;line-height:.85;transform:rotate(12deg);box-shadow:0 2px 5px #0007;border:1.5px dashed #0003}
+.sticker{position:absolute;z-index:5;top:17cqw;right:4cqw;width:21cqw;height:21cqw;border-radius:50%;background:var(--sc);color:#160c1a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--f-display);font-weight:900;font-size:7cqw;line-height:.85;transform:rotate(12deg);box-shadow:0 2px 5px #0007;border:1.5px dashed #0003}
 .sticker small{font-size:4.6cqw;font-family:var(--f-osd);font-weight:400}
 @container (max-width: 160px){ .vhs-top > span{display:none} .vhs-top{justify-content:flex-start} }
 /* Lomo */

@@ -125,30 +125,59 @@ const FACES = [
 ];
 
 /* ================= Carta ================= */
-function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
+/* Cada película tiene su propia paleta: a mano para las que importan, y para el resto
+   se genera a partir del id (siempre sale igual). c = 5 tonos de arriba abajo. */
+const PALETAS = {
+  az030:{bg:"#0a1b33", ink:"#fff4e0", hi:"#ffb95e", c:["#0f2f5c","#2a5f9e","#d7855a","#ff9a4d","#ffd68a"]},
+  az117:{bg:"#0c0a1c", ink:"#f2f6ff", hi:"#ff7a1a", c:["#0c0a1c","#1b1f6b","#2467c9","#2fb8ff","#ff7a1a"]},
+  am128:{bg:"#0f2233", ink:"#fff3d6", hi:"#fcbf49", c:["#7a1010","#d62828","#e8702a","#fcbf49","#ffe08a"]},
+  az006:{bg:"#04283a", ink:"#e8fbff", hi:"#ff4d5a", c:["#bff0f7","#38b6d0","#1a7f9e","#0b5a78","#04283a"]},
+  az031:{bg:"#150c2e", ink:"#fff3d0", hi:"#ff9f1c", c:["#150c2e","#3a2478","#8d4fb0","#d9708f","#ff9f1c"]}
+};
+const palCache = {};
+function paleta(f){
+  if(palCache[f.id]) return palCache[f.id];
+  let p = PALETAS[f.id];
+  if(!p){
+    let h = 2166136261; for(const ch of f.id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    const hue = (h >>> 0) % 360, hs = (d, sat, l) => `hsl(${(hue + d) % 360} ${sat}% ${l}%)`;
+    p = {bg:hs(0,45,9), ink:hs(40,70,94), hi:hs(45,90,66), c:[hs(0,60,22), hs(15,65,36), hs(30,75,50), hs(45,85,62), hs(55,92,74)]};
+  }
+  return palCache[f.id] = p;
+}
+function paletteStyle(f){
+  const p = paleta(f);
+  return `--cov:${p.bg};--ink:${p.ink};--sub:${p.ink};--hi:${p.hi};` + p.c.map((c, i) => `--c${i+1}:${c}`).join(";");
+}
 function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
+function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
 function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
-function tone(f){ return ((f.n * 7 + (f.s === "am" ? 3 : 0)) % 5) < 3 ? "t-dark" : "t-cream"; }
-function titleClass(t){
-  const order = ["tl-xs","tl-s","tl-m","tl-l","tl-xl"];
-  const L = t.length; let i = L<=8?0:L<=14?1:L<=24?2:L<=36?3:4;
-  const W = Math.max(...t.split(/\s+/).map(w => w.length));
-  const byWord = W>=14?4:W>=12?3:W>=9?2:W>=7?1:0;
-  return order[Math.max(i, byWord)];
+/* Tamaño del título (en % del ancho de la carta): el mayor que quepa en 40 de alto y nunca más ancho que la carta */
+function titleSize(t){
+  const words = t.toUpperCase().split(/\s+/), W = Math.max(4, ...words.map(w => w.length));
+  let fs = Math.min(25, 86 / (W * .45));
+  for(;;){
+    const per = 88 / (fs * .45); let lines = 1, cur = 0;
+    for(const w of words){ const need = cur ? cur + 1 + w.length : w.length; if(need <= per) cur = need; else { lines++; cur = w.length; } }
+    if(lines * fs * .9 <= 40 || fs <= 8) return Math.round(fs * 10) / 10;
+    fs -= .5;
+  }
 }
 function cardHTML(f, extra){
   const osc = f.o > 0 ? `<span class="seal" title="${f.o} Óscar">${I.trophy}${f.o}</span>` : "<span></span>";
-  return `<div class="vhs ${tone(f)} ${variant(f)} ${decClass(f.y)} s-${f.s} ${extra||""}">
+  return `<div class="vhs ${variant(f)} s-${f.s} ${extra||""}" style="${paletteStyle(f)}">
+    <div class="vhs-art" aria-hidden="true"></div>
     <div class="vhs-top"><span>movieRetos</span><b>${esc(decName(f.y))}</b></div>
-    <div class="vhs-art" aria-hidden="true"><span class="vhs-year">${f.y}</span></div>
-    <h3 class="vhs-title ${titleClass(f.t)}">${esc(f.t)}</h3>
-    <div class="vhs-meta">${esc(f.d)}</div>
-    <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
     <span class="sticker" aria-hidden="true"><small>Nº</small>${String(f.n).padStart(3,"0")}</span>
+    <div class="vhs-band">
+      <h3 class="vhs-title" style="font-size:${titleSize(f.t)}cqw">${esc(f.t)}</h3>
+      <div class="vhs-meta">${f.y} · <b>${esc(f.d)}</b></div>
+      <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
+    </div>
   </div>`;
 }
 function spineHTML(f){
-  return `<button class="spine ${tone(f)} ${decClass(f.y)} s-${f.s}" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}"><span class="sp-band"></span><span class="sp-t">${esc(f.t)}</span><span class="sp-n"></span></button>`;
+  return `<button class="spine ${decClass(f.y)} s-${f.s}" style="${paletteStyle(f)}" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}"><span class="sp-band"></span><span class="sp-t">${esc(f.t)}</span><span class="sp-n"></span></button>`;
 }
 
 /* Estantería del videoclub: se construye una vez y sigue corriendo entre pantallas */
@@ -740,18 +769,21 @@ async function champImage(g){
   x.fillStyle = "#ffe3f3"; x.shadowColor = "#ff3ea5"; x.shadowBlur = 34; x.font = '400 118px "Neonderthaw", cursive'; x.fillText("movieRetos", W/2, 160); x.fillText("movieRetos", W/2, 160); x.shadowBlur = 0;
   x.font = '400 50px "VT323", monospace'; x.fillStyle = "#ebbd4f"; x.fillText("▶ MI MEJOR PELÍCULA", W/2, 238);
   // Carátula
-  const v = cssVars(`vhs ${tone(f)} ${decClass(f.y)} s-${f.s}`, ["--cov","--ink","--sub","--c1","--c2","--c3","--c4","--c5","--sc"]);
+  const pal = paleta(f), sc = cssVars(`vhs s-${f.s}`, ["--sc"]);
+  const v = {"--cov":pal.bg, "--ink":pal.ink, "--sub":pal.ink, "--sc":sc["--sc"]};
   const cw = 500, ch = 825, cx = (W - cw)/2, cy = 280;
   x.save(); x.shadowColor = "#ebbd4f"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = v["--cov"]; x.fill(); x.restore();
   x.save(); rrect(x, cx, cy, cw, ch, 12); x.clip();
   x.fillStyle = v["--cov"]; x.fillRect(cx, cy, cw, ch);
+  // Degradado con los colores de la película
+  const artH = ch * .64, g2 = x.createLinearGradient(cx, cy, cx + cw * .4, cy + artH);
+  pal.c.forEach((c, i) => g2.addColorStop(i / 4, c)); x.fillStyle = g2; x.fillRect(cx, cy, cw, artH);
+  const fade = x.createLinearGradient(0, cy, 0, cy + artH); fade.addColorStop(0, "#000a"); fade.addColorStop(.22, "#0000"); fade.addColorStop(.5, "#0000"); fade.addColorStop(1, v["--cov"]);
+  x.fillStyle = fade; x.fillRect(cx, cy, cw, artH);
   x.textAlign = "left"; x.font = '400 34px "VT323", monospace'; x.fillStyle = v["--ink"]; x.fillText("MOVIERETOS", cx + 30, cy + 54);
   const dl = decName(f.y).toUpperCase(); const dw = x.measureText(dl).width + 20;
   x.fillRect(cx + cw - 30 - dw, cy + 26, dw, 38); x.fillStyle = v["--cov"]; x.fillText(dl, cx + cw - 20 - dw, cy + 55);
   const ay = cy + 84, ah = 360;
-  x.save(); x.globalAlpha = .28; x.strokeStyle = v["--ink"]; x.lineWidth = 2.5; x.font = '900 190px "Big Shoulders Display", Impact, sans-serif'; x.strokeText(String(f.y), cx + 26, ay + 160); x.restore();
-  const bars = [v["--c1"], v["--c2"], v["--c3"], v["--c4"], v["--c5"]];
-  bars.forEach((c, i) => { x.fillStyle = c; x.fillRect(cx, ay + 150 + i * 42, cw, 34); });
   // Título
   x.fillStyle = v["--ink"];
   const tTop = ay + ah + 22, tBottom = cy + ch - 124;
@@ -764,8 +796,9 @@ async function champImage(g){
   }
   let ty = tTop + fs * .82;
   lines.forEach(l => { x.fillText(l, cx + 30, ty); ty += lh; });
-  x.font = '400 30px "Courier Prime", monospace'; x.fillStyle = v["--sub"];
-  x.fillText(f.d.length > 32 ? f.d.slice(0, 31) + "…" : f.d, cx + 30, Math.min(ty - lh + fs * .2 + 40, cy + ch - 92));
+  x.font = '400 30px "Courier Prime", monospace'; x.fillStyle = pal.hi;
+  const dirTxt = f.y + " · " + f.d;
+  x.fillText(dirTxt.length > 34 ? dirTxt.slice(0, 33) + "…" : dirTxt, cx + 30, Math.min(ty - lh + fs * .2 + 40, cy + ch - 92));
   // Pie
   x.font = '400 30px "VT323", monospace'; x.fillStyle = v["--ink"]; x.strokeStyle = v["--ink"]; x.lineWidth = 2;
   x.strokeRect(cx + 30, cy + ch - 70, 150, 40); x.fillText("VHS · PAL", cx + 44, cy + ch - 40);
