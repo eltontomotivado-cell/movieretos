@@ -1662,7 +1662,7 @@ function salaConnect(){
     if(SALA.ws !== ws) return;
     SALA.ws = null;
     if(!SALA.code) return;
-    if(SALA.err && SALA.role === "player" && ["noexiste","llena","datos"].includes(SALA.err)){ salaRefresh(); return; }
+    if(SALA.err && SALA.role === "player" && JOIN_ERR[SALA.err]){ salaRefresh(); return; }
     SALA.timer = setTimeout(salaConnect, Math.min(8000, 400 * Math.pow(2, SALA.retry++)));
     salaRefresh();
   };
@@ -1859,13 +1859,15 @@ function salaTimerTick(){
   el.textContent = left ? left : "¡Tiempo!"; el.classList.toggle("low", left <= 10 && left > 0); el.classList.toggle("done", !left);
 }
 
+const JOIN_ERR = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar.",
+  nombre:"Ya hay alguien con ese nombre en la sala. Entra con otro, por ejemplo con tu inicial."};
 /* ---------- Jugador: entrar en una sala ---------- */
 VIEWS.join = {
   top: () => topBack("Unirse a una sala", "Jugar desde tu móvil"),
   body(){
     const code = S.joinCode || "";
     const name = lsGet("mr.name", "") || "";
-    const msg = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar."}[SALA.err] || "";
+    const msg = JOIN_ERR[SALA.err] || "";
     return `<section class="setup">
       <p class="hint">El código lo tiene quien ha creado la sala: le sale en su pantalla, junto a un QR. Escríbelo aquí con tu nombre y desde tu móvil votarás los duelos o verás los dibujos de Creativo. <button class="link" data-act="sala-help">Cómo funciona</button></p>
       <div><span class="field-label">Código</span><input id="join-code" class="big-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(code)}"></div>
@@ -1884,7 +1886,10 @@ VIEWS.sala = {
   body(){
     const st = SALA.state;
     let inner;
-    if(!st){
+    if(SALA.err && JOIN_ERR[SALA.err]){
+      inner = `<div class="cr-center"><p class="neon-hint">No has podido entrar</p><h2 class="cr-big" style="font-size:38px">${esc(JOIN_ERR[SALA.err])}</h2></div>
+        <button class="btn primary" data-act="sala-retry">Volver a intentarlo</button>`;
+    }else if(!st){
       inner = `<div class="cr-center"><p class="neon-hint">Conectando…</p><h2 class="cr-big">Sala ${esc(SALA.code || "")}</h2></div>`;
     }else if(!st.host){
       inner = `<div class="cr-center"><p class="neon-hint">En pausa</p><h2 class="cr-big">Esperando a la pantalla principal</h2><p class="cr-lead">En cuanto vuelva, seguís votando.</p></div>`;
@@ -1897,11 +1902,11 @@ VIEWS.sala = {
       const d = st.duel, mine = st.you ? st.you.vote : null;
       const fa = BY_ID[d.a], fb = BY_ID[d.b];
       const res = st.result;
-      const btn = (f, c) => `<button class="vote-btn ${mine === c ? "on" : ""} ${res && res.w === f.id ? "won" : ""} ${res && res.w && res.w !== f.id ? "lost" : ""}" data-act="sala-vote" data-c="${c}" ${st.open ? "" : "disabled"}>
+      const btn = (f, c) => `<button class="vote-btn ${mine === c ? "on" : ""} ${res && res.w === f.id ? "won" : ""} ${res && res.w && res.w !== f.id ? "lost" : ""}" data-act="sala-vote" data-c="${c}" ${st.open && mine == null ? "" : "disabled"}>
           <span class="vote-cover">${cardHTML(f)}</span><span class="vote-txt"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${mine === c ? `<em>Tu voto</em>` : ""}</span></button>`;
       let status;
       const left = Math.max(0, st.players.length - st.nvotes);
-      if(st.open) status = mine == null ? "Toca tu favorita" : d.mixed ? "Votado. Falta que se cuenten los votos a mano" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
+      if(st.open) status = mine == null ? "Toca tu favorita. Solo tienes un voto" : d.mixed ? "Votado. Falta que se cuenten los votos a mano" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
       else if(res && res.w) status = `Gana ${esc(BY_ID[res.w].t)} · ${res.votes[0]} a ${res.votes[1]}`;
       else if(res) status = `Empate a ${res.votes[0]}. Desempata la pantalla principal`;
       else status = "Votación cerrada";
@@ -2036,7 +2041,7 @@ const A = {
     const i = +el.dataset.s; g.hand[i] = Math.max(0, Math.min(99, g.hand[i] + (+el.dataset.d)));
     salaSend({t:"hand", id:duelKey(g), v:g.hand}); vibrate(10); salaRefresh();
   },
-  "sala-vote"(el){ const st = SALA.state; if(!st || !st.duel || !st.open) return; salaSend({t:"vote", id:st.duel.id, c:+el.dataset.c}); vibrate(15); sfx("pick"); },
+  "sala-vote"(el){ const st = SALA.state; if(!st || !st.duel || !st.open || (st.you && st.you.vote != null)) return; salaSend({t:"vote", id:st.duel.id, c:+el.dataset.c}); vibrate(15); sfx("pick"); },
   "join-go"(){
     const code = ($("#join-code").value || "").toUpperCase().replace(/[^A-Z]/g, "");
     const name = ($("#join-name").value || "").trim().slice(0, 18);
@@ -2048,6 +2053,7 @@ const A = {
     salaStart("player", code, {pid, name});
     go("sala");
   },
+  "sala-retry"(){ const code = SALA.code; salaStop(); SALA.role = null; S.joinCode = code || S.joinCode; go("join"); },
   "sala-leave"(){ closeSheet(); salaStop(); SALA.role = null; go("home"); },
   "sala-ask"(){
     openSheet(`<h2>¿Salir de la sala?</h2><p class="lead">Dejarás de votar desde este móvil. Puedes volver a entrar con el mismo código.</p>

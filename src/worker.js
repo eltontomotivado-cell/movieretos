@@ -507,6 +507,9 @@ export class Sala extends DurableObject {
         if (!st.hostHash) return err("noexiste", true);
         const on = this.connectedPlayers();
         if (!on.includes(pid) && on.length >= MAX_PLAYERS) return err("llena", true);
+        // Un nombre, una persona: no se puede entrar dos veces con el mismo nombre desde otro móvil o navegador
+        const low = name.toLowerCase();
+        if (on.some(o => o !== pid && (st.names[o] || "").toLowerCase() === low)) return err("nombre", true);
         st.names[pid] = name;
         ws.serializeAttachment({ role: "player", pid });
       }
@@ -586,6 +589,7 @@ export class Sala extends DurableObject {
 
     if (att.role === "player" && m.t === "vote") {
       if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
+      if (att.pid in st.votes) return; // un voto por persona y duelo, y no se cambia
       st.votes[att.pid] = m.c;
       const on = this.connectedPlayers();
       // Han votado todos los móviles: se cierra sola (salvo si también se vota a mano)
