@@ -17,7 +17,17 @@ function normSeries(v){
   if(!v || v === "all") return SERIES_KEYS.slice();
   return SERIES_KEYS.includes(v) ? [v] : SERIES_KEYS.slice();
 }
-function deckIds(v){ const set = normSeries(v); return FILMS.filter(f => set.includes(f.s)).map(f => f.id); }
+function deckIds(v){
+  // Si una película está en dos series, entra una sola vez (no puede jugar contra sí misma).
+  const set = normSeries(v), seen = new Set(), out = [];
+  for(const f of FILMS){
+    if(!set.includes(f.s)) continue;
+    const key = f.t.toLowerCase() + "|" + f.y;
+    if(seen.has(key)) continue;
+    seen.add(key); out.push(f.id);
+  }
+  return out;
+}
 function deckName(v){
   const set = normSeries(v);
   if(set.length === SERIES_KEYS.length) return SERIES_KEYS.length === 2 ? "Las dos series" : "Todas las series";
