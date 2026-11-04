@@ -27,9 +27,18 @@ const isFilm = id => {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /* ---------- Worker: enruta /api/* al Durable Object ---------- */
+// Una sola dirección oficial: el resto de dominios redirige aquí
+// (así Google no ve la web repetida y el ranking del móvil queda en un solo sitio).
+const CANON = "movieretos.com";
+const ALIASES = new Set(["www.movieretos.com", "moviereto.com", "www.moviereto.com"]);
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (ALIASES.has(url.hostname) && !url.pathname.startsWith("/api/")) {
+      url.hostname = CANON; url.protocol = "https:"; url.port = "";
+      return Response.redirect(url.toString(), 301);
+    }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     const stub = env.RANKING.get(env.RANKING.idFromName("global"));
 
