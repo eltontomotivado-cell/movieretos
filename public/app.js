@@ -10,7 +10,6 @@ FILMS.forEach(f => { BY_ID[f.id] = f; });
 const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
 const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
-const NUM_WORD = {1:"una",2:"dos",3:"tres",4:"cuatro",5:"cinco",6:"seis"};
 function normSeries(v){
   if(Array.isArray(v)){ const a = SERIES_KEYS.filter(k => v.includes(k)); return a.length ? a : SERIES_KEYS.slice(); }
   if(typeof v === "string" && v.includes("+")) return normSeries(v.split("+"));
@@ -476,12 +475,13 @@ const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
 VIEWS.home = {
-  top: () => `<span style="flex:1"></span>${soundBtn()}`,
+  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button>${soundBtn()}`,
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
     const cr = lsGet("mr.cr", null), crOk = cr && Array.isArray(cr.players) && cr.phase !== "end" && cr.players[cr.turn];
     const ne = lsGet("mr.ne", null), neOk = ne && Array.isArray(ne.players) && ne.phase !== "end";
+    const first = !lsGet("mr.seen", false);
     const scope = defaultScope();
     const rd = rankData(scope, "all");
     const top = rd.lists.elo.slice(0,3);
@@ -496,17 +496,18 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
+      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : `${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.`}</p>
       <div class="home-cols"><div class="home-main">
       ${retoCardHTML()}
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
+      ${first ? `<p class="hint c">Unos 5 minutos. Sin registrarte.</p>` : ""}
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida infantil</button>` : ""}
       ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
       ${crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : ""}
       ${neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""}
-      <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
-      <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
-      <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Robas carta, tiras el dado y haces que la adivinen: mímica, dibujo, vocales…</p></span><span class="chev">${I.chev}</span></button>
+      <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos entre dos películas hasta coronar a la mejor.</p><small class="mode-for">Solo o en grupo</small></span><span class="chev">${I.chev}</span></button>
+      <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>Un título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p><small class="mode-for">Para 2 o más</small></span><span class="chev">${I.chev}</span></button>
+      <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Mímica, dibujo, vocales… haz que adivinen tu película.</p><small class="mode-for">Para 2 o más</small></span><span class="chev">${I.chev}</span></button>
       </div><div class="home-side">
       <div class="multi">
         <div class="multi-head"><span class="multi-ico" aria-hidden="true">${I.phones}</span><span><b>Jugar con varios móviles</b><span>Cada uno vota o adivina desde su teléfono. ¿Te han pasado un código o un QR?</span></span></div>
@@ -571,6 +572,7 @@ function savedName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18); }
 function defName(p, i){ return (p||"").trim() || (i === 0 && savedName()) || ("Jugador " + (i+1)); }
 function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
 function startBattle(cfg){
+  lsSet("mr.seen", true);
   const su = cfg || S.setup;
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
@@ -606,6 +608,7 @@ function pick(side){
   const [a, b] = curPair(g);
   const w = side === 0 ? a : b, l = side === 0 ? b : a;
   S.busy = true;
+  if(!lsGet("mr.coached", false)) lsSet("mr.coached", true);
   if(g.sala && SALA.role === "host") salaSend({t:"result", id:duelKey(g), w});
   const els = document.querySelectorAll(".pick");
   if(els.length === 2){
@@ -708,8 +711,9 @@ VIEWS.duel = {
     const desc = f => { const x = fichaOf(f.id); return `<div class="duel-desc"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${x ? `<p>${esc(x.d)}</p>` : ""}</div>`; };
     const pairs = g.round.length / 2;
     const strip = !wide && pairs <= 32 ? `<div class="round-strip" role="img" aria-label="Duelo ${g.idx+1} de ${pairs}">${Array.from({length:pairs}, (_, i) => i < g.idx && g.next[i] ? `<i class="done" style="${paletteStyle(BY_ID[g.next[i]])}"></i>` : `<i class="${i === g.idx ? "now" : ""}"></i>`).join("")}</div>` : "";
+    const coached = !!lsGet("mr.coached", false) || !!g.sala;
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
-      ${strip}<section class="duel">
+      ${strip}<section class="duel ${coached ? "" : "nudge"}">
         <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
         <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
@@ -718,7 +722,7 @@ VIEWS.duel = {
       </div>
       <footer class="duel-bar">
         <div class="land-head"><button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button><span>${esc(roundName(g.round.length))} · ${g.idx+1}/${g.round.length/2}</span></div>
-        ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>`}
+        ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : coached ? `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>` : `<p class="neon-hint coach">Toca la película que prefieras. La otra se elimina.</p>`}
         <div class="duel-actions">
           <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
           <span class="duel-count">${g.duels.length}/${g.size-1}</span>
@@ -748,7 +752,7 @@ function showRound(g){
       <h2 class="round-name">${esc(roundName(n))}</h2>
       <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
-      <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura."}</p>
+      <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : lsGet("mr.coached", false) ? "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura." : "Toca la película que prefieras: pasa a la siguiente ronda y la otra se elimina. Si jugáis varios, votad a mano alzada y tocad la ganadora."}</p>
       <button class="btn primary" data-act="round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
 }
@@ -1025,6 +1029,7 @@ VIEWS.crsetup = {
   }
 };
 function crStart(){
+  lsSet("mr.seen", true);
   const su = S.crSetup;
   const names = su.players.map((p,i) => defName(p,i));
   S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
@@ -1343,6 +1348,7 @@ VIEWS.nesetup = {
   }
 };
 function neStart(){
+  lsSet("mr.seen", true);
   const su = S.neSetup;
   const names = su.players.map((p,i) => defName(p,i));
   S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
