@@ -1,6 +1,6 @@
 # movieRetos — guía del proyecto
 
-Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. Nació como una baraja imprimible de Diego Pérez (cuatro series de 128 cartas). Hoy tiene 1.024 películas en ocho colecciones. Toda la interfaz está en español de España; los textos para el público se escriben con frases cortas y claras.
+Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. Nació como una baraja imprimible de Diego Pérez (cuatro series de 128 cartas). Hoy tiene 1.024 cartas en ocho colecciones, de las que 63 están retiradas (961 en juego). Toda la interfaz está en español de España; los textos para el público se escriben con frases cortas y claras.
 
 ## Cómo está montado
 
@@ -35,6 +35,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 - Series (quien juega no las elige, solo se ven en el color de la pegatina): las cuatro de la baraja impresa, `az` Azul, `am` Amarilla, `ve` Verde y `ro` Rosa; y cuatro nuevas: `in` Infantil (naranja: todas `fam`, para niños de 4 a 10 años), `nu` Estrenos 2020–2026 (lila), `gr` Grandes que faltan (crema: clásicos y éxitos hasta 2019, sin españolas) y `es` Cine español (rojo). Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
 - **Para añadir una colección:** prepara `cartas.json` y `fichas.json` (mismo formato) y ejecuta `node tools/add_series.js cartas.json fichas.json`. Comprueba los datos y que no se repita ninguna película. Después añade la serie a `SERIES` (`app.js`), a `FILM_RE` (`worker.js`) y su color (`.s-xx` y `.dot.xx` en `style.css`), ejecuta `node tools/reto.js` y sube el número de `CACHE`.
+- **Películas retiradas** (`RETIRADAS`, al final de `peliculas.js`): regla de Diego: **de cada saga solo la primera**, y una secuela solo si la diferencia o el éxito son muy evidentes (El Señor de los Anillos, las 3; Los Vengadores y Endgame; Star Wars IV, V, VI, VII, II y III…). Las secuelas que sobran no se borran: siguen en `PELICULAS` para que los ids del ranking y las partidas guardadas no se rompan, pero no entran en ningún mazo, ni en la estantería, ni en la clasificación (`RETIRED` en `app.js`) ni en el calendario del Reto (`tools/reto.js`). Para recuperar una, quita su id de la lista; **vuelve a ejecutar `node tools/reto.js`** y sube `CACHE`. `tools/add_series.js` conserva la lista al reescribir el archivo. **Al añadir películas, no añadas secuelas** salvo que sean una excepción clara.
 - Hay títulos repetidos que son películas distintas (Pinocho de 1940 y de 2019, Cómo entrenar a tu dragón de 2010 y el remake de 2025…): se distinguen por el año.
 - Los títulos van en español de España y en mayúsculas de frase. El número de Óscar cuenta solo los competitivos ganados.
 - **Nunca cambies el número de una carta**: los ids están guardados en el ranking. Para añadir una serie, usa un prefijo nuevo y añádelo a `SERIES` en `app.js` y a `FILM_RE` en `worker.js`.

@@ -5,6 +5,8 @@
 /* ================= Datos ================= */
 const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
 const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o, g: typeof g === "string" && g ? g.split("+") : []}));
+/* Películas retiradas (ver RETIRADAS en peliculas.js): siguen existiendo para que el ranking y las partidas guardadas no se rompan, pero no juegan */
+const RETIRED = new Set(typeof RETIRADAS !== "undefined" ? RETIRADAS : []);
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
 const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español"};
@@ -20,7 +22,7 @@ function deckIds(v){
   // Si una película está en dos series, entra una sola vez (no puede jugar contra sí misma).
   const set = normSeries(v), seen = new Set(), out = [];
   for(const f of FILMS){
-    if(!set.includes(f.s)) continue;
+    if(!set.includes(f.s) || RETIRED.has(f.id)) continue;
     const key = f.t.toLowerCase() + "|" + f.y;
     if(seen.has(key)) continue;
     seen.add(key); out.push(f.id);
@@ -232,7 +234,7 @@ const SHELF_T0 = performance.now();
 let shelfEl = null;
 function getShelf(){
   if(!shelfEl){
-    const ids = shuffle(FILMS.map(f => f.id));
+    const ids = shuffle(FILMS.filter(f => !RETIRED.has(f.id)).map(f => f.id));
     const rowA = ids.slice(0, 48);
     const row = list => { const h = list.map(id => spineHTML(BY_ID[id])).join(""); return `<div class="shelf-row"><div class="track">${h}${h}</div></div>`; };
     const wrap = document.createElement("div");
@@ -391,7 +393,7 @@ function netStats(rows){
   return st;
 }
 function buildLists(stats, serie){
-  const arr = [...stats.st.values()].filter(s => serie === "all" || (BY_ID[s.id] && BY_ID[s.id].g.includes(serie)));
+  const arr = [...stats.st.values()].filter(s => !RETIRED.has(s.id) && (serie === "all" || (BY_ID[s.id] && BY_ID[s.id].g.includes(serie))));
   const wr = s => s.w/((s.w+s.l)||1);
   return {
     elo: arr.filter(s => s.w+s.l > 0).sort((a,b) => b.elo-a.elo || b.w-a.w),

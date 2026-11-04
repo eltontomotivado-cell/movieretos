@@ -13,12 +13,13 @@ const OUT = path.join(ROOT, "public", "reto.json");
 const START = "2026-11-04";   // reto nº 1
 const DAYS = 730;             // dos años de calendario
 
-eval(fs.readFileSync(path.join(ROOT, "public", "peliculas.js"), "utf8") + ";global.PELICULAS = PELICULAS;");
+eval(fs.readFileSync(path.join(ROOT, "public", "peliculas.js"), "utf8") + ";global.PELICULAS = PELICULAS; global.RETIRADAS = typeof RETIRADAS !== \"undefined\" ? RETIRADAS : [];");
 const FILMS = PELICULAS.map(([s, n, t, y, d, o, g]) => ({ id: s + String(n).padStart(3, "0"), s, n, t, y, g: (g || "").split("+").filter(Boolean) }));
+const RETIRED = new Set(RETIRADAS);
 
 // Una sola vez cada película aunque esté repetida en dos series
 const seen = new Set();
-const UNIQ = FILMS.filter(f => { const k = f.t.toLowerCase() + "|" + f.y; if (seen.has(k)) return false; seen.add(k); return true; });
+const UNIQ = FILMS.filter(f => { if (RETIRED.has(f.id)) return false; const k = f.t.toLowerCase() + "|" + f.y; if (seen.has(k)) return false; seen.add(k); return true; });
 
 const letters = t => [...t].filter(c => /[\p{L}\p{N}]/u.test(c)).length;
 const madrid = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
