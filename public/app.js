@@ -451,7 +451,8 @@ VIEWS.home = {
       </div>
       <button class="install" data-act="go" data-to="join"><b>¿Te han dado un código? Únete a la sala</b><span>Vota desde tu móvil los duelos que salen en la pantalla principal.</span></button>
       ${installHTML()}
-      <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button></div>
+      <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
+      <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
       <p class="rewind">Rebobine antes de devolver</p>
     </section>`;
   },

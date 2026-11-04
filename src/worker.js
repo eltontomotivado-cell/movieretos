@@ -42,10 +42,40 @@ function madridDay(offsetDays = 0) {
 // (así Google no ve la web repetida y el ranking del móvil queda en un solo sitio).
 const CANON = "movieretos.com";
 const ALIASES = new Set(["www.movieretos.com", "moviereto.com", "www.moviereto.com"]);
+const LOCAL = new Set(["localhost", "127.0.0.1"]);
+
+// Cabeceras de seguridad. Las mismas están en public/_headers para los archivos
+// que Cloudflare sirve sin pasar por aquí: si cambias una, cambia la otra.
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss://movieretos.com; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests";
+const SECURITY = {
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "x-frame-options": "DENY",
+  "content-security-policy": CSP,
+};
+function secure(res) {
+  if (res.status === 101 || res.webSocket) return res; // WebSocket: tal cual
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY)) out.headers.set(k, v);
+  return out;
+}
 
 export default {
   async fetch(request, env, ctx) {
+    return secure(await route(request, env, ctx));
+  },
+};
+
+async function route(request, env, ctx) {
     const url = new URL(request.url);
+    // Siempre por HTTPS (y en local, tal cual)
+    if (url.protocol === "http:" && !LOCAL.has(url.hostname)) {
+      url.protocol = "https:"; url.port = "";
+      if (ALIASES.has(url.hostname)) url.hostname = CANON;
+      return Response.redirect(url.toString(), 301);
+    }
     if (ALIASES.has(url.hostname) && !url.pathname.startsWith("/api/")) {
       url.hostname = CANON; url.protocol = "https:"; url.port = "";
       return Response.redirect(url.toString(), 301);
@@ -113,8 +143,7 @@ export default {
       return res;
     }
     return json({ error: "No encontrado" }, 404);
-  },
-};
+}
 
 async function sha256(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

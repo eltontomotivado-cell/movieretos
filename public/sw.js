@@ -1,7 +1,7 @@
 // movieRetos · modo sin conexión.
 // Sirve la web desde la memoria del móvil y la actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v13";
+const CACHE = "movieretos-v14";
 const CORE = [
   "/",
   "/app.js",
@@ -30,7 +30,8 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  const key = req.mode === "navigate" ? "/" : req;
+  // Al abrir la web (con ?reto, ?sala… o sin nada) se sirve la portada guardada; el resto de páginas, cada una la suya
+  const key = req.mode === "navigate" && url.pathname === "/" ? "/" : req;
   event.respondWith(caches.open(CACHE).then(async cache => {
     const cached = await cache.match(key, { ignoreSearch: true });
     const fresh = fetch(req).then(res => {

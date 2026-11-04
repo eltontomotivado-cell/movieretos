@@ -20,5 +20,5 @@
     { "tag": "v1", "new_sqlite_classes": ["RankingStore"] },
     { "tag": "v2", "new_sqlite_classes": ["Sala"] }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

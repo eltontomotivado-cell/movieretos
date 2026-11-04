@@ -12,9 +12,11 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
   - `peliculas.js`: datos de las cartas (ver más abajo).
   - `reto.json`: calendario del Reto del día (`{start, neon:[id…], duel:[[a,b]…]}`, un elemento por día desde `start`). Lo genera `node tools/reto.js`, que nunca toca hoy ni los días pasados. **Vuelve a ejecutarlo al añadir películas** para que entren en los retos de los días siguientes.
   - `sw.js`: modo sin conexión. **Sube el número de `CACHE` cuando cambies `app.js`, `style.css` o `peliculas.js`.**
+  - `legal.html` y `legal.js` (en `/legal`): aviso legal, privacidad y cookies en una sola página, con anclas `#aviso-legal`, `#privacidad`, `#cookies` y `#borrar` (botón que borra todo lo de movieRetos de ese móvil y muestra su `mr.pid`). Titular y responsable: Diego Pérez, hola@movieretos.com (reenvío de Cloudflare Email Routing a su correo). **Si añades algo que guarde datos (otra clave `mr.*`, estadísticas, afiliados con cookies), actualiza esta página**; si son cookies no técnicas, antes hace falta un aviso de consentimiento.
+  - `_headers`: cabeceras de seguridad (HSTS, CSP, nosniff, X-Frame-Options…) para los archivos estáticos. Las mismas están en `SECURITY` de `src/worker.js` para lo que pasa por el servidor: cambia las dos a la vez. La CSP solo permite scripts del propio dominio: nada de `<script>` en línea ni librerías de fuera.
   - `manifest.webmanifest` e `icons/`: la web se instala en el móvil como una app (PWA).
   - `fonts/`: fuentes servidas desde el propio dominio, sin Google Fonts (licencia OFL, sacadas de Fontsource).
-- `src/worker.js`: el servidor del ranking. Solo atiende `/api/*` (`run_worker_first`).
+- `src/worker.js`: el servidor del ranking. Solo atiende `/api/*` y la portada (`run_worker_first`). Redirige http a https y los dominios alias a movieretos.com. Los registros de cada petición (`invocation_logs`) están desactivados para no guardar IP.
   - Un único Durable Object `RankingStore` con SQLite guarda torneos, duelos, estadísticas por película y pares ganador/perdedor. Procesa las peticiones de una en una, así que los contadores no se pisan.
   - `GET /api/ranking`: estadísticas de todas las películas, una foto del ranking al empezar el día (UTC) para las flechas de «hoy» y las últimas campeonas. Tiene caché de 15 s en el borde, que se borra con cada voto.
   - `GET /api/film/:id`: la «bestia negra» y la «víctima favorita» de una película.
