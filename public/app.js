@@ -875,6 +875,10 @@ VIEWS.crsetup = {
       <div><span class="field-label">Gana quien llegue a</span><div class="chips">${[[5,"5 puntos"],[10,"10 puntos"],[15,"15 puntos"],[0,"Sin límite"]].map(([v,n]) => `<button class="chip" data-act="cr-goal" data-v="${v}" aria-pressed="${su.goal===v}">${n}</button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">Cuando se adivina una película, suma un punto quien la adivina${su.players.length >= 3 ? " y otro quien la ha representado" : ""}.${su.players.length < 3 ? " Si sois tres o más, también suma quien la representa." : ""}</p></div>
       <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde un punto.</span></span></button>
+      <div>
+        <button class="switch-row" data-act="cr-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Ver el dibujo en el móvil de cada uno</b><span>Los demás entran con un código y eligen su nombre. Ven en su móvil lo que se dibuja y escriben la respuesta: el juego la comprueba solo.</span></span></button>
+        ${salaPanelHTML(!!su.room)}
+      </div>
       <button class="btn primary" data-act="cr-start" style="background:var(--amarilla);color:#2a1300;box-shadow:0 6px 24px #f7c94844">Empezar partida</button>
     </section>`;
   }
@@ -882,9 +886,70 @@ VIEWS.crsetup = {
 function crStart(){
   const su = S.crSetup;
   const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
-  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:""};
+  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
+    sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
   go("cr");
+}
+function crPublic(c){
+  const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
+  return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:play && face ? face.k : "", phase:c.phase,
+    left:play && c.time ? Math.max(0, c.end - Date.now()) : 0, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play ? (c.vowel || "") : "",
+    scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0};
+}
+function crSendState(){ const c = S.cr; if(!c || !c.sala || SALA.role !== "host") return; salaSend({t:"cr", roster:c.players.map(p => p.n), cr:crPublic(c)}); }
+// Antes de empezar: la sala ya conoce los nombres para que cada uno elija el suyo
+let crSetupSent = "";
+function crSendSetup(){
+  const su = S.crSetup; if(!su.room || SALA.role !== "host" || !salaOpen()) return;
+  const roster = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  const msg = {t:"cr", roster, cr:{id:"0", turn:-1, name:"", phase:"wait", scores:roster.map(() => 0)}};
+  const key = JSON.stringify(msg) + "|" + (SALA.state && SALA.state.mode);
+  if(key === crSetupSent && SALA.state && SALA.state.mode === "cr") return;
+  crSetupSent = key; salaSend(msg);
+}
+let strokeQ = [], strokeT = null;
+function crStrokeQueue(ev){
+  if(!S.cr || !S.cr.sala) return;
+  if(ev.t === "s"){ ev = Object.assign({}, ev, {x:Math.round(ev.x*1000)/1000, y:Math.round(ev.y*1000)/1000}); }
+  strokeQ.push(ev); if(!strokeT) strokeT = setTimeout(crStrokeFlush, 50);
+}
+function crStrokeFlush(){
+  strokeT = null; if(!strokeQ.length || !S.cr) return;
+  const id = String(S.cr.tn || 0);
+  while(strokeQ.length) salaSend({t:"stroke", id, ev:strokeQ.splice(0, 120)});
+}
+// Una respuesta escrita en otro móvil
+function crGuess(m){
+  const c = S.cr; if(!c || !c.sala || c.phase !== "play" || S.view !== "cr") return;
+  let i = Number.isInteger(m.ri) ? m.ri : c.players.findIndex(p => p.n.toLowerCase() === String(m.name || "").toLowerCase());
+  if(i === c.turn) return;
+  const who = i >= 0 && c.players[i] ? c.players[i].n : (m.name || "Alguien");
+  const res = matchTitle(m.g, c.film);
+  crFeed(`${who}: ${m.g}`, res);
+  if(res === "ok"){
+    if(i >= 0 && c.players[i]) crAward(i, true);
+    else { toast(`${who} la ha acertado`); A["cr-hit"](); }
+    return;
+  }
+  salaSend({t:"gres", pid:m.pid, r:res === "ambig" ? "casi" : "no", g:m.g});
+}
+function crFeed(txt, res){
+  const box = $("#cr-feed"); if(!box) return;
+  const el = document.createElement("span"); el.className = "feed-item " + (res === "ok" ? "ok" : "no"); el.textContent = txt;
+  box.prepend(el); while(box.children.length > 4) box.lastChild.remove();
+}
+function crAward(i, typed){
+  const c = S.cr; const p = c.players[i], me = c.players[c.turn];
+  clearInterval(crTimer); closeSheet();
+  p.c++; if(c.players.length >= 3) me.c++;
+  const title = BY_ID[c.film].t;
+  c.last = `${p.n} adivinó ${title}`;
+  c.res = {w:p.n, title};
+  sfx("point"); vibrate(40);
+  toast(typed ? `¡${p.n} la ha escrito! Era ${title}` : (c.players.length >= 3 ? `+1 para ${p.n} y para ${me.n}` : `+1 para ${p.n}`));
+  if(c.goal && c.players.some(x => x.c >= c.goal)){ c.phase = "end"; keepAwake(false); render(); confetti(); sfx("win"); return; }
+  crNext();
 }
 function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(poolFor(S.crSetup)); c.film = c.deck.pop(); }
 function crSave(){ if(S.cr) lsSet("mr.cr", S.cr); }
@@ -939,6 +1004,7 @@ VIEWS.cr = {
             : `<p class="board-say">Escribe el título con el dedo, despacio</p>`}
         </div>
         <div class="board-wrap" id="board"><div class="peek-box board-peek" id="peek-box"></div></div>
+        ${c.sala ? `<div class="cr-feed" id="cr-feed"></div>` : ""}
         <button class="peek" id="peek" type="button" style="align-self:center">Mantén pulsado para ver tu carta</button>
         <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
     }else if(c.phase === "play"){
@@ -947,6 +1013,7 @@ VIEWS.cr = {
           ${c.time ? `<div class="timer" id="cr-timer">${c.time}</div>` : `<div class="cr-big">¡Adivinad!</div>`}
           <button class="peek" id="peek" type="button">Mantén pulsado para ver tu carta</button>
           <div class="peek-box" id="peek-box"></div>
+          ${c.sala ? `<div class="cr-feed" id="cr-feed"></div>` : ""}
         </div>
         <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
     }else if(c.phase === "end"){
@@ -960,12 +1027,13 @@ VIEWS.cr = {
   mount(){
     const c = S.cr;
     crSave();
+    crSendState();
     if(c.phase === "card" && c.face == null && !dieRolling) rollDie();
     if(c.phase === "play" && c.time){ clearInterval(crTimer); crTick(); crTimer = setInterval(crTick, 250); }
     if(boardFace(c)){
       const key = c.film + "|" + c.turn + "|" + c.end;
       const keep = crBoard && crBoard.key === key ? crBoard.strokes : [];
-      crBoard = createBoard($("#board"), {mode:FACES[c.face].k === "neon" ? "neon" : "draw", strokes:keep});
+      crBoard = createBoard($("#board"), {mode:FACES[c.face].k === "neon" ? "neon" : "draw", strokes:keep, onEvent:c.sala ? crStrokeQueue : null});
       crBoard.key = key;
     }else crBoard = null;
     const peek = $("#peek"), box = $("#peek-box");
@@ -996,7 +1064,7 @@ function rollDie(){
   };
   setTimeout(step, delay);
 }
-function crNext(){ const c = S.cr; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
+function crNext(){ const c = S.cr; c.tn = (c.tn || 0) + 1; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
 
 /* ================= Pizarra: dibujar y escribir en neón con el dedo ================= */
 // Los trazos se guardan con coordenadas de 0 a 1 sobre una pizarra de proporción 3:4,
@@ -1571,7 +1639,10 @@ function salaConnect(){
   };
   ws.onmessage = e => {
     let m; try{ m = JSON.parse(e.data); }catch(x){ return; }
-    if(m.t === "state"){ SALA.state = m; salaOnState(); }
+    if(m.t === "state"){ salaNewState(m); salaOnState(); }
+    else if(m.t === "stroke" || m.t === "strokes") salaStrokes(m);
+    else if(m.t === "guess") crGuess(m);
+    else if(m.t === "gres"){ SALA.gmsg = m.r === "casi" ? "Casi: escribe el título completo." : `No es «${m.g}». Prueba otra.`; const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg no"; } vibrate(30); }
     else if(m.t === "error"){
       if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); if(S.game && S.game.sala) S.game.sala.code = SALA.code; return; }
       SALA.err = m.e; salaRefresh();
@@ -1603,9 +1674,22 @@ document.addEventListener("visibilitychange", () => { if(document.visibilityStat
 let salaRT = null;
 function salaRefresh(){ clearTimeout(salaRT); salaRT = setTimeout(salaApply, 30); }
 function salaApply(){
-  if(SALA.role === "player"){ if(S.view === "sala" || S.view === "join") render(true); return; }
+  if(SALA.role === "player"){
+    if(S.view === "join"){ render(true); return; }
+    if(S.view !== "sala") return;
+    // En Creativo no se vuelve a dibujar la pantalla entera si no cambia el turno (así no se borra lo que estás escribiendo)
+    const key = salaKey(SALA.state);
+    if(key && key === SALA.renderKey && $("#sala-scores")){ $("#sala-scores").innerHTML = salaScoresHTML(SALA.state); return; }
+    render(true); return;
+  }
   // Pantalla principal
   if(S.view === "btsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(); return; }
+  if(S.view === "crsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(!!S.crSetup.room); crSendSetup(); return; }
+  if(S.view === "cr" && S.cr && S.cr.sala){
+    // Si la sala se ha reconectado o va por detrás, se le vuelve a mandar el turno
+    const st = SALA.state, pub = crPublic(S.cr);
+    if(st && (!st.cr || st.cr.id !== pub.id || st.cr.phase !== pub.phase || String(st.cr.scores) !== String(pub.scores))) crSendState();
+  }
   if(S.view === "duel"){ const bar = $("#votebar"); if(bar) bar.outerHTML = voteBarHTML(); }
 }
 function salaOnState(){
@@ -1642,8 +1726,8 @@ function ensureQR(){
   qrLoading = true;
   const sc = document.createElement("script"); sc.src = "/vendor/qrcode.js"; sc.onload = () => salaRefresh(); document.head.appendChild(sc);
 }
-function salaPanelHTML(){
-  if(!S.setup.room || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
+function salaPanelHTML(on){
+  if(!(on === undefined ? S.setup.room : on) || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
   ensureQR();
   const st = SALA.state;
   const players = st ? st.players : [];
@@ -1682,15 +1766,82 @@ function voteBarHTML(){
   </div>`;
 }
 
+/* ---------- Jugador: Creativo en la sala (ver el dibujo y responder) ---------- */
+function salaNewState(m){
+  const old = SALA.state;
+  SALA.state = m;
+  if(m.mode === "cr" && m.cr){
+    if(!old || !old.cr || old.cr.id !== m.cr.id || old.cr.phase !== m.cr.phase){ SALA.gmsg = ""; SALA.crEnd = m.cr.left ? Date.now() + m.cr.left : 0; }
+  }
+}
+function salaKey(st){
+  if(!st || st.mode !== "cr" || !st.cr) return "";
+  const c = st.cr, ri = st.you ? st.you.ri : null;
+  return [st.host, c.id, c.phase, ri, c.draw, c.neon, c.face, (st.roster || []).join(","), c.res ? c.res.title + c.res.w : ""].join("|");
+}
+function salaScoresHTML(st){
+  const roster = st.roster || [], sc = (st.cr && st.cr.scores) || [], ri = st.you ? st.you.ri : null;
+  return roster.map((n,i) => `<span class="score ${st.cr && i === st.cr.turn ? "on" : ""}">${esc(n)}${i === ri ? " (tú)" : ""} <b>${sc[i] || 0}</b></span>`).join("");
+}
+function salaStrokes(m){
+  if(SALA.strokeId !== m.id){ SALA.strokeId = m.id; SALA.strokeLog = []; }
+  if(m.t === "strokes") SALA.strokeLog = (m.ev || []).slice(); else SALA.strokeLog.push(...(m.ev || []));
+  const b = SALA.board;
+  if(b && b.cv.isConnected && b.id === m.id) (m.ev || []).forEach(ev => b.apply(ev));
+}
+function salaGuess(){
+  const st = SALA.state, inp = $("#sala-guess");
+  if(!st || !st.cr || !inp) return;
+  const g = inp.value.trim(); if(!g) return;
+  salaSend({t:"guess", id:st.cr.id, g});
+  inp.value = "";
+  SALA.gmsg = `Enviado: «${g}»…`;
+  const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg"; }
+  vibrate(10);
+}
+function salaCrHTML(st){
+  const cr = st.cr, ri = st.you ? st.you.ri : null, roster = st.roster || [];
+  const scores = roster.length && ri != null ? `<div class="scores" id="sala-scores">${salaScoresHTML(st)}</div>` : "";
+  if(ri == null && roster.length){
+    return `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Creativo</p><h2 class="cr-big" style="font-size:44px">¿Quién eres?</h2><p class="cr-lead">Toca tu nombre para que los puntos vayan a ti.</p>
+      <div class="players">${roster.map((n,i) => `<button class="opt" data-act="sala-who" data-i="${i}"><span><b>${esc(n)}</b></span>${I.chev}</button>`).join("")}</div></div>`;
+  }
+  const res = cr.res ? `<p class="cr-lead">${cr.res.w ? `${esc(cr.res.w)} acertó «${esc(cr.res.title)}»` : `Nadie acertó «${esc(cr.res.title)}»`}</p>` : "";
+  if(cr.phase === "wait") return `${scores}<div class="cr-center"><p class="neon-hint">Estás dentro</p><h2 class="cr-big">Esperando a que empiece la partida</h2><p class="cr-lead">Cuando alguien dibuje, lo verás aquí y podrás escribir la respuesta.</p></div>`;
+  if(cr.phase === "end"){
+    const sorted = roster.map((n,i) => ({n, c:(cr.scores || [])[i] || 0})).sort((a,b) => b.c - a.c);
+    return `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Final de la partida</p><h2 class="cr-big">${sorted[0] && sorted[0].c > (sorted[1] || {c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
+      <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>`;
+  }
+  if(cr.turn === ri){
+    return `${scores}<div class="cr-center"><p class="neon-hint">Te toca</p><h2 class="cr-big">Coge el móvil principal</h2><p class="cr-lead">${cr.phase === "play" ? "Los demás están intentando adivinarla." : "Allí verás tu carta y el dado."}</p>${res}</div>`;
+  }
+  if(cr.phase !== "play") return `${scores}<div class="cr-center"><p class="neon-hint">Le toca a</p><h2 class="cr-big">${esc(cr.name)}</h2><p class="cr-lead">${cr.phase === "card" ? "Está mirando su carta y tirando el dado." : "Preparándose…"}</p>${res}</div>`;
+  const face = FACES.find(f => f.k === cr.face);
+  const top = `<div class="board-top"><span class="board-timer" id="sala-timer"></span><p class="board-say">${esc(cr.name)} · ${esc(face ? face.n : "")}${cr.vowel ? " · solo la " + cr.vowel.toUpperCase() : ""}</p></div>`;
+  const stage = cr.draw ? `<div class="board-wrap" id="sala-board"></div>`
+    : `<div class="cr-center"><div class="die">${face ? face.ico : ""}</div><p class="face-name">${esc(face ? face.n : "")}</p><p class="cr-lead">Mira a ${esc(cr.name)} y adivina la película.</p></div>`;
+  return `${scores}${top}${stage}
+    <form class="guess" id="sala-guess-form"><input id="sala-guess" class="big-input name" maxlength="60" placeholder="¿Qué película es?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Tu respuesta"><button class="btn gold" type="submit">Probar</button></form>
+    <p class="guess-msg" id="guess-msg" role="status">${esc(SALA.gmsg || "")}</p>`;
+}
+let salaTimerT = null;
+function salaTimerTick(){
+  const el = $("#sala-timer"); if(!el){ clearInterval(salaTimerT); return; }
+  if(!SALA.crEnd){ el.textContent = ""; return; }
+  const left = Math.max(0, Math.ceil((SALA.crEnd - Date.now())/1000));
+  el.textContent = left ? left : "¡Tiempo!"; el.classList.toggle("low", left <= 10 && left > 0); el.classList.toggle("done", !left);
+}
+
 /* ---------- Jugador: entrar en una sala ---------- */
 VIEWS.join = {
-  top: () => topBack("Unirse a una sala", "Votar desde tu móvil"),
+  top: () => topBack("Unirse a una sala", "Jugar desde tu móvil"),
   body(){
     const code = S.joinCode || "";
     const name = lsGet("mr.name", "") || "";
     const msg = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar."}[SALA.err] || "";
     return `<section class="setup">
-      <p class="hint">Escribe el código que sale en la pantalla principal y tu nombre. Desde aquí votarás cada duelo.</p>
+      <p class="hint">Escribe el código que sale en la pantalla principal y tu nombre. Desde aquí votarás los duelos o verás los dibujos de Creativo.</p>
       <div><span class="field-label">Código</span><input id="join-code" class="big-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(code)}"></div>
       <div><span class="field-label">Tu nombre</span><input id="join-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Cómo te verán los demás" value="${esc(name)}"></div>
       ${msg ? `<p class="join-error">${esc(msg)}</p>` : ""}
@@ -1711,6 +1862,8 @@ VIEWS.sala = {
       inner = `<div class="cr-center"><p class="neon-hint">Conectando…</p><h2 class="cr-big">Sala ${esc(SALA.code || "")}</h2></div>`;
     }else if(!st.host){
       inner = `<div class="cr-center"><p class="neon-hint">En pausa</p><h2 class="cr-big">Esperando a la pantalla principal</h2><p class="cr-lead">En cuanto vuelva, seguís votando.</p></div>`;
+    }else if(st.mode === "cr" && st.cr){
+      inner = salaCrHTML(st);
     }else if(st.champ && BY_ID[st.champ]){
       const c = BY_ID[st.champ];
       inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p></div>`;
@@ -1736,6 +1889,19 @@ VIEWS.sala = {
         <div class="sala-players" style="justify-content:center">${players.map(p => `<span class="chip-name">${esc(p.name)}</span>`).join("")}</div></div>`;
     }
     return `<section class="cr">${inner}</section>`;
+  },
+  mount(){
+    const st = SALA.state;
+    SALA.renderKey = salaKey(st);
+    SALA.board = null;
+    const el = $("#sala-board");
+    if(el && st && st.cr){
+      const b = createBoard(el, {readonly:true, mode:st.cr.neon ? "neon" : "draw"});
+      b.id = st.cr.id; SALA.board = b;
+      if(SALA.strokeId === st.cr.id) SALA.strokeLog.forEach(ev => b.apply(ev));
+    }
+    clearInterval(salaTimerT);
+    if($("#sala-timer")){ salaTimerTick(); salaTimerT = setInterval(salaTimerTick, 250); }
   }
 };
 
@@ -1922,22 +2088,26 @@ const A = {
       ${c.players.map((p,i) => i === c.turn ? "" : `<button class="opt" data-act="cr-winner" data-i="${i}"><span><b>${esc(p.n)}</b><span>${p.c} ${p.c===1?"punto":"puntos"}</span></span><span class="pts">+1</span></button>`).join("")}
       <button class="btn secondary" data-act="close-layer" style="margin-top:4px">Seguir jugando</button>`);
   },
-  "cr-winner"(el){
-    const c = S.cr; const p = c.players[+el.dataset.i], me = c.players[c.turn];
-    clearInterval(crTimer); closeSheet();
-    p.c++; if(c.players.length >= 3) me.c++;
-    c.last = `${p.n} adivinó ${BY_ID[c.film].t}`;
-    sfx("point"); toast(c.players.length >= 3 ? `+1 para ${p.n} y para ${me.n}` : `+1 para ${p.n}`);
-    if(c.goal && c.players.some(x => x.c >= c.goal)){ c.phase = "end"; keepAwake(false); render(); confetti(); sfx("win"); return; }
-    crNext();
+  "cr-winner"(el){ crAward(+el.dataset.i, false); },
+  "cr-room"(){
+    const su = S.crSetup; su.room = !su.room;
+    if(su.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); crSetupSent = ""; }
+    else if(SALA.role === "host") salaStop();
+    render(true);
   },
-  "cr-fail"(){ clearInterval(crTimer); const c = S.cr; const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; c.last = `Nadie adivinó ${BY_ID[c.film].t}`; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
+  "sala-who"(el){ salaSend({t:"who", i:+el.dataset.i}); vibrate(15); },
+  "cr-fail"(){ clearInterval(crTimer); const c = S.cr; const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; c.last = `Nadie adivinó ${BY_ID[c.film].t}`; c.res = {w:null, title:BY_ID[c.film].t}; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
   "cr-quit"(){
     openSheet(`<h2>¿Terminar la partida?</h2><p class="lead">Se muestra la clasificación final con las cartas de cada uno.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn gold" data-act="cr-end">Terminar</button></div>`);
   },
   "cr-end"(){ clearInterval(crTimer); closeSheet(); S.cr.phase = "end"; keepAwake(false); render(); },
-  "cr-resume"(){ const c = lsGet("mr.cr", null); if(c && c.players && c.phase !== "end"){ S.cr = c; go("cr"); } },
+  "cr-resume"(){
+    const c = lsGet("mr.cr", null); if(!c || !c.players || c.phase === "end") return;
+    S.cr = c;
+    if(c.sala && c.sala.code && !(SALA.role === "host" && SALA.code === c.sala.code)) salaStart("host", c.sala.code, {key:c.sala.key});
+    go("cr");
+  },
   "ne-resume"(){ const n = lsGet("mr.ne", null); if(n && n.players && n.phase !== "end"){ S.ne = n; go("ne"); } },
   "ne-deck"(el){ S.neSetup.deck = toggleSeries(S.neSetup.deck, el.dataset.v); render(true); },
   "ne-rounds"(el){ S.neSetup.rounds = +el.dataset.v; render(true); },
@@ -2011,10 +2181,14 @@ document.addEventListener("click", e => {
   if(el.disabled) return;
   const fn = A[el.dataset.act]; if(fn) fn(el, e);
 });
+let crNameT = null;
+document.addEventListener("submit", e => {
+  if(e.target && e.target.id === "sala-guess-form"){ e.preventDefault(); salaGuess(); }
+});
 document.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
-  if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); }
+  if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); clearTimeout(crNameT); crNameT = setTimeout(crSendSetup, 400); }
   if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); }
 });

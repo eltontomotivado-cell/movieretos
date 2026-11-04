@@ -410,6 +410,7 @@ const PID_RE = /^[a-z0-9]{8,24}$/;
 const MAX_PLAYERS = 24;
 const ROOM_TTL = 12 * 3600 * 1000;
 const cleanName = n => String(n || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 18);
+const cleanGuess = g => String(g || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 60);
 
 export class Sala extends DurableObject {
   constructor(ctx, env) {
@@ -417,7 +418,10 @@ export class Sala extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       this.st = (await ctx.storage.get("st")) || { hostHash: null, names: {}, duel: null, open: false, votes: {}, hand: [0, 0], result: null, champ: null, idle: "" };
       if (!Array.isArray(this.st.hand)) this.st.hand = [0, 0];
+      if (!this.st.who) this.st.who = {};
     });
+    // Creativo: los trazos del dibujo del turno actual solo viven en memoria
+    this.strokes = []; this.strokesId = null; this.lastGuess = new Map();
   }
 
   async fetch(request) {
@@ -454,10 +458,11 @@ export class Sala extends DurableObject {
     const on = this.connectedPlayers();
     const players = on.map(pid => ({ pid, name: st.names[pid] || "Jugador", voted: pid in st.votes }));
     const host = socks.some(s => s.att.role === "host");
-    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle };
+    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
+      mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [] };
     for (const { ws, att } of socks) {
       if (!att.role) continue;
-      const you = att.role === "player" ? { pid: att.pid, vote: st.votes[att.pid] ?? null } : null;
+      const you = att.role === "player" ? { pid: att.pid, vote: st.votes[att.pid] ?? null, ri: st.who[att.pid] ?? null } : null;
       try { ws.send(JSON.stringify({ ...base, you })); } catch (e) {}
     }
   }
@@ -472,8 +477,13 @@ export class Sala extends DurableObject {
     st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false };
   }
 
+  sendTo(pred, msg) {
+    const txt = JSON.stringify(msg);
+    for (const { ws, att } of this.sockets()) if (pred(att)) { try { ws.send(txt); } catch (e) {} }
+  }
+
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== "string" || raw.length > 2048) return;
+    if (typeof raw !== "string" || raw.length > 8192) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     const att = ws.deserializeAttachment() || {};
@@ -500,11 +510,45 @@ export class Sala extends DurableObject {
         st.names[pid] = name;
         ws.serializeAttachment({ role: "player", pid });
       }
-      await this.save(); this.broadcast(); return;
+      await this.save(); this.broadcast();
+      // Quien entra a mitad de un dibujo lo recibe entero
+      if (m.role !== "host" && st.mode === "cr" && st.cr && this.strokesId === st.cr.id && this.strokes.length) {
+        try { ws.send(JSON.stringify({ t: "strokes", id: this.strokesId, ev: this.strokes })); } catch (e) {}
+      }
+      return;
     }
 
     if (att.role === "host") {
+      // Creativo: trazos del dibujo, en directo a todos los jugadores (sin guardar en disco)
+      if (m.t === "stroke") {
+        if (st.mode !== "cr" || !st.cr || m.id !== st.cr.id || !Array.isArray(m.ev) || m.ev.length > 300) return;
+        const ev = m.ev.filter(e => e && typeof e === "object" && ["s", "p", "e", "u", "x"].includes(e.t));
+        if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
+        if (this.strokes.length < 40000) this.strokes.push(...ev);
+        this.sendTo(a => a.role === "player", { t: "stroke", id: m.id, ev });
+        return;
+      }
+      if (m.t === "gres" && typeof m.pid === "string") {
+        this.sendTo(a => a.role === "player" && a.pid === m.pid, { t: "gres", r: m.r === "casi" ? "casi" : "no", g: cleanGuess(m.g) });
+        return;
+      }
+      if (m.t === "cr" && m.cr && typeof m.cr === "object") {
+        const c = m.cr;
+        st.mode = "cr"; st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = "";
+        st.roster = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : (st.roster || []);
+        st.cr = {
+          id: String(c.id || "").slice(0, 32), turn: Number.isInteger(c.turn) ? c.turn : 0, name: cleanName(c.name),
+          face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "end"].includes(c.phase) ? c.phase : "pass",
+          left: Math.max(0, Math.min(600000, +c.left || 0)), draw: !!c.draw, neon: !!c.neon, vowel: String(c.vowel || "").slice(0, 1),
+          scores: Array.isArray(c.scores) ? c.scores.slice(0, 12).map(x => Math.max(-99, Math.min(999, Math.floor(+x || 0)))) : [],
+          res: c.res && typeof c.res === "object" ? { w: c.res.w == null ? null : cleanName(c.res.w), title: String(c.res.title || "").slice(0, 80) } : null,
+          goal: Math.max(0, Math.min(99, Math.floor(+c.goal || 0))),
+        };
+        if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
+        await this.save(); this.broadcast(); return;
+      }
       if (m.t === "duel" && isFilm(m.a) && isFilm(m.b) && m.a !== m.b && typeof m.id === "string" && m.id.length <= 64) {
+        st.mode = "bt"; st.cr = null;
         st.duel = { id: m.id, a: m.a, b: m.b, label: String(m.label || "").slice(0, 40), idx: +m.idx || 0, total: +m.total || 0, mixed: !!m.mixed };
         st.open = true; st.votes = {}; st.hand = [0, 0]; st.result = null; st.champ = null; st.idle = "";
       } else if (m.t === "hand" && st.duel && st.open && m.id === st.duel.id && Array.isArray(m.v)) {
@@ -518,8 +562,26 @@ export class Sala extends DurableObject {
         st.champ = m.id; st.duel = null; st.open = false; st.result = null; st.idle = "";
       } else if (m.t === "idle") {
         st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = String(m.m || "").slice(0, 80);
+        st.mode = "bt"; st.cr = null;
       } else return;
       await this.save(); this.broadcast(); return;
+    }
+
+    // Creativo: cada jugador dice quién es de la lista y escribe sus respuestas
+    if (att.role === "player" && m.t === "who") {
+      const i = Math.floor(+m.i);
+      if (!(i >= 0 && i < (st.roster || []).length)) return;
+      st.who[att.pid] = i;
+      await this.save(); this.broadcast(); return;
+    }
+    if (att.role === "player" && m.t === "guess") {
+      if (st.mode !== "cr" || !st.cr || st.cr.phase !== "play" || m.id !== st.cr.id) return;
+      const now = Date.now(), last = this.lastGuess.get(att.pid) || 0;
+      if (now - last < 700) return;
+      this.lastGuess.set(att.pid, now);
+      const g = cleanGuess(m.g); if (!g) return;
+      this.sendTo(a => a.role === "host", { t: "guess", pid: att.pid, ri: st.who[att.pid] ?? null, name: st.names[att.pid] || "", g });
+      return;
     }
 
     if (att.role === "player" && m.t === "vote") {

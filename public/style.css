@@ -512,3 +512,15 @@ noscript p{padding:24px;color:var(--texto)}
 .board-peek{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;max-width:90%;text-align:center;text-shadow:0 2px 8px #000}
 .board-peek:empty{display:none}
 .board-peek:not(:empty){background:#000c;padding:6px 12px;border-radius:10px}
+
+/* ---------- Creativo en la sala: respuestas escritas ---------- */
+.cr-feed{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;flex:none}
+.cr-feed:empty{display:none}
+.feed-item{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--sala-2);border:1px solid var(--linea);color:var(--texto-2)}
+.feed-item.ok{border-color:var(--ok);color:var(--ok)}
+.feed-item.no{text-decoration:line-through;text-decoration-color:var(--ko)}
+.guess{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;flex:none}
+.guess .big-input{height:54px;font-size:18px}
+.guess .btn{width:auto;padding:0 20px;height:54px}
+.guess-msg{min-height:1.4em;text-align:center;font-size:14px;font-weight:700;color:var(--texto-2);padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+.guess-msg.no{color:var(--amarilla)}
