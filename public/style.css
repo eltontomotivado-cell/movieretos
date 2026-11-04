@@ -668,7 +668,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .stage:not(.wide) .vhs-foot .fmt{display:none}
   .stage:not(.wide) .sticker{top:50%;margin-top:-7.5cqw;bottom:auto;left:6cqw;right:auto;width:15cqw;height:15cqw;font-size:5cqw}
   .stage:not(.wide) .sticker small{font-size:3.4cqw}
-  .stage:not(.wide) .pick.mine::after{top:8px;left:38%;transform:none}
+  .stage:not(.wide) .pick.mine::after{top:auto;bottom:8px;left:8px;transform:none}
 }
 
 /* Horizontal (móvil o tablet pequeña): dos portadas altas y una columna a la derecha con la ronda, los votos y los botones */

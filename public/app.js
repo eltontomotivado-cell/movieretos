@@ -457,11 +457,11 @@ window.addEventListener("popstate", () => {
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
   document.body.dataset.view = S.view;
+  document.body.dataset.wide = isWide() ? "1" : "0";
   const main = $("#view");
   const scroll = soft ? main.scrollTop : 0;
   $("#topbar").innerHTML = v.top ? v.top() : "";
   main.className = v.fixed ? "fixed" : "";
-  document.body.dataset.view = S.view;
   main.innerHTML = v.body();
   main.scrollTop = scroll;
   if(v.mount) v.mount();
@@ -730,7 +730,7 @@ VIEWS.duel = {
   mount(){
     const g = S.game, showing = g.showRound;
     fitDuel();
-    $("#view").classList.add("is-duel");
+    $("#view").classList.add("is-duel"); if(isWide()) $("#view").classList.add("is-wide");
     if(g.sala){
       if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
       if(!showing) salaSendDuel();
