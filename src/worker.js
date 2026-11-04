@@ -434,10 +434,18 @@ export class Sala extends DurableObject {
 
   async save() {
     await this.ctx.storage.put("st", this.st);
-    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    // La alarma sirve para dos cosas: cerrar la votación cuando se acaba el tiempo y borrar la sala si nadie la usa
+    const st = this.st;
+    await this.ctx.storage.setAlarm(st.open && st.deadline ? st.deadline : Date.now() + ROOM_TTL);
   }
 
   async alarm() {
+    const st = this.st;
+    if (st.open && st.deadline && Date.now() >= st.deadline - 250) {
+      // Se acabó el tiempo: quien no ha votado pierde el voto. Con votos a mano, cierra la pantalla principal.
+      if (st.duel && st.duel.mixed) { st.phoneClosed = true; st.deadline = 0; } else this.closeVoting();
+      await this.save(); this.broadcast(); return;
+    }
     if (this.ctx.getWebSockets().length) { await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL); return; }
     await this.ctx.storage.deleteAll();
   }
@@ -459,7 +467,8 @@ export class Sala extends DurableObject {
     const players = on.map(pid => ({ pid, name: st.names[pid] || "Jugador", voted: pid in st.votes }));
     const host = socks.some(s => s.att.role === "host");
     const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: Object.keys(st.votes).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
-      mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [] };
+      mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [],
+      dl: st.open && st.deadline ? Math.max(0, st.deadline - Date.now()) : 0, pclosed: !!st.phoneClosed };
     for (const { ws, att } of socks) {
       if (!att.role) continue;
       const you = att.role === "player" ? { pid: att.pid, vote: st.votes[att.pid] ?? null, ri: st.who[att.pid] ?? null } : null;
@@ -470,11 +479,14 @@ export class Sala extends DurableObject {
   closeVoting() {
     const st = this.st;
     if (!st.open || !st.duel) return;
-    st.open = false;
+    st.open = false; st.deadline = 0;
     // Votos de los móviles + votos a mano alzada que apunta la pantalla principal
     const v = [st.hand[0] || 0, st.hand[1] || 0];
-    for (const c of Object.values(st.votes)) v[c]++;
-    st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false };
+    const names = [[], []];
+    for (const [pid, c] of Object.entries(st.votes)) { v[c]++; names[c].push(st.names[pid] || "Jugador"); }
+    // Quién ha votado qué (para comentarlo después) y quién se ha quedado sin votar
+    const missed = this.connectedPlayers().filter(pid => !(pid in st.votes)).map(pid => st.names[pid] || "Jugador");
+    st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false, names, missed };
   }
 
   sendTo(pred, msg) {
@@ -551,7 +563,10 @@ export class Sala extends DurableObject {
         await this.save(); this.broadcast(); return;
       }
       if (m.t === "duel" && isFilm(m.a) && isFilm(m.b) && m.a !== m.b && typeof m.id === "string" && m.id.length <= 64) {
+        if (st.duel && st.duel.id === m.id && st.mode !== "cr") return; // el mismo duelo otra vez: no se reinician votos ni reloj
         st.mode = "bt"; st.cr = null;
+        const secs = Math.max(0, Math.min(120, Math.floor(+m.secs || 0)));
+        st.deadline = secs ? Date.now() + secs * 1000 : 0; st.phoneClosed = false;
         st.duel = { id: m.id, a: m.a, b: m.b, label: String(m.label || "").slice(0, 40), idx: +m.idx || 0, total: +m.total || 0, mixed: !!m.mixed };
         st.open = true; st.votes = {}; st.hand = [0, 0]; st.result = null; st.champ = null; st.idle = "";
       } else if (m.t === "hand" && st.duel && st.open && m.id === st.duel.id && Array.isArray(m.v)) {
@@ -590,6 +605,7 @@ export class Sala extends DurableObject {
     if (att.role === "player" && m.t === "vote") {
       if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
       if (att.pid in st.votes) return; // un voto por persona y duelo, y no se cambia
+      if (st.phoneClosed || (st.deadline && Date.now() > st.deadline + 300)) return; // fuera de tiempo
       st.votes[att.pid] = m.c;
       const on = this.connectedPlayers();
       // Han votado todos los móviles: se cierra sola (salvo si también se vota a mano)

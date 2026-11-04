@@ -552,3 +552,15 @@ noscript p{padding:24px;color:var(--texto)}
 .howto li > span > span{display:block;font-size:14px;color:var(--texto-2);text-wrap:pretty}
 .howto-link{display:block;margin:0 0 10px;font-size:13px}
 .rules .howto{padding-left:0}
+
+/* ---------- Votar con tiempo y ver quién votó qué ---------- */
+.vb-timer{font-family:var(--f-osd);font-size:20px;letter-spacing:.06em;color:var(--osd);margin-left:auto;margin-right:10px}
+.vb-timer.low,.vote-timer.low{color:var(--ko);animation:pulse .6s ease-in-out infinite}
+.vote-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vote-timer{font-family:var(--f-display);font-weight:900;font-size:30px;line-height:1;color:var(--texto);font-variant-numeric:tabular-nums}
+.voters{display:block;font-family:var(--f-ui)!important;font-size:13px!important;font-weight:700;color:var(--texto)!important;margin-top:2px}
+.res-row{padding:10px 12px;border-radius:12px;background:var(--sala-3);border:1px solid var(--linea);margin-bottom:8px}
+.res-row.win{border-color:var(--oro);background:#ebbd4f1a}
+.res-row b{display:flex;justify-content:space-between;gap:10px;font-size:16px}
+.res-row b em{font-style:normal;font-family:var(--f-display);font-weight:900;font-size:20px;white-space:nowrap}
+.res-row span{display:block;font-size:14px;color:var(--texto-2);margin-top:2px;text-wrap:pretty}
