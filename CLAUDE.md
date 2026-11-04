@@ -46,6 +46,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 - Fuentes: Big Shoulders Display (títulos), Figtree (interfaz), Courier Prime (datos), VT323 (rótulos de vídeo «▶ PLAY»), Tilt Neon (modo Neón) y Neonderthaw (logo).
 - **Sin carteles oficiales ni fotos de actores.** Tienen derechos de los estudios. Las sinopsis de las cartas impresas eran de FilmAffinity y tampoco se usan. Las descripciones nuevas las escribe Claude con la voz de Diego (directa, con gancho, sin destripes) y las revisa él.
 - Prioridad absoluta: que el juego se entienda a la primera y se juegue con pocos toques.
+- Jugar con varios móviles: en el inicio hay una tarjeta propia («Cómo funciona» y «Unirme a una sala»), un enlace «¿Cómo funciona lo de varios móviles?» junto a cada interruptor de sala y una sección en «Cómo se juega». Los tres usan los mismos pasos (`SALA_STEPS`, `salaHelpHTML`, `openSalaHelp`).
 - Botón «atrás» del móvil: `go()` mete en el historial cada pantalla encima de la portada (`navSync`). Atrás cierra una hoja abierta, pregunta antes de salir de una partida (`QUIT_ON_BACK`) o vuelve al inicio; nunca saca de la web a media partida.
 
 ## Modos de juego

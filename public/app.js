@@ -105,6 +105,7 @@ const I = {
   elder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M8 21v-6l-2-1 2-5h8l2 5-2 1v6"/></svg>',
   vs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l3.5 9L10 5M20 6.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.3 0 3.2 6.3 1.8 6.3 5.2 0 1.5-1.4 2.5-3.3 2.5-1.4 0-2.6-.6-3.2-1.6"/><path d="M4 19h16" opacity=".5"/></svg>',
   dice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  phones:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="9" height="15" rx="2"/><rect x="12.5" y="3" width="9" height="15" rx="2"/><path d="M6 17h2M16 15h2"/></svg>',
   podium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg>'
 };
 const FACES = [
@@ -459,7 +460,10 @@ VIEWS.home = {
       <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Robas carta, tiras el dado y haces que la adivinen: mímica, dibujo, vocales…</p></span><span class="chev">${I.chev}</span></button>
-      <button class="install" data-act="go" data-to="join"><b>¿Te han dado un código? Únete a la sala</b><span>Vota desde tu móvil los duelos que salen en la pantalla principal.</span></button>
+      <div class="multi">
+        <div class="multi-head"><span class="multi-ico" aria-hidden="true">${I.phones}</span><span><b>Jugar con varios móviles</b><span>Cada uno vota o adivina desde su teléfono. ¿Te han pasado un código o un QR?</span></span></div>
+        <div class="btn-row"><button class="btn secondary" data-act="sala-help">Cómo funciona</button><button class="btn primary" data-act="go" data-to="join">Unirme a una sala</button></div>
+      </div>
       <div class="panel">
         <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
         ${podium}
@@ -490,6 +494,7 @@ VIEWS.btsetup = {
         <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
       </div>
       <div>
+        <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
         <button class="switch-row" data-act="bt-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Votar cada uno con su móvil</b><span>Esta pantalla enseña los duelos y cada jugador vota desde su teléfono con un código de sala.</span></span></button>
         ${salaPanelHTML()}
         ${su.room ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
@@ -876,6 +881,7 @@ VIEWS.crsetup = {
         <p class="hint" style="margin-top:8px">Cuando se adivina una película, suma un punto quien la adivina${su.players.length >= 3 ? " y otro quien la ha representado" : ""}.${su.players.length < 3 ? " Si sois tres o más, también suma quien la representa." : ""}</p></div>
       <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde un punto.</span></span></button>
       <div>
+        <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
         <button class="switch-row" data-act="cr-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Ver el dibujo en el móvil de cada uno</b><span>Los demás entran con un código y eligen su nombre. Ven en su móvil lo que se dibuja y escriben la respuesta: el juego la comprueba solo.</span></span></button>
         ${salaPanelHTML(!!su.room)}
       </div>
@@ -1588,6 +1594,8 @@ VIEWS.reglas = {
         <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, activa «Votar cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Cuando han votado todos, gana la más votada; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
         <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
       </ol>
+      <div><h2>Con varios móviles</h2></div>
+      ${salaHelpHTML()}
       <h3>La clasificación</h3>
       <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>puntuación</strong> (sistema Elo, el del ajedrez), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
       <div><h2>Neón</h2></div>
@@ -1738,7 +1746,7 @@ function salaPanelHTML(on){
     <div class="sala-code-row">
       <div class="sala-qr">${qrSVG(link)}</div>
       <div><span class="field-label">Código de la sala</span><div class="sala-code">${SALA.code}</div>
-        <p class="hint">Los demás abren <b>movieretos.com</b>, tocan «Unirse a una sala» y escriben el código. O escanean el QR.</p></div>
+        <p class="hint">Que los demás escaneen el QR con la cámara. O que abran <b>movieretos.com</b>, toquen «Unirme a una sala» y escriban el código.</p></div>
     </div>
     <div class="btn-row"><button class="btn secondary" data-act="sala-share">Mandar el enlace</button><button class="btn secondary" data-act="sala-new">Otro código</button></div>
     <div><span class="field-label">${players.length ? `Dentro: ${players.length}` : "Esperando jugadores…"}</span>
@@ -1766,6 +1774,22 @@ function voteBarHTML(){
     <div class="sala-players">${players.map(p => `<span class="chip-name ${live && p.voted ? "on" : ""}">${live && p.voted ? "✓ " : ""}${esc(p.name)}</span>`).join("") || `<span class="hint">${mixed ? "Nadie con móvil todavía. Sumad los votos a mano." : "Nadie en la sala todavía. Podéis votar a mano alzada."}</span>`}</div>
     ${live && st.open && (st.nvotes + handTotal > 0) ? `<button class="btn ${mixed ? "primary" : "secondary"}" data-act="sala-close" style="height:44px">${mixed ? "Cerrar votación" : "Cerrar votación ya"}</button>` : ""}
   </div>`;
+}
+
+/* ---------- Ayuda: jugar con varios móviles ---------- */
+const SALA_STEPS = [
+  ["Una persona crea la sala", "En su móvil prepara una <b>Batalla</b> o un <b>Creativo</b> y activa «Votar cada uno con su móvil» o «Ver el dibujo en el móvil de cada uno». Le sale un código de 4 letras y un QR."],
+  ["Los demás entran", "Escanean el QR con la cámara del móvil. O abren <b>movieretos.com</b>, tocan «Jugar con varios móviles» → «Unirme a una sala» y escriben el código y su nombre."],
+  ["A jugar", "En <b>Batalla</b>, cada duelo aparece en todos los móviles y cada uno vota el suyo. En <b>Creativo</b>, el móvil principal pasa de mano en mano para representar y los demás ven el dibujo en directo y escriben la respuesta."]
+];
+function salaHelpHTML(){
+  return `<ol class="howto">${SALA_STEPS.map(([t, d], i) => `<li><span class="howto-n">${i+1}</span><span><b>${t}</b><span>${d}</span></span></li>`).join("")}</ol>
+    <p class="hint">Hace falta internet en todos los móviles. Quien no tenga móvil juega igual: en Batalla se suman sus votos a mano y en Creativo se le da el punto con «¡Adivinada!».</p>`;
+}
+function openSalaHelp(){
+  openSheet(`<h2>Jugar con varios móviles</h2><p class="lead">Una pantalla principal y el móvil de cada uno. En tres pasos:</p>
+    ${salaHelpHTML()}
+    <div class="btn-row" style="margin-top:14px"><button class="btn secondary" data-act="close-layer">Entendido</button><button class="btn primary" data-act="sala-help-join">Unirme a una sala</button></div>`);
 }
 
 /* ---------- Jugador: Creativo en la sala (ver el dibujo y responder) ---------- */
@@ -1843,7 +1867,7 @@ VIEWS.join = {
     const name = lsGet("mr.name", "") || "";
     const msg = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar."}[SALA.err] || "";
     return `<section class="setup">
-      <p class="hint">Escribe el código que sale en la pantalla principal y tu nombre. Desde aquí votarás los duelos o verás los dibujos de Creativo.</p>
+      <p class="hint">El código lo tiene quien ha creado la sala: le sale en su pantalla, junto a un QR. Escríbelo aquí con tu nombre y desde tu móvil votarás los duelos o verás los dibujos de Creativo. <button class="link" data-act="sala-help">Cómo funciona</button></p>
       <div><span class="field-label">Código</span><input id="join-code" class="big-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(code)}"></div>
       <div><span class="field-label">Tu nombre</span><input id="join-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Cómo te verán los demás" value="${esc(name)}"></div>
       ${msg ? `<p class="join-error">${esc(msg)}</p>` : ""}
@@ -1997,6 +2021,8 @@ const A = {
     else if(SALA.role === "host") salaStop();
     render(true);
   },
+  "sala-help"(){ openSalaHelp(); },
+  "sala-help-join"(){ closeSheet(); go("join"); },
   "sala-new"(){ salaStart("host", newCode(), {key:newKey()}); render(true); },
   async "sala-share"(){
     const link = salaLink(SALA.code), text = `Entra en mi sala de movieRetos para votar: código ${SALA.code}`;

@@ -535,3 +535,20 @@ noscript p{padding:24px;color:var(--texto)}
   .cr-turn-die .face-name{font-size:26px}
   .cr-desc{font-size:13px;line-height:1.45;padding:8px 10px}
 }
+
+/* ---------- Jugar con varios móviles ---------- */
+.multi{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea)}
+.multi-head{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center}
+.multi-ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:#9dfcc01f;color:var(--osd);border:1px solid #9dfcc055}
+.multi-ico svg{width:28px;height:28px}
+.multi-head b{display:block;font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1;text-transform:uppercase}
+.multi-head span span{display:block;font-size:13px;color:var(--texto-2);margin-top:3px;text-wrap:pretty}
+.multi .btn{height:48px;font-size:15px}
+.howto{display:flex;flex-direction:column;gap:10px;margin:4px 0 12px;padding:0;list-style:none}
+.howto li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
+.howto-n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--neon);color:#fff;font-family:var(--f-display);font-weight:900;font-size:18px}
+.howto li > span > b{display:block;color:var(--texto);font-size:16px}
+.howto li > span > span b{color:var(--texto);font-weight:700}
+.howto li > span > span{display:block;font-size:14px;color:var(--texto-2);text-wrap:pretty}
+.howto-link{display:block;margin:0 0 10px;font-size:13px}
+.rules .howto{padding-left:0}
