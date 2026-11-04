@@ -1390,7 +1390,7 @@ VIEWS.reglas = {
       <div class="die-faces">${FACES.map(f => `<div>${f.ico}<span><b>${esc(f.n)}</b><span>${esc(f.r)}</span></span></div>`).join("")}</div>
       <h3>La carta</h3>
       <p>Antes de jugar eliges qué películas entran: todas, solo las de una temática («Para toda la familia», «Miedo y suspense», «Comedia»…) o solo las de una década. El torneo siempre es de 8, 16, 32 o más películas sacadas al azar de ese grupo, así que las rondas salen siempre exactas.</p>
-      <p>Cada carta lleva su número, el año, la dirección y los Óscar que ganó. La pegatina redonda tiene el color de la colección original de la baraja, y las franjas indican la década:</p>
+      <p>Cada carta lleva su número, el año, la dirección y los Óscar que ganó. La pegatina redonda tiene el color de su colección (azul, amarilla, verde y rosa son las de la baraja original; naranja, la Infantil; lila, la de Estrenos 2020–2026), y las franjas indican la década:</p>
       <div class="legend">${decs.map(([c,n]) => `<div class="${c}">${n}</div>`).join("")}</div>
       <button class="btn primary" data-act="go" data-to="btsetup" style="margin-top:6px">Jugar una batalla</button>
     </section>`;

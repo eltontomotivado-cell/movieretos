@@ -32,12 +32,12 @@ const desdeArg = args.includes("--desde") ? args[args.indexOf("--desde") + 1] : 
 const old = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null;
 // Se conservan los días anteriores a «desde» (por defecto, hoy incluido)
 let keep = old ? Math.max(0, desdeArg ? dayIndex(desdeArg) : dayIndex(madrid()) + 1) : 0;
-if (old) keep = Math.min(keep, old.neon.length, old.duel.length);
-// Primera semana elegida a mano: películas que conoce todo el mundo
+// Primera semana elegida a mano: películas que conoce todo el mundo (nunca se rehace)
 const FIRST_WEEK = {
   neon: ["az117", "az030", "az016", "az077", "az045", "az009", "az033"],
   duel: [["az011", "az072"], ["az026", "az071"], ["az007", "az015"], ["az078", "ro010"], ["az039", "az038"], ["az031", "az006"], ["az036", "ro002"]],
 };
+if (old) keep = Math.min(Math.max(keep, FIRST_WEEK.neon.length), old.neon.length, old.duel.length);
 const neon = old ? old.neon.slice(0, keep) : FIRST_WEEK.neon.slice();
 const duel = old ? old.duel.slice(0, keep) : FIRST_WEEK.duel.map(p => p.slice());
 const r = mulberry(20261104 + keep * 7919 + UNIQ.length);

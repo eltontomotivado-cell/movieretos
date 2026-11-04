@@ -1,6 +1,6 @@
 # movieRetos — guía del proyecto
 
-Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. Nació como una baraja imprimible de Diego Pérez (cuatro series de 128 cartas). Toda la interfaz está en español de España; los textos para el público se escriben con frases cortas y claras.
+Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. Nació como una baraja imprimible de Diego Pérez (cuatro series de 128 cartas). Hoy tiene 768 películas en seis colecciones. Toda la interfaz está en español de España; los textos para el público se escriben con frases cortas y claras.
 
 ## Cómo está montado
 
@@ -31,7 +31,9 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 - Temáticas (séptimo campo, códigos unidos con «+», de 1 a 3 por película): `fam` para toda la familia (apta para niños de 7 a 10 años; criterio conservador), `ani` animación, `com` comedia, `acc` acción y aventura, `mie` miedo y suspense, `rom` romance, `cf` ciencia ficción y fantasía, `dra` drama, `his` historia y guerra, `cri` crimen y mafia, `mus` música y baile. Quien juega elige por temática y década (`filterPicker`, `poolFor`), no por serie. El torneo saca al azar 8, 16, 32… películas del grupo elegido, así que las rondas siempre salen exactas; los grupos de menos de 8 películas salen desactivados.
 
-- Series (las colecciones de la baraja impresa; quien juega no las elige, solo se ven en el color de la pegatina): `az` Azul, `am` Amarilla, `ve` Verde, `ro` Rosa. Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
+- Series (quien juega no las elige, solo se ven en el color de la pegatina): las cuatro de la baraja impresa, `az` Azul, `am` Amarilla, `ve` Verde y `ro` Rosa; y dos nuevas, `in` Infantil (naranja: todas `fam`, para niños de 4 a 10 años) y `nu` Estrenos 2020–2026 (lila). Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
+- **Para añadir una colección:** prepara `cartas.json` y `fichas.json` (mismo formato) y ejecuta `node tools/add_series.js cartas.json fichas.json`. Comprueba los datos y que no se repita ninguna película. Después añade la serie a `SERIES` (`app.js`), a `FILM_RE` (`worker.js`) y su color (`.s-xx` y `.dot.xx` en `style.css`), ejecuta `node tools/reto.js` y sube el número de `CACHE`.
+- Hay títulos repetidos que son películas distintas (Pinocho de 1940 y de 2019, Cómo entrenar a tu dragón de 2010 y el remake de 2025…): se distinguen por el año.
 - Los títulos van en español de España y en mayúsculas de frase. El número de Óscar cuenta solo los competitivos ganados.
 - **Nunca cambies el número de una carta**: los ids están guardados en el ranking. Para añadir una serie, usa un prefijo nuevo y añádelo a `SERIES` en `app.js` y a `FILM_RE` en `worker.js`.
 - Las cartas impresas originales tenían erratas (Terminator 2 de 1981, Amadeus «de Spielberg», la carta 73 azul titulada «Una mente maravillosa» siendo Ace Ventura…). Los datos de aquí ya están corregidos.
@@ -62,7 +64,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 ## Pendiente (por orden de prioridad)
 
-1. Modo familiar, segunda fase: una serie infantil propia de 128 películas y fichas escritas pensando en los niños. Ya existe el filtro «Para toda la familia» (67 películas) y la «Partida rápida en familia».
+1. Más colecciones: Cine español y «Grandes que faltan» (128 cada una), con el mismo encargo que Infantil y Estrenos.
 2. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
 3. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
 4. Afiliados (Amazon) en las fichas, cuando haya tráfico.
