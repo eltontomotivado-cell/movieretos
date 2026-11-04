@@ -10,7 +10,6 @@ FILMS.forEach(f => { BY_ID[f.id] = f; });
 const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
 const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
-const NUM_WORD = {1:"una",2:"dos",3:"tres",4:"cuatro",5:"cinco",6:"seis"};
 function normSeries(v){
   if(Array.isArray(v)){ const a = SERIES_KEYS.filter(k => v.includes(k)); return a.length ? a : SERIES_KEYS.slice(); }
   if(typeof v === "string" && v.includes("+")) return normSeries(v.split("+"));
@@ -125,30 +124,107 @@ const FACES = [
 ];
 
 /* ================= Carta ================= */
-function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
-function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
-function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
-function tone(f){ return ((f.n * 7 + (f.s === "am" ? 3 : 0)) % 5) < 3 ? "t-dark" : "t-cream"; }
-function titleClass(t){
-  const order = ["tl-xs","tl-s","tl-m","tl-l","tl-xl"];
-  const L = t.length; let i = L<=8?0:L<=14?1:L<=24?2:L<=36?3:4;
-  const W = Math.max(...t.split(/\s+/).map(w => w.length));
-  const byWord = W>=14?4:W>=12?3:W>=9?2:W>=7?1:0;
-  return order[Math.max(i, byWord)];
+/* Cada película tiene su propia paleta: a mano para las que importan, y para el resto
+   se genera a partir del id (siempre sale igual). c = 5 tonos de arriba abajo. */
+const PALETAS = {
+  az030:{bg:"#0a1b33", ink:"#fff4e0", hi:"#ffb95e", c:["#0f2f5c","#2a5f9e","#d7855a","#ff9a4d","#ffd68a"]},
+  az117:{bg:"#0c0a1c", ink:"#f2f6ff", hi:"#ff7a1a", c:["#0c0a1c","#1b1f6b","#2467c9","#2fb8ff","#ff7a1a"]},
+  am128:{bg:"#0f2233", ink:"#fff3d6", hi:"#fcbf49", c:["#7a1010","#d62828","#e8702a","#fcbf49","#ffe08a"]},
+  az006:{bg:"#04283a", ink:"#e8fbff", hi:"#ff4d5a", c:["#bff0f7","#38b6d0","#1a7f9e","#0b5a78","#04283a"]},
+  az031:{bg:"#150c2e", ink:"#fff3d0", hi:"#ff9f1c", c:["#150c2e","#3a2478","#8d4fb0","#d9708f","#ff9f1c"]}
+};
+const palCache = {};
+function paleta(f){
+  if(palCache[f.id]) return palCache[f.id];
+  let p = PALETAS[f.id];
+  if(!p){
+    let h = 2166136261; for(const ch of f.id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    const hue = (h >>> 0) % 360, hs = (d, sat, l) => `hsl(${(hue + d) % 360} ${sat}% ${l}%)`;
+    p = {bg:hs(0,45,9), ink:hs(40,70,94), hi:hs(45,90,66), c:[hs(0,60,22), hs(15,65,36), hs(30,75,50), hs(45,85,62), hs(55,92,74)]};
+  }
+  return palCache[f.id] = p;
 }
+function paletteStyle(f){
+  const p = paleta(f);
+  return `--cov:${p.bg};--ink:${p.ink};--sub:${p.ink};--hi:${p.hi};` + p.c.map((c, i) => `--c${i+1}:${c}`).join(";");
+}
+function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
+function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
+function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
+/* Tamaño del título (en % del ancho de la carta): se mide el texto con la tipografía real,
+   así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
+let measureCtx = null; const emCache = {};
+function emW(w){
+  if(emCache[w] != null) return emCache[w];
+  let ok = false; try{ ok = document.fonts && document.fonts.check('900 100px "Big Shoulders Display"'); }catch(e){}
+  if(!ok) return w.length * .56;
+  if(!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+  measureCtx.font = '900 100px "Big Shoulders Display"';
+  return emCache[w] = measureCtx.measureText(w).width / 100;
+}
+function fitTitle(t, boxW, boxH, maxFs){
+  const words = t.toUpperCase().split(/\s+/), space = .25;
+  const W = Math.max(.5, ...words.map(emW));
+  let fs = Math.min(maxFs, (boxW - 1) / W);
+  for(;;){
+    const per = boxW / fs; let lines = 1, cur = 0;
+    for(const w of words){ const wl = emW(w), need = cur ? cur + space + wl : wl; if(need <= per) cur = need; else { lines++; cur = wl; } }
+    if(lines * fs * .9 <= boxH || fs <= 6) return Math.round(fs * 10) / 10;
+    fs -= .5;
+  }
+}
+/* Carta vertical: 88 de ancho y 40 de alto. Tira apaisada del duelo: 58 de ancho y 26 de alto (en % del ancho). */
+const titleSize = t => fitTitle(t, 88, 40, 25);
+const titleSizeWide = t => fitTitle(t, 52, 24, 12);
 function cardHTML(f, extra){
   const osc = f.o > 0 ? `<span class="seal" title="${f.o} Óscar">${I.trophy}${f.o}</span>` : "<span></span>";
-  return `<div class="vhs ${tone(f)} ${variant(f)} ${decClass(f.y)} s-${f.s} ${extra||""}">
+  return `<div class="vhs ${variant(f)} s-${f.s} ${extra||""}" style="${paletteStyle(f)}">
+    <div class="vhs-art" aria-hidden="true"></div>
     <div class="vhs-top"><span>movieRetos</span><b>${esc(decName(f.y))}</b></div>
-    <div class="vhs-art" aria-hidden="true"><span class="vhs-year">${f.y}</span></div>
-    <h3 class="vhs-title ${titleClass(f.t)}">${esc(f.t)}</h3>
-    <div class="vhs-meta">${esc(f.d)}</div>
-    <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
     <span class="sticker" aria-hidden="true"><small>Nº</small>${String(f.n).padStart(3,"0")}</span>
+    <div class="vhs-band">
+      <h3 class="vhs-title" style="--fs:${titleSize(f.t)}cqw;--fsw:${titleSizeWide(f.t)}cqw">${esc(f.t)}</h3>
+      <div class="vhs-meta">${f.y} · <b>${esc(f.d)}</b></div>
+      <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
+    </div>
+  </div>`;
+}
+/* Carteles minimalistas: id → ruta (por ejemplo "az030": "/carteles/az030.svg"). Si hay cartel, sustituye al dibujo del estuche. */
+const CARTELES = {};
+const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+/* Estuche de VHS (estilo crema): franjas con los colores de la película, número de carta como el «T-120» de las cintas */
+function sleeveSVG(f){
+  const p = paleta(f), cols = [p.c[1], p.c[2], p.c[3], p.c[4], p.hi];
+  const cartel = CARTELES[f.id];
+  const art = cartel
+    ? `<image href="${esc(cartel)}" x="0" y="0" width="100" height="143" preserveAspectRatio="xMidYMid slice"/>`
+    : `<text x="7" y="46" class="sv-u" font-style="italic" font-size="7.5" fill="#3a2f30">${esc(decName(f.y))}</text>
+       <text x="5" y="76" class="sv-d" font-size="34" fill="#17141c" letter-spacing="-.5">Nº${String(f.n).padStart(3,"0")}</text>
+       ${cols.map((c, i) => `<rect x="0" y="${86 + i*9.6}" width="100" height="9.6" fill="${c}"/>`).join("")}
+       <path d="M100 82 L100 146 L66 126 Q62 122 66 112 Z" fill="#1b1a1f"/><rect x="70" y="106" width="8" height="10" rx="1.5" fill="#d8d2c4"/>`;
+  return `<svg viewBox="0 0 100 165" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="100" height="165" fill="#f4ecd6"/>
+    ${art}
+    <text x="7" y="13" class="sv-t" font-size="5" fill="#3a2f30" letter-spacing=".4">MOVIERETOS</text>
+    <rect x="7" y="146" width="22" height="11" fill="none" stroke="#17141c" stroke-width="1"/><text x="18" y="154.4" text-anchor="middle" class="sv-d" font-size="8" fill="#17141c">VHS</text>
+    <text x="33" y="150.4" class="sv-u" font-size="5" fill="#17141c">VIDEO CASSETTE</text><text x="33" y="156.6" class="sv-t" font-size="3.4" fill="#5d4d55">${f.y} · ${esc(clip(f.d.toUpperCase(), 22))}</text></svg>`;
+}
+/* Tira panorámica del duelo en vertical: estuche a la izquierda, título e información a la derecha */
+function stripHTML(f){
+  const x = fichaOf(f.id);
+  let hook = "";
+  if(x){ const sent = x.d.split(". "); hook = sent[0]; if(hook.length < 45 && sent[1]) hook += ". " + sent[1]; hook = clip(hook, 110); }
+  return `<div class="vstrip" style="${paletteStyle(f)}">
+    <div class="vs-wash"></div>
+    <div class="vs-sleeve">${sleeveSVG(f)}</div>
+    ${f.o > 0 ? `<span class="vs-seal">${I.trophy}${f.o}</span>` : ""}
+    <div class="vs-right"><span class="vs-kick">${esc(decName(f.y))} · ${f.y}</span>
+      <h3 class="vs-title" style="font-size:${titleSizeWide(f.t)}cqw">${esc(f.t)}</h3>
+      <span class="vs-meta"><b>${esc(f.d)}</b></span>
+      ${hook ? `<span class="vs-hook">${esc(hook)}</span>` : ""}</div>
   </div>`;
 }
 function spineHTML(f){
-  return `<button class="spine ${tone(f)} ${decClass(f.y)} s-${f.s}" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}"><span class="sp-band"></span><span class="sp-t">${esc(f.t)}</span><span class="sp-n"></span></button>`;
+  return `<button class="spine ${decClass(f.y)} s-${f.s}" style="${paletteStyle(f)}" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}"><span class="sp-band"></span><span class="sp-t">${esc(f.t)}</span><span class="sp-n"></span></button>`;
 }
 
 /* Estantería del videoclub: se construye una vez y sigue corriendo entre pantallas */
@@ -414,6 +490,7 @@ window.addEventListener("popstate", () => {
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
   document.body.dataset.view = S.view;
+  document.body.dataset.wide = isWide() ? "1" : "0";
   const main = $("#view");
   const scroll = soft ? main.scrollTop : 0;
   $("#topbar").innerHTML = v.top ? v.top() : "";
@@ -432,12 +509,13 @@ const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
 VIEWS.home = {
-  top: () => `<span style="flex:1"></span>${soundBtn()}`,
+  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button>${soundBtn()}`,
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
     const cr = lsGet("mr.cr", null), crOk = cr && Array.isArray(cr.players) && cr.phase !== "end" && cr.players[cr.turn];
     const ne = lsGet("mr.ne", null), neOk = ne && Array.isArray(ne.players) && ne.phase !== "end";
+    const first = !lsGet("mr.seen", false);
     const scope = defaultScope();
     const rd = rankData(scope, "all");
     const top = rd.lists.elo.slice(0,3);
@@ -452,17 +530,18 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
+      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : `${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.`}</p>
       <div class="home-cols"><div class="home-main">
       ${retoCardHTML()}
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
+      ${first ? `<p class="hint c">Unos 5 minutos. Sin registrarte.</p>` : ""}
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida infantil</button>` : ""}
       ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
       ${crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : ""}
       ${neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""}
-      <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
-      <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
-      <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Robas carta, tiras el dado y haces que la adivinen: mímica, dibujo, vocales…</p></span><span class="chev">${I.chev}</span></button>
+      <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos entre dos películas hasta coronar a la mejor.</p><small class="mode-for">Solo o en grupo</small></span><span class="chev">${I.chev}</span></button>
+      <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>Un título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p><small class="mode-for">Para 2 o más</small></span><span class="chev">${I.chev}</span></button>
+      <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Mímica, dibujo, vocales… haz que adivinen tu película.</p><small class="mode-for">Para 2 o más</small></span><span class="chev">${I.chev}</span></button>
       </div><div class="home-side">
       <div class="multi">
         <div class="multi-head"><span class="multi-ico" aria-hidden="true">${I.phones}</span><span><b>Jugar con varios móviles</b><span>Cada uno vota o adivina desde su teléfono. ¿Te han pasado un código o un QR?</span></span></div>
@@ -490,47 +569,57 @@ VIEWS.btsetup = {
     const su = S.setup;
     const max = poolFor(su).length;
     while(su.size > max && su.size > 8) su.size /= 2;
-    const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+    const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
       ${su.players.length < 12 ? `<button class="ghost" data-act="bt-addp">+ Añadir jugador</button>` : ""}</div>` : "";
+    const phones = !!su.room;
     return `<section class="setup">
+      <div><span class="field-label">¿Cómo vais a votar?</span>
+        <div class="mode-pick">
+          <button data-act="bt-vote" data-v="hand" aria-pressed="${!phones}"><b>A mano alzada</b><span>Una sola pantalla. Votáis levantando la mano y tocáis la ganadora.</span></button>
+          <button data-act="bt-vote" data-v="phones" aria-pressed="${phones}"><b>Cada uno con su móvil</b><span>Código de sala y QR. Todos votáis desde vuestro teléfono.</span></button>
+        </div>
+        <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
+        ${salaPanelHTML()}
+        ${phones ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
+      </div>
       ${filterPicker(su, "bt")}
       <div><span class="field-label">Películas en el torneo</span>
         <div class="chips">${SIZES.map(n => `<button class="chip" data-act="bt-size" data-v="${n}" aria-pressed="${su.size===n}" ${n>max?"disabled":""}>${n}<small>${minutes(n)}</small></button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
       </div>
-      <div>
-        <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
-        <button class="switch-row" data-act="bt-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Votar cada uno con su móvil</b><span>Esta pantalla enseña los duelos y cada jugador vota desde su teléfono con un código de sala.</span></span></button>
-        ${salaPanelHTML()}
-        ${su.room ? `<div style="margin-top:14px"><span class="field-label">Tiempo para votar cada duelo</span><div class="chips">${[[10,"10 s"],[12,"12 s"],[20,"20 s"],[0,"Sin límite"]].map(([v,n]) => `<button class="chip" data-act="bt-vt" data-v="${v}" aria-pressed="${(su.vt ?? 12) === v}">${n}</button>`).join("")}</div>
-          <p class="hint" style="margin-top:8px">${(su.vt ?? 12) ? "Quien no vote a tiempo pierde su voto en ese duelo. Al final de cada duelo se ve quién ha votado a cada película." : "La votación se cierra cuando han votado todos. Al final de cada duelo se ve quién ha votado a cada película."}</p></div>` : ""}
-        ${su.room ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
-      </div>
-      <div>
-        <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
-        ${players}
-      </div>
-      <button class="btn primary" data-act="bt-start">Empezar batalla</button>
+      <details class="more" id="bt-more" ${S.btMore ? "open" : ""}>
+        <summary><span><b>Entradas de cine</b><small>${su.tickets ? "Activadas: cada jugador recibe una entrada secreta" : "Un juego extra para jugar en grupo"}</small></span>${I.chev}</summary>
+        <div class="more-body">
+          <div>
+            <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
+            ${players}
+          </div>
+        </div>
+      </details>
+      <button class="btn primary" data-act="bt-start">Empezar · ${su.size} películas · ${minutes(su.size)}</button>
     </section>`;
   }
 };
 
 /* ---------- Lógica de batalla ---------- */
+function savedName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18); }
+function defName(p, i){ return (p||"").trim() || (i === 0 && savedName()) || ("Jugador " + (i+1)); }
 function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
 function startBattle(cfg){
+  lsSet("mr.seen", true);
   const su = cfg || S.setup;
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
   const ids = shuffle(pool).slice(0, size);
   const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
-    const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+    const names = su.players.map((p,i) => defName(p,i));
     const holder = {};
     shuffle(ids).forEach((id,i) => { holder[id] = i % names.length; });
     g.tickets = {names, holder};
   }
   if(!cfg){ lsSet("mr.setup", Object.assign({}, su, {room:false})); }
-  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed, vt:su.vt ?? 12};
+  if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed, vt:0};
   S.game = g; saveCurrent();
   go("duel");
 }
@@ -553,6 +642,7 @@ function pick(side){
   const [a, b] = curPair(g);
   const w = side === 0 ? a : b, l = side === 0 ? b : a;
   S.busy = true;
+  if(!lsGet("mr.coached", false)) lsSet("mr.coached", true);
   if(g.sala && SALA.role === "host") salaSend({t:"result", id:duelKey(g), w});
   const els = document.querySelectorAll(".pick");
   if(els.length === 2){
@@ -577,6 +667,14 @@ function pick(side){
     if(g.champion){ lsDel("mr.current"); go("champ"); }
     else render();
   }, reduceMotion() ? 250 : 720);
+}
+/* Tocar una carta: sin sala, gana al momento; con sala, es el voto del anfitrión */
+function tapPick(side){
+  const g = S.game; if(!g || S.busy || g.champion) return;
+  if(!g.sala) return pick(side);
+  const st = SALA.state;
+  if(!st || !st.open || !st.duel || st.duel.id !== duelKey(g)){ toast("Espera: se está mandando el duelo"); return; }
+  salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
 }
 function undo(){
   const g = S.game; if(!g || !g.stack.length || S.busy) return;
@@ -643,17 +741,22 @@ VIEWS.duel = {
     const fa = BY_ID[a], fb = BY_ID[b];
     const pct = Math.round(g.duels.length/(g.size-1)*100);
     const wide = isWide();
+    const mine = g.sala && SALA.state && SALA.state.open && SALA.state.duel && SALA.state.duel.id === duelKey(g) && SALA.state.you ? SALA.state.you.vote : null;
     const desc = f => { const x = fichaOf(f.id); return `<div class="duel-desc"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${x ? `<p>${esc(x.d)}</p>` : ""}</div>`; };
+    const pairs = g.round.length / 2;
+    const strip = !wide && pairs <= 32 ? `<div class="round-strip" role="img" aria-label="Duelo ${g.idx+1} de ${pairs}">${Array.from({length:pairs}, (_, i) => i < g.idx && g.next[i] ? `<i class="done" style="${paletteStyle(BY_ID[g.next[i]])}"></i>` : `<i class="${i === g.idx ? "now" : ""}"></i>`).join("")}</div>` : "";
+    const coached = !!lsGet("mr.coached", false) || !!g.sala;
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
-      <section class="duel">
-        <div class="slot"><button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
+      ${strip}<section class="duel ${coached ? "" : "nudge"}">
+        <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}${stripHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
-        <div class="slot"><button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
+        <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}${stripHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
       </section>
       ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
       </div>
       <footer class="duel-bar">
-        ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>`}
+        <div class="land-head"><button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button><span>${esc(roundName(g.round.length))} · ${g.idx+1}/${g.round.length/2}</span></div>
+        ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : coached ? `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>` : `<p class="neon-hint coach">Toca la película que prefieras. La otra se elimina.</p>`}
         <div class="duel-actions">
           <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
           <span class="duel-count">${g.duels.length}/${g.size-1}</span>
@@ -665,6 +768,7 @@ VIEWS.duel = {
   mount(){
     const g = S.game, showing = g.showRound;
     fitDuel();
+    $("#view").classList.add("is-duel"); if(isWide()) $("#view").classList.add("is-wide");
     if(g.sala){
       if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
       if(!showing) salaSendDuel();
@@ -682,7 +786,7 @@ function showRound(g){
       <h2 class="round-name">${esc(roundName(n))}</h2>
       <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
-      <p class="hint">${g.sala ? `Cada uno vota desde su móvil${g.sala.vt ? `, con ${g.sala.vt} segundos por duelo` : ""}. Gana la más votada y se ve quién ha votado a cada una.` : "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura."}</p>
+      <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : lsGet("mr.coached", false) ? "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura." : "Toca la película que prefieras: pasa a la siguiente ronda y la otra se elimina. Si jugáis varios, votad a mano alzada y tocad la ganadora."}</p>
       <button class="btn primary" data-act="round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
 }
@@ -740,18 +844,21 @@ async function champImage(g){
   x.fillStyle = "#ffe3f3"; x.shadowColor = "#ff3ea5"; x.shadowBlur = 34; x.font = '400 118px "Neonderthaw", cursive'; x.fillText("movieRetos", W/2, 160); x.fillText("movieRetos", W/2, 160); x.shadowBlur = 0;
   x.font = '400 50px "VT323", monospace'; x.fillStyle = "#ebbd4f"; x.fillText("▶ MI MEJOR PELÍCULA", W/2, 238);
   // Carátula
-  const v = cssVars(`vhs ${tone(f)} ${decClass(f.y)} s-${f.s}`, ["--cov","--ink","--sub","--c1","--c2","--c3","--c4","--c5","--sc"]);
+  const pal = paleta(f), sc = cssVars(`vhs s-${f.s}`, ["--sc"]);
+  const v = {"--cov":pal.bg, "--ink":pal.ink, "--sub":pal.ink, "--sc":sc["--sc"]};
   const cw = 500, ch = 825, cx = (W - cw)/2, cy = 280;
   x.save(); x.shadowColor = "#ebbd4f"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = v["--cov"]; x.fill(); x.restore();
   x.save(); rrect(x, cx, cy, cw, ch, 12); x.clip();
   x.fillStyle = v["--cov"]; x.fillRect(cx, cy, cw, ch);
+  // Degradado con los colores de la película
+  const artH = ch * .64, g2 = x.createLinearGradient(cx, cy, cx + cw * .4, cy + artH);
+  pal.c.forEach((c, i) => g2.addColorStop(i / 4, c)); x.fillStyle = g2; x.fillRect(cx, cy, cw, artH);
+  const fade = x.createLinearGradient(0, cy, 0, cy + artH); fade.addColorStop(0, "#000a"); fade.addColorStop(.22, "#0000"); fade.addColorStop(.5, "#0000"); fade.addColorStop(1, v["--cov"]);
+  x.fillStyle = fade; x.fillRect(cx, cy, cw, artH);
   x.textAlign = "left"; x.font = '400 34px "VT323", monospace'; x.fillStyle = v["--ink"]; x.fillText("MOVIERETOS", cx + 30, cy + 54);
   const dl = decName(f.y).toUpperCase(); const dw = x.measureText(dl).width + 20;
   x.fillRect(cx + cw - 30 - dw, cy + 26, dw, 38); x.fillStyle = v["--cov"]; x.fillText(dl, cx + cw - 20 - dw, cy + 55);
   const ay = cy + 84, ah = 360;
-  x.save(); x.globalAlpha = .28; x.strokeStyle = v["--ink"]; x.lineWidth = 2.5; x.font = '900 190px "Big Shoulders Display", Impact, sans-serif'; x.strokeText(String(f.y), cx + 26, ay + 160); x.restore();
-  const bars = [v["--c1"], v["--c2"], v["--c3"], v["--c4"], v["--c5"]];
-  bars.forEach((c, i) => { x.fillStyle = c; x.fillRect(cx, ay + 150 + i * 42, cw, 34); });
   // Título
   x.fillStyle = v["--ink"];
   const tTop = ay + ah + 22, tBottom = cy + ch - 124;
@@ -764,8 +871,9 @@ async function champImage(g){
   }
   let ty = tTop + fs * .82;
   lines.forEach(l => { x.fillText(l, cx + 30, ty); ty += lh; });
-  x.font = '400 30px "Courier Prime", monospace'; x.fillStyle = v["--sub"];
-  x.fillText(f.d.length > 32 ? f.d.slice(0, 31) + "…" : f.d, cx + 30, Math.min(ty - lh + fs * .2 + 40, cy + ch - 92));
+  x.font = '400 30px "Courier Prime", monospace'; x.fillStyle = pal.hi;
+  const dirTxt = f.y + " · " + f.d;
+  x.fillText(dirTxt.length > 34 ? dirTxt.slice(0, 33) + "…" : dirTxt, cx + 30, Math.min(ty - lh + fs * .2 + 40, cy + ch - 92));
   // Pie
   x.font = '400 30px "VT323", monospace'; x.fillStyle = v["--ink"]; x.strokeStyle = v["--ink"]; x.lineWidth = 2;
   x.strokeRect(cx + 30, cy + ch - 70, 150, 40); x.fillText("VHS · PAL", cx + 44, cy + ch - 40);
@@ -781,6 +889,16 @@ async function champImage(g){
   x.fillStyle = "#bba9c6"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
   x.fillStyle = "#9dfcc0"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
   return cv;
+}
+/* Compartir en cualquier juego: menú del móvil o, si no hay, copiar */
+async function shareOut(text, url){
+  try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
+  try{ await navigator.clipboard.writeText(text + " " + url); toast("Texto copiado"); }catch(e){ toast(text); }
+}
+function podiumText(list, unit){
+  const sorted = list.slice().sort((a,b) => b.c - a.c);
+  const medals = ["🥇","🥈","🥉"];
+  return sorted.map((p,i) => `${medals[i] || (i+1) + "."} ${p.n} ${p.c}`).join(" · ");
 }
 let shareText = "";
 async function shareChamp(){
@@ -868,7 +986,7 @@ VIEWS.ranking = {
       const mvh = m === "new" ? `<span class="mv new">NUEVA</span>` : m > 0 ? `<span class="mv up">▲${m}</span>` : m < 0 ? `<span class="mv down">▼${-m}</span>` : `<span class="mv same">–</span>`;
       const val = R.tab === "elo" ? Math.round(s.elo) : R.tab === "champ" ? s.titles : s.w;
       const sub = R.tab === "champ" ? `${s.finals} ${s.finals===1?"final":"finales"} · ${Math.round(s.elo)} pts` : `${f.y} · ${s.w} G – ${s.l} P`;
-      return `<li><button class="row" data-act="film" data-id="${s.id}"><span class="pos">${i+1}</span>${mvh}<span class="row-main"><span class="row-title">${esc(f.t)}</span><span class="row-sub"><span class="dot ${f.s}"></span>${sub}</span></span><span class="row-val">${val}<small>${TABS[R.tab].unit}</small></span></button></li>`;
+      return `<li><button class="row" data-act="film" data-id="${s.id}"><span class="pos">${i+1}</span>${mvh}<span class="row-main pal" style="${paletteStyle(f)}"><span class="row-title">${esc(f.t)}</span><span class="row-sub"><span class="dot ${f.s}"></span>${sub}</span></span><span class="row-val">${val}<small>${TABS[R.tab].unit}</small></span></button></li>`;
     }).join("")}</ol>` : `<p class="empty" style="padding:16px 0">${R.tab === "champ" ? "Todavía ninguna batalla ha llegado al final." : "Todavía no hay duelos. Jugad una batalla y la clasificación empezará a moverse desde el primer voto."}</p>`;
     const feed = R.tab === "champ" && rd.champs.length ? `<div><span class="field-label">Últimas campeonas</span><ul class="feed">${rd.champs.slice(0,8).map(d => `<li><b>${esc(BY_ID[d.champ].t)}</b><span>${d.size} pelis · ${dateShort(d.upd||d.at)}</span></li>`).join("")}</ul></div>` : "";
     const scopeNote = scope === "local"
@@ -928,7 +1046,7 @@ VIEWS.crsetup = {
     if(su.goal == null) su.goal = 10;
     return `<section class="setup">
       <div><span class="field-label">Jugadores o equipos</span>
-        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
         ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
       ${filterPicker(su, "cr")}
       <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
@@ -945,8 +1063,9 @@ VIEWS.crsetup = {
   }
 };
 function crStart(){
+  lsSet("mr.seen", true);
   const su = S.crSetup;
-  const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  const names = su.players.map((p,i) => defName(p,i));
   S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
@@ -1083,7 +1202,8 @@ VIEWS.cr = {
       const sorted = c.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Final de la partida</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
           <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
-        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn gold" data-act="cr-restart">Otra partida</button></div>`;
+        <button class="btn gold" data-act="share-game" data-g="cr">Compartir el resultado</button>
+        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn secondary" data-act="cr-restart">Otra partida</button></div>`;
     }
     return `<section class="cr">${c.phase === "end" ? "" : scores}${inner}</section>`;
   },
@@ -1243,7 +1363,7 @@ const boardFace = c => c && c.phase === "play" && c.face != null && (FACES[c.fac
 
 /* ---------- Neón ---------- */
 function playersInputs(list, key, act){
-  return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+  return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
     ${list.length < 12 ? `<button class="ghost" data-act="${act}-addp">+ Añadir jugador</button>` : ""}</div>`;
 }
 VIEWS.nesetup = {
@@ -1262,8 +1382,9 @@ VIEWS.nesetup = {
   }
 };
 function neStart(){
+  lsSet("mr.seen", true);
   const su = S.neSetup;
-  const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
+  const names = su.players.map((p,i) => defName(p,i));
   S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
   lsSet("mr.nesetup", su);
   go("ne");
@@ -1330,7 +1451,8 @@ VIEWS.ne = {
       const sorted = ne.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Fin de la emisión</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
           <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
-        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn neonb" data-act="ne-restart">Otra partida</button></div>`;
+        <button class="btn neonb" data-act="share-game" data-g="ne">Compartir el resultado</button>
+        <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn secondary" data-act="ne-restart">Otra partida</button></div>`;
     }
     return `<section class="cr">${ne.phase === "end" ? "" : scores}${inner}</section>`;
   },
@@ -1646,7 +1768,7 @@ VIEWS.reglas = {
         <li>Salen dos cartas. Votad a mano alzada y tocad la que gane: <strong>pasa a la zona Óscar</strong>. La otra va a la basura.</li>
         <li>Al acabar cada ronda se vuelve a barajar, como con las cartas de papel, hasta que solo queda <strong>una ganadora</strong>.</li>
         <li><strong>Empate:</strong> decide el votante más veterano, gana la que tenga más Óscar o se lanza una moneda. Acordadlo antes de empezar.</li>
-        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, activa «Votar cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Cuando han votado todos, gana la más votada; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
+        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, elige «Cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Tú también votas tocando una carta. No pasa al siguiente duelo hasta que han votado todos; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
         <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
       </ol>
       <div><h2>Con varios móviles</h2></div>
@@ -1687,6 +1809,7 @@ const SALA = { ws:null, code:null, role:null, key:null, pid:null, name:"", state
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 function newCode(){ let c = ""; for(let i = 0; i < 4; i++) c += CODE_LETTERS[rnd(CODE_LETTERS.length)]; return c; }
 function newPid(){ const a = "abcdefghijklmnopqrstuvwxyz0123456789"; let k = ""; for(let i = 0; i < 16; i++) k += a[rnd(a.length)]; return k; }
+function hostName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18) || "Anfitrión"; }
 function salaLink(code){ return location.origin + "/?sala=" + code; }
 function salaOpen(){ return !!(SALA.code && SALA.ws && SALA.ws.readyState === 1); }
 function salaSend(m){ if(salaOpen()) try{ SALA.ws.send(JSON.stringify(m)); }catch(e){} }
@@ -1699,7 +1822,7 @@ function salaConnect(){
   SALA.ws = ws;
   ws.onopen = () => {
     SALA.retry = 0; SALA.err = null;
-    ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
+    ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key, name:hostName()} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
     salaRefresh();
   };
   ws.onmessage = e => {
@@ -1748,7 +1871,12 @@ function salaApply(){
     render(true); return;
   }
   // Pantalla principal
-  if(S.view === "btsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(); return; }
+  if(S.view === "btsetup"){
+    const box = $("#sala-panel"); if(!box) return;
+    if(document.activeElement && document.activeElement.id === "sala-name"){ const l = $("#sala-list"); if(l) l.innerHTML = salaListHTML(); }
+    else box.outerHTML = salaPanelHTML();
+    return;
+  }
   if(S.view === "crsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(!!S.crSetup.room); crSendSetup(); return; }
   if(S.view === "cr" && S.cr && S.cr.sala){
     // Si la sala se ha reconectado o va por detrás, se le vuelve a mandar el turno
@@ -1761,6 +1889,8 @@ function salaApply(){
     else { const bar = $("#votebar"); if(bar) bar.outerHTML = voteBarHTML(); }
     const g = S.game, st = SALA.state;
     if(g && g.sala && st && (!st.duel || st.duel.id !== duelKey(g)) && !$(".overlay") && !S.busy && !g.champion) salaSendDuel();
+    const stm = SALA.state, gm = S.game, mine = stm && stm.open && stm.duel && gm && stm.duel.id === duelKey(gm) && stm.you ? stm.you.vote : null;
+    document.querySelectorAll(".pick").forEach((el, i) => el.classList.toggle("mine", mine === i));
   }
 }
 function salaOnState(){
@@ -1798,7 +1928,7 @@ function duelKey(g){ return g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.
 function salaSendDuel(){
   const g = S.game; if(!g || !g.sala || SALA.role !== "host" || g.champion) return;
   const [a, b] = curPair(g);
-  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2, mixed:!!g.sala.mixed, secs:g.sala.vt ?? 12});
+  salaSend({t:"duel", id:duelKey(g), a, b, label:roundName(g.round.length), idx:g.idx+1, total:g.round.length/2, mixed:!!g.sala.mixed, secs:0});
 }
 
 /* Panel de la sala en la preparación de la batalla */
@@ -1811,21 +1941,25 @@ function ensureQR(){
   qrLoading = true;
   const sc = document.createElement("script"); sc.src = "/vendor/qrcode.js"; sc.onload = () => salaRefresh(); document.head.appendChild(sc);
 }
+function salaListHTML(){
+  const players = SALA.state ? SALA.state.players : [];
+  const n = players.length;
+  return `<span class="field-label">${n ? `Dentro: ${n}` : "Solo estás tú"}</span>
+    <div class="sala-players">${players.map(p => `<span class="chip-name ${p.host ? "on" : ""}">${esc(p.name)}${p.host ? " (tú)" : ""}</span>`).join("") || `<span class="hint">${salaOpen() ? "" : "Conectando la sala…"}</span>`}</div>`;
+}
 function salaPanelHTML(on){
   if(!(on === undefined ? S.setup.room : on) || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
   ensureQR();
-  const st = SALA.state;
-  const players = st ? st.players : [];
   const link = salaLink(SALA.code);
   return `<div id="sala-panel" class="sala-panel">
+    <div><span class="field-label">Tu nombre</span><input id="sala-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Anfitrión" value="${esc(lsGet("mr.name", "") || "")}"><p class="hint" style="margin-top:6px">Tú también votas, como uno más. Los demás escriben el suyo al entrar.</p></div>
     <div class="sala-code-row">
       <div class="sala-qr">${qrSVG(link)}</div>
       <div><span class="field-label">Código de la sala</span><div class="sala-code">${SALA.code}</div>
         <p class="hint">Que los demás escaneen el QR con la cámara. O que abran <b>movieretos.com</b>, toquen «Unirme a una sala» y escriban el código.</p></div>
     </div>
     <div class="btn-row"><button class="btn secondary" data-act="sala-share">Mandar el enlace</button><button class="btn secondary" data-act="sala-new">Otro código</button></div>
-    <div><span class="field-label">${players.length ? `Dentro: ${players.length}` : "Esperando jugadores…"}</span>
-      <div class="sala-players">${players.map(p => `<span class="chip-name">${esc(p.name)}</span>`).join("") || `<span class="hint">${salaOpen() ? "Todavía no ha entrado nadie." : "Conectando la sala…"}</span>`}</div></div>
+    <div id="sala-list">${salaListHTML()}</div>
   </div>`;
 }
 /* Barra de votos en la pantalla principal */
@@ -1842,12 +1976,20 @@ function voteBarHTML(){
   const short = id => { const t = BY_ID[id].t; return t.length > 16 ? t.slice(0, 15) + "…" : t; };
   const handRow = mixed && live && st.open ? `<div class="hand-row">${[a, b].map((id, i) => `<div class="hand"><span class="hand-t">${esc(short(id))}</span><span class="hand-ctl"><button class="hand-btn" data-act="hand" data-s="${i}" data-d="-1" aria-label="Quitar un voto a mano">−</button><b>${g.hand[i]}</b><button class="hand-btn" data-act="hand" data-s="${i}" data-d="1" aria-label="Sumar un voto a mano">+</button></span></div>`).join("")}</div>` : "";
   const handTotal = g.hand[0] + g.hand[1];
-  const count = !live ? "Mandando el duelo…" : mixed ? `Móviles: ${st.nvotes} de ${players.length} · A mano: ${handTotal}` : `Votos: ${st.nvotes} de ${players.length}`;
+  const voted = players.filter(p => p.voted).length;
+  const count = !live ? "Mandando el duelo…" : mixed ? `Móviles: ${voted} de ${players.length} · A mano: ${handTotal}` : `Han votado ${voted} de ${players.length}`;
+  const row = p => {
+    const state = !live ? "" : p.voted ? "✓" : "…";
+    const kick = !p.host && !p.on ? `<button class="chip-x" data-act="sala-kick" data-pid="${esc(p.pid)}" aria-label="Sacar a ${esc(p.name)} de la sala">×</button>` : "";
+    return `<span class="chip-name ${live && p.voted ? "on" : ""} ${p.on ? "" : "off"}">${state ? state + " " : ""}${esc(p.name)}${p.on ? "" : " · sin conexión"}${kick}</span>`;
+  };
+  const waiting = live && st.open && !mixed && players.length && voted < players.length ? `<p class="hint">Hasta que voten todos no pasa al siguiente. Si alguien se ha ido, sácalo con la ×.</p>` : "";
   return `<div id="votebar" class="votebar">
     <div class="vb-top"><span class="vb-count">${count}</span><span class="vb-timer" id="vb-timer"></span><span class="vb-code">Sala ${esc(SALA.code)}</span></div>
     ${handRow}
-    <div class="sala-players">${players.map(p => `<span class="chip-name ${live && p.voted ? "on" : ""}">${live && p.voted ? "✓ " : ""}${esc(p.name)}</span>`).join("") || `<span class="hint">${mixed ? "Nadie con móvil todavía. Sumad los votos a mano." : "Nadie en la sala todavía. Podéis votar a mano alzada."}</span>`}</div>
-    ${live && st.open && (st.nvotes + handTotal > 0) ? `<button class="btn ${mixed ? "primary" : "secondary"}" data-act="sala-close" style="height:44px">${mixed ? "Cerrar votación" : "Cerrar votación ya"}</button>` : ""}
+    <div class="sala-players">${players.map(row).join("")}</div>
+    ${waiting}
+    ${live && st.open && (voted + handTotal > 0) ? `<button class="btn ${mixed ? "primary" : "secondary"}" data-act="sala-close" style="height:44px">${mixed ? "Cerrar votación" : "Cerrar votación ya"}</button>` : ""}
   </div>`;
 }
 
@@ -1945,7 +2087,8 @@ function salaTimerTick(){
 }
 
 const JOIN_ERR = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar.",
-  nombre:"Ya hay alguien con ese nombre en la sala. Entra con otro, por ejemplo con tu inicial."};
+  nombre:"Ya hay alguien con ese nombre en la sala. Entra con otro, por ejemplo con tu inicial.",
+  fuera:"Te han sacado de la sala. Puedes volver a entrar con el código."};
 /* ---------- Jugador: entrar en una sala ---------- */
 VIEWS.join = {
   top: () => topBack("Unirse a una sala", "Jugar desde tu móvil"),
@@ -1982,7 +2125,7 @@ VIEWS.sala = {
       inner = salaCrHTML(st);
     }else if(st.champ && BY_ID[st.champ]){
       const c = BY_ID[st.champ];
-      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p></div>`;
+      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p><button class="btn gold" data-act="share-champ-room">Compartir</button></div>`;
     }else if(st.duel && BY_ID[st.duel.a] && BY_ID[st.duel.b]){
       const d = st.duel, mine = st.you ? st.you.vote : null;
       const fa = BY_ID[d.a], fb = BY_ID[d.b];
@@ -2109,6 +2252,7 @@ const A = {
   "bt-theme"(el){ S.setup.theme = el.dataset.v; render(true); },
   "cr-theme"(el){ S.crSetup.theme = el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
   "ne-theme"(el){ S.neSetup.theme = el.dataset.v; lsSet("mr.nesetup", S.neSetup); render(true); },
+  "bt-vote"(el){ const want = el.dataset.v === "phones"; if(!!S.setup.room !== want) A["bt-room"](); },
   "bt-room"(){
     S.setup.room = !S.setup.room;
     if(S.setup.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); }
@@ -2127,13 +2271,8 @@ const A = {
   "tie-revote"(){ const g = S.game; if(!g || !g.sala) return; g.vtry = (g.vtry || 0) + 1; closeSheet(); salaSendDuel(); toast("Otra vez: ¡a votar!"); },
   "sala-help-join"(){ closeSheet(); go("join"); },
   "sala-new"(){ salaStart("host", newCode(), {key:newKey()}); render(true); },
-  async "sala-share"(){
-    const link = salaLink(SALA.code), text = `Entra en mi sala de movieRetos para votar: código ${SALA.code}`;
-    try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url:link}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
-    try{ await navigator.clipboard.writeText(text + " " + link); toast("Enlace copiado"); }catch(e){ toast(link); }
-  },
+  "sala-share"(){ shareOut(`Entra en mi sala de movieRetos para votar: código ${SALA.code}`, salaLink(SALA.code)); },
   "sala-close"(){ salaSend({t:"close"}); },
-  "bt-vt"(el){ S.setup.vt = +el.dataset.v; render(true); },
   "bt-mixed"(){ S.setup.mixed = !S.setup.mixed; render(true); },
   hand(el){
     const g = S.game; if(!g || !g.sala) return;
@@ -2153,7 +2292,8 @@ const A = {
     go("sala");
   },
   "sala-retry"(){ const code = SALA.code; salaStop(); SALA.role = null; S.joinCode = code || S.joinCode; go("join"); },
-  "sala-leave"(){ closeSheet(); salaStop(); SALA.role = null; go("home"); },
+  "sala-leave"(){ closeSheet(); if(SALA.role === "player") salaSend({t:"leave"}); salaStop(); SALA.role = null; go("home"); },
+  "sala-kick"(el){ salaSend({t:"kick", pid:el.dataset.pid}); },
   "sala-ask"(){
     openSheet(`<h2>¿Salir de la sala?</h2><p class="lead">Dejarás de votar desde este móvil. Puedes volver a entrar con el mismo código.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn primary" data-act="sala-leave">Salir</button></div>`);
@@ -2162,6 +2302,19 @@ const A = {
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
+  "share-game"(el){
+    const url = location.origin + "/";
+    if(el.dataset.g === "ne" && S.ne){
+      shareOut(`Neón en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
+    }else if(S.cr){
+      shareOut(`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url);
+    }
+  },
+  "share-champ-room"(){
+    const st = SALA.state; if(!st || !st.champ || !BY_ID[st.champ]) return;
+    const url = location.origin + "/";
+    shareOut(`Hemos votado la mejor película en movieRetos: ${BY_ID[st.champ].t}. ¿Cuál sería la tuya?`, url);
+  },
   install(){ const e = S.install; if(!e) return; S.install = null; e.prompt(); render(true); },
   "bt-size"(el){ S.setup.size = +el.dataset.v; render(true); },
   "bt-tickets"(){ S.setup.tickets = !S.setup.tickets; render(true); },
@@ -2176,7 +2329,7 @@ const A = {
   },
   "bt-leave"(){ closeSheet(); if(S.game && S.game.sala) salaSend({t:"idle", m:"La batalla está en pausa"}); go("home"); },
   "bt-abandon"(){ lsDel("mr.current"); if(S.game && S.game.sala){ salaSend({t:"idle", m:"La batalla ha terminado"}); } S.game = null; closeSheet(); go("home"); },
-  pick(el){ pick(+el.dataset.side); },
+  pick(el){ tapPick(+el.dataset.side); },
   undo(){ undo(); },
   tie(){ openTie(); },
   "tie-oscars"(){ tieOscars(); },
@@ -2314,21 +2467,23 @@ document.addEventListener("click", e => {
   if(el.disabled) return;
   const fn = A[el.dataset.act]; if(fn) fn(el, e);
 });
-let crNameT = null;
+let crNameT = null, hnT = null;
 document.addEventListener("submit", e => {
   if(e.target && e.target.id === "sala-guess-form"){ e.preventDefault(); salaGuess(); }
 });
+document.addEventListener("toggle", e => { if(e.target && e.target.id === "bt-more") S.btMore = e.target.open; }, true);
 document.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
   if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); clearTimeout(crNameT); crNameT = setTimeout(crSendSetup, 400); }
+  if(t.id === "sala-name"){ lsSet("mr.name", t.value.trim().slice(0, 18)); clearTimeout(hnT); hnT = setTimeout(() => salaSend({t:"hname", name:hostName()}), 400); }
   if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); }
 });
 document.addEventListener("keydown", e => {
   if(S.view === "duel" && !$("#layer").innerHTML){
-    if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") pick(0);
-    else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") pick(1);
+    if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") tapPick(0);
+    else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") tapPick(1);
     else if(e.key === "f" || e.key === "F") toggleFullscreen();
   }
   if(e.key === "Escape" && $("#layer").innerHTML) closeSheet();
