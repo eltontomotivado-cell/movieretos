@@ -152,13 +152,24 @@ function paletteStyle(f){
 function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
 function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
 function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
-/* Tamaño del título (en % del ancho de la carta): el mayor que quepa en 40 de alto y nunca más ancho que la carta */
+/* Tamaño del título (en % del ancho de la carta): se mide el texto con la tipografía real,
+   así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
+let measureCtx = null; const emCache = {};
+function emW(w){
+  if(emCache[w] != null) return emCache[w];
+  let ok = false; try{ ok = document.fonts && document.fonts.check('900 100px "Big Shoulders Display"'); }catch(e){}
+  if(!ok) return w.length * .56;
+  if(!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+  measureCtx.font = '900 100px "Big Shoulders Display"';
+  return emCache[w] = measureCtx.measureText(w).width / 100;
+}
 function titleSize(t){
-  const words = t.toUpperCase().split(/\s+/), W = Math.max(4, ...words.map(w => w.length));
-  let fs = Math.min(25, 86 / (W * .45));
+  const words = t.toUpperCase().split(/\s+/), space = .25;
+  const W = Math.max(.5, ...words.map(emW));
+  let fs = Math.min(25, 87 / W);
   for(;;){
-    const per = 88 / (fs * .45); let lines = 1, cur = 0;
-    for(const w of words){ const need = cur ? cur + 1 + w.length : w.length; if(need <= per) cur = need; else { lines++; cur = w.length; } }
+    const per = 88 / fs; let lines = 1, cur = 0;
+    for(const w of words){ const wl = emW(w), need = cur ? cur + space + wl : wl; if(need <= per) cur = need; else { lines++; cur = wl; } }
     if(lines * fs * .9 <= 40 || fs <= 8) return Math.round(fs * 10) / 10;
     fs -= .5;
   }
@@ -691,8 +702,10 @@ VIEWS.duel = {
     const wide = isWide();
     const mine = g.sala && SALA.state && SALA.state.open && SALA.state.duel && SALA.state.duel.id === duelKey(g) && SALA.state.you ? SALA.state.you.vote : null;
     const desc = f => { const x = fichaOf(f.id); return `<div class="duel-desc"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${x ? `<p>${esc(x.d)}</p>` : ""}</div>`; };
+    const pairs = g.round.length / 2;
+    const strip = !wide && pairs <= 32 ? `<div class="strip" role="img" aria-label="Duelo ${g.idx+1} de ${pairs}">${Array.from({length:pairs}, (_, i) => i < g.idx && g.next[i] ? `<i class="done" style="${paletteStyle(BY_ID[g.next[i]])}"></i>` : `<i class="${i === g.idx ? "now" : ""}"></i>`).join("")}</div>` : "";
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
-      <section class="duel">
+      ${strip}<section class="duel">
         <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
         <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
