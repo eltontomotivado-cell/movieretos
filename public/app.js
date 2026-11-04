@@ -110,13 +110,13 @@ const I = {
 const FACES = [
   {k:"teatro", n:"Teatro", r:"1, 2, 3… ¡acción! Haz mímica hasta que adivinen la película. Puedes recrear escenas, pero sin decir nombres propios.",
    ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10v6a5 5 0 01-10 0z"/><path d="M6 8h.01M10 8h.01M6 11.5c1.2 1 2.8 1 4 0"/><path d="M13 9h8v5a5 5 0 01-9.6 2"/><path d="M15 12h.01M19 12h.01M15.5 16c1-.8 2-.8 3 0"/></svg>'},
-  {k:"neon", n:"Neón", r:"Escribe el título de la película en el aire con el dedo. Despacio, que es un cartel luminoso.",
+  {k:"neon", n:"Neón", r:"Escribe el título con el dedo en la pantalla, letra a letra. Cada trazo brilla un momento y se apaga: los demás tienen que leerlo mientras escribes.",
    ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V4.5a1.5 1.5 0 013 0V10"/><path d="M12 10V9a1.5 1.5 0 013 0v1.5M15 10.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-4.6-2.2L4 15.6a1.5 1.5 0 012.2-2L9 16"/><path d="M4 4l1.5 1.5M2.5 8.5h2M7 1.5v2"/></svg>'},
   {k:"vocales", n:"Vocales", r:"Describe la película usando una sola vocal para todo. Con la i: «isti pilicili si triti di in…». Sin nombres propios.",
    ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9v6M14.5 12a2.5 2.5 0 10-5 0 2.5 2.5 0 005 0z"/></svg>'},
   {k:"preguntas", n:"Preguntas", r:"Los demás tienen 3 preguntas de sí o no cada uno. Pueden resolver cuando quieran, pero quien falle queda eliminado de esta carta.",
    ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 015 .8c0 1.8-2.5 2.2-2.5 4M12 17h.01"/></svg>'},
-  {k:"dibujar", n:"Dibujar", r:"Dibuja la película en un papel. No valen letras ni números.",
+  {k:"dibujar", n:"Dibujar", r:"Dibuja la película en la pantalla con el dedo y enséñasela a los demás. No valen letras ni números.",
    ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>'},
   {k:"estrella", n:"Eres la estrella", r:"Elige tú la prueba que prefieras.",
    ico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/></svg>'}
@@ -894,7 +894,7 @@ function crTick(){
   const left = Math.max(0, Math.ceil((c.end - Date.now())/1000));
   el.textContent = left;
   el.classList.toggle("low", left <= 10 && left > 0);
-  if(left === 0){ el.classList.add("done"); el.textContent = "¡Tiempo!"; el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); sfx("time"); }
+  if(left === 0){ el.classList.add("done"); el.textContent = "¡Tiempo!"; if(el.classList.contains("timer")) el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); sfx("time"); }
 }
 VIEWS.cr = {
   fixed: true,
@@ -930,6 +930,17 @@ VIEWS.cr = {
             : `<p class="face-rule">${esc(face.r)}</p>${face.k === "vocales" ? `<p class="hint">La vocal la elige ${esc(left)}, a tu izquierda.</p><div class="vowels">${["a","e","i","o","u"].map(v => `<button data-act="cr-vowel" data-v="${v}" aria-pressed="${c.vowel===v}">${v}</button>`).join("")}</div>` : ""}`}
         </div>
         <div class="btn-row"><button class="btn secondary" data-act="cr-other">No la conozco</button><button class="btn gold" data-act="cr-go" ${!face || needStar || needVowel ? "disabled" : ""}>${c.time ? `¡Acción! · ${c.time} s` : "¡Acción!"}</button></div>`;
+    }else if(boardFace(c)){
+      const draw = face.k === "dibujar";
+      inner = `<div class="board-top">
+          ${c.time ? `<span class="board-timer" id="cr-timer">${c.time}</span>` : ""}
+          ${draw ? `<div class="board-tools">${PEN.map((col,i) => `<button class="pen${i === 0 ? " on" : ""}" data-act="pen" data-i="${i}" style="--pc:${col}" aria-label="Color ${i+1}"></button>`).join("")}
+            <button class="tool" data-act="pen-erase" aria-pressed="false" aria-label="Goma">${BOARD_ICO.erase}</button><button class="tool" data-act="pen-undo" aria-label="Deshacer">${BOARD_ICO.undo}</button><button class="tool" data-act="pen-clear" aria-label="Borrar todo">${BOARD_ICO.clear}</button></div>`
+            : `<p class="board-say">Escribe el título con el dedo, despacio</p>`}
+        </div>
+        <div class="board-wrap" id="board"><div class="peek-box board-peek" id="peek-box"></div></div>
+        <button class="peek" id="peek" type="button" style="align-self:center">Mantén pulsado para ver tu carta</button>
+        <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
     }else if(c.phase === "play"){
       inner = `<div class="cr-center">
           <p class="round-eyebrow" style="color:var(--amarilla)">${esc(face.n)}${face.k==="vocales" && c.vowel ? " · solo la " + c.vowel.toUpperCase() : ""}</p>
@@ -951,6 +962,12 @@ VIEWS.cr = {
     crSave();
     if(c.phase === "card" && c.face == null && !dieRolling) rollDie();
     if(c.phase === "play" && c.time){ clearInterval(crTimer); crTick(); crTimer = setInterval(crTick, 250); }
+    if(boardFace(c)){
+      const key = c.film + "|" + c.turn + "|" + c.end;
+      const keep = crBoard && crBoard.key === key ? crBoard.strokes : [];
+      crBoard = createBoard($("#board"), {mode:FACES[c.face].k === "neon" ? "neon" : "draw", strokes:keep});
+      crBoard.key = key;
+    }else crBoard = null;
     const peek = $("#peek"), box = $("#peek-box");
     if(peek && box){
       const show = e => { e.preventDefault(); box.textContent = BY_ID[c.film].t; };
@@ -980,6 +997,118 @@ function rollDie(){
   setTimeout(step, delay);
 }
 function crNext(){ const c = S.cr; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
+
+/* ================= Pizarra: dibujar y escribir en neón con el dedo ================= */
+// Los trazos se guardan con coordenadas de 0 a 1 sobre una pizarra de proporción 3:4,
+// así se ven igual en cualquier pantalla (y se pueden mandar a otros móviles por la sala).
+// Eventos: {t:"s", id, c, w, x, y} empieza un trazo · {t:"p", id, p:[[x,y]…]} puntos · {t:"e", id} fin · {t:"u"} deshacer · {t:"x"} borrar todo
+const PEN = ["#ff3ea5", "#39e1ff", "#ffe14d", "#6dff8f", "#ffffff"];
+const NEON_FADE = 1400;
+const BOARD_ICO = {
+  erase:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4l4 4-10 10H6l-2-2z"/><path d="M11 9l4 4M8 20h12"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>',
+  clear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
+};
+function createBoard(wrap, opts){
+  const B = {mode:opts.mode || "draw", ro:!!opts.readonly, color:PEN[0], erase:false, strokes:(opts.strokes || []).map(st => ({...st, p:st.p.slice()})),
+    cur:null, pid:null, seq:0, w:0, h:0, dpr:1, emit:opts.onEvent || null, dirty:false, out:[], byId:{}};
+  B.strokes.forEach(st => { B.byId[st.id] = st; B.seq = Math.max(B.seq, st.id || 0); });
+  const cv = document.createElement("canvas"); cv.className = "board-cv"; wrap.appendChild(cv);
+  const base = document.createElement("canvas");
+  B.cv = cv; B.x = cv.getContext("2d"); B.base = base; B.bx = base.getContext("2d");
+  const now = () => performance.now();
+  // Un trazo con aspecto de tubo de neón: halo, color y centro claro
+  const paint = (x, st, pts, alpha) => {
+    if(!pts.length) return;
+    const lw = st.w * B.w;
+    const path = () => { x.beginPath(); x.moveTo(pts[0][0]*B.w, pts[0][1]*B.h); if(pts.length === 1) x.lineTo(pts[0][0]*B.w + .1, pts[0][1]*B.h); for(let i = 1; i < pts.length; i++) x.lineTo(pts[i][0]*B.w, pts[i][1]*B.h); };
+    x.lineCap = "round"; x.lineJoin = "round";
+    if(st.c === "erase"){ x.globalCompositeOperation = "destination-out"; x.globalAlpha = 1; x.lineWidth = lw; x.strokeStyle = "#000"; path(); x.stroke(); x.globalCompositeOperation = "source-over"; return; }
+    x.globalCompositeOperation = "source-over";
+    const a = alpha == null ? 1 : alpha;
+    x.globalAlpha = .2 * a; x.lineWidth = lw * 2.8; x.strokeStyle = st.c; path(); x.stroke();
+    x.globalAlpha = a; x.lineWidth = lw; path(); x.stroke();
+    x.globalAlpha = .75 * a; x.lineWidth = Math.max(1, lw * .32); x.strokeStyle = "#fff"; path(); x.stroke();
+    x.globalAlpha = 1;
+  };
+  const rebuild = () => {
+    B.bx.setTransform(1,0,0,1,0,0); B.bx.clearRect(0, 0, B.w, B.h);
+    if(B.mode === "draw") for(const st of B.strokes) if(st !== B.cur) paint(B.bx, st, st.p);
+  };
+  const frame = () => {
+    B.dirty = false;
+    const x = B.x; x.setTransform(1,0,0,1,0,0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, B.w, B.h);
+    if(B.mode === "draw"){
+      x.drawImage(B.base, 0, 0);
+      if(B.cur && B.cur.c !== "erase") paint(x, B.cur, B.cur.p);
+      return;
+    }
+    // Neón: cada tramo se apaga poco a poco
+    const t = now();
+    B.strokes = B.strokes.filter(st => st === B.cur || t - st.p[st.p.length-1][2] < NEON_FADE);
+    for(const st of B.strokes){
+      // Tramos seguidos con un brillo parecido se pintan de una vez (sin «cuentas» en las uniones)
+      let run = [], ra = null;
+      for(const pt of st.p){
+        const al = 1 - (t - pt[2]) / NEON_FADE;
+        if(al <= 0){ run = [pt]; ra = null; continue; }
+        run.push(pt);
+        if(ra === null){ ra = al; continue; }
+        if(al - ra > .12){ paint(x, st, run, (ra + al) / 2); run = [pt]; ra = al; }
+      }
+      if(ra !== null) paint(x, st, run, ra);
+    }
+  };
+  const request = () => { if(!B.dirty){ B.dirty = true; requestAnimationFrame(frame); } };
+  const loop = () => { if(!cv.isConnected) return; frame(); if(B.mode === "neon") requestAnimationFrame(loop); };
+  B.fit = () => {
+    const r = wrap.getBoundingClientRect(); if(!r.width || !r.height) return;
+    const w = Math.floor(Math.min(r.width, r.height * 3/4)), h = Math.floor(w * 4/3);
+    B.dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+    cv.width = base.width = Math.round(w * B.dpr); cv.height = base.height = Math.round(h * B.dpr);
+    B.w = cv.width; B.h = cv.height;
+    rebuild(); request();
+  };
+  // Aplicar un evento (propio o llegado de otro móvil)
+  B.apply = ev => {
+    const t = now();
+    if(ev.t === "s"){ const st = {id:ev.id, c:ev.c, w:ev.w, p:[[ev.x, ev.y, t]]}; B.strokes.push(st); B.byId[ev.id] = st; B.cur = st; }
+    else if(ev.t === "p"){ const st = B.byId[ev.id]; if(st) for(const q of ev.p) st.p.push([q[0], q[1], t]); }
+    else if(ev.t === "e"){ const st = B.byId[ev.id]; if(st && B.mode === "draw") paint(B.bx, st, st.p); if(B.cur === st) B.cur = null; }
+    else if(ev.t === "u"){ const st = B.strokes.pop(); if(st){ delete B.byId[st.id]; if(B.cur === st) B.cur = null; } rebuild(); }
+    else if(ev.t === "x"){ B.strokes = []; B.byId = {}; B.cur = null; rebuild(); }
+    if(B.cur && B.cur.c === "erase" && ev.t === "p"){ const st = B.cur; paint(B.bx, st, st.p.slice(-ev.p.length - 1)); }
+    request();
+  };
+  const send = ev => { B.apply(ev); if(B.emit) B.emit(ev); };
+  B.undo = () => { if(B.strokes.length) send({t:"u"}); };
+  B.clear = () => { if(B.strokes.length) send({t:"x"}); };
+  if(!B.ro){
+    cv.style.touchAction = "none";
+    const at = e => { const r = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left)/r.width)), Math.min(1, Math.max(0, (e.clientY - r.top)/r.height))]; };
+    cv.addEventListener("pointerdown", e => {
+      if(B.pid != null) return;
+      e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(x){}
+      B.pid = e.pointerId; B.last = at(e);
+      send({t:"s", id:++B.seq, c:B.erase && B.mode === "draw" ? "erase" : B.color, w:B.erase && B.mode === "draw" ? .07 : B.mode === "neon" ? .024 : .016, x:B.last[0], y:B.last[1]});
+    });
+    cv.addEventListener("pointermove", e => {
+      if(e.pointerId !== B.pid || !B.cur) return;
+      const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], pts = [];
+      for(const q of (list.length ? list : [e])){ const a = at(q); if(Math.hypot(a[0] - B.last[0], a[1] - B.last[1]) > .003){ pts.push([Math.round(a[0]*1000)/1000, Math.round(a[1]*1000)/1000]); B.last = a; } }
+      if(pts.length) send({t:"p", id:B.cur.id, p:pts});
+    });
+    const end = e => { if(e.pointerId !== B.pid) return; B.pid = null; if(B.cur) send({t:"e", id:B.cur.id}); };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  }
+  if(window.ResizeObserver){ const ro = new ResizeObserver(() => { if(!cv.isConnected){ ro.disconnect(); return; } B.fit(); }); ro.observe(wrap); }
+  B.fit();
+  if(B.mode === "neon") requestAnimationFrame(loop);
+  return B;
+}
+let crBoard = null; // la pizarra del turno de Creativo (se conserva si la pantalla se vuelve a dibujar)
+const boardFace = c => c && c.phase === "play" && c.face != null && (FACES[c.face].k === "dibujar" || FACES[c.face].k === "neon");
 
 /* ---------- Neón ---------- */
 function playersInputs(list, key, act){
@@ -1768,6 +1897,19 @@ const A = {
   "cr-delp"(el){ S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
   "cr-start"(){ crStart(); },
   "cr-restart"(){ go("crsetup"); },
+  pen(el){
+    if(!crBoard) return;
+    crBoard.color = PEN[+el.dataset.i]; crBoard.erase = false;
+    document.querySelectorAll(".pen").forEach(b => b.classList.toggle("on", b === el));
+    const er = $('[data-act="pen-erase"]'); if(er) er.setAttribute("aria-pressed", "false");
+  },
+  "pen-erase"(el){
+    if(!crBoard) return;
+    crBoard.erase = !crBoard.erase; el.setAttribute("aria-pressed", String(crBoard.erase));
+    document.querySelectorAll(".pen").forEach(b => b.classList.toggle("on", !crBoard.erase && PEN[+b.dataset.i] === crBoard.color));
+  },
+  "pen-undo"(){ if(crBoard) crBoard.undo(); },
+  "pen-clear"(){ if(crBoard) crBoard.clear(); },
   "cr-goal"(el){ S.crSetup.goal = +el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
   "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; render(); },
   "cr-other"(){ crDraw(); render(true); },
