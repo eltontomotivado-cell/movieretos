@@ -383,15 +383,32 @@ function refreshStatus(){
 
 /* ================= Navegación y render ================= */
 const VIEWS = {};
+/* Historial: la portada queda debajo y cualquier otra pantalla va encima, así el botón
+   «atrás» del móvil vuelve al inicio (o pregunta antes de salir de una partida) en vez de cerrar la web. */
+const navUrl = view => location.pathname + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
+function navSync(view){
+  try{
+    const st = history.state, url = navUrl(view);
+    if(view === "home"){ if(st && st.mr) history.replaceState({mr:1, v:"home"}, "", url); else if(location.hash) history.replaceState(null, "", url); }
+    else if(st && st.mr) history.replaceState({mr:1, v:view}, "", url);
+    else history.pushState({mr:1, v:view}, "", url);
+  }catch(e){}
+}
 function go(view){
   const cf = document.getElementById("confetti"); if(cf) cf.remove();
   S.view = view;
-  if(view === "ranking"){ if(location.hash !== "#ranking") history.replaceState(null, "", "#ranking"); }
-  else if(view === "reglas"){ if(location.hash !== "#reglas") history.replaceState(null, "", "#reglas"); }
-  else if(location.hash) history.replaceState(null, "", location.pathname + location.search);
+  navSync(view);
   keepAwake(view === "duel" || view === "cr" || view === "ne");
   render();
 }
+const QUIT_ON_BACK = {duel:"bt-quit", cr:"cr-quit", ne:"ne-quit", sala:"sala-ask"};
+window.addEventListener("popstate", () => {
+  const v = S.view, stay = () => { try{ history.pushState({mr:1, v}, "", navUrl(v)); }catch(e){} };
+  if($("#layer").innerHTML){ closeSheet(); if(v !== "home") stay(); return; }
+  const ended = (v === "cr" && S.cr && S.cr.phase === "end") || (v === "ne" && S.ne && S.ne.phase === "end");
+  if(QUIT_ON_BACK[v] && !ended && A[QUIT_ON_BACK[v]]){ stay(); A[QUIT_ON_BACK[v]](); return; }
+  if(v !== "home"){ clearInterval(crTimer); clearInterval(neTimer); go("home"); }
+});
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
   const main = $("#view");
@@ -416,6 +433,8 @@ VIEWS.home = {
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
+    const cr = lsGet("mr.cr", null), crOk = cr && Array.isArray(cr.players) && cr.phase !== "end" && cr.players[cr.turn];
+    const ne = lsGet("mr.ne", null), neOk = ne && Array.isArray(ne.players) && ne.phase !== "end";
     const scope = defaultScope();
     const rd = rankData(scope, "all");
     const top = rd.lists.elo.slice(0,3);
@@ -431,19 +450,21 @@ VIEWS.home = {
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
       <p class="tagline">${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
+      ${retoCardHTML()}
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida infantil</button>` : ""}
-      ${retoCardHTML()}
       ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
+      ${crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : ""}
+      ${neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""}
       <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Robas carta, tiras el dado y haces que la adivinen: mímica, dibujo, vocales…</p></span><span class="chev">${I.chev}</span></button>
+      <button class="install" data-act="go" data-to="join"><b>¿Te han dado un código? Únete a la sala</b><span>Vota desde tu móvil los duelos que salen en la pantalla principal.</span></button>
       <div class="panel">
         <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
         ${podium}
         <div style="margin-top:12px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
       </div>
-      <button class="install" data-act="go" data-to="join"><b>¿Te han dado un código? Únete a la sala</b><span>Vota desde tu móvil los duelos que salen en la pantalla principal.</span></button>
       ${installHTML()}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
@@ -844,13 +865,16 @@ VIEWS.crsetup = {
   top: () => topBack("Creativo", "Preparar"),
   body(){
     const su = S.crSetup;
+    if(su.goal == null) su.goal = 10;
     return `<section class="setup">
       <div><span class="field-label">Jugadores o equipos</span>
         <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
         ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
       ${filterPicker(su, "cr")}
       <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
-      <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde una de sus cartas ganadas.</span></span></button>
+      <div><span class="field-label">Gana quien llegue a</span><div class="chips">${[[5,"5 puntos"],[10,"10 puntos"],[15,"15 puntos"],[0,"Sin límite"]].map(([v,n]) => `<button class="chip" data-act="cr-goal" data-v="${v}" aria-pressed="${su.goal===v}">${n}</button>`).join("")}</div>
+        <p class="hint" style="margin-top:8px">Cuando se adivina una película, suma un punto quien la adivina${su.players.length >= 3 ? " y otro quien la ha representado" : ""}.${su.players.length < 3 ? " Si sois tres o más, también suma quien la representa." : ""}</p></div>
+      <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde un punto.</span></span></button>
       <button class="btn primary" data-act="cr-start" style="background:var(--amarilla);color:#2a1300;box-shadow:0 6px 24px #f7c94844">Empezar partida</button>
     </section>`;
   }
@@ -858,11 +882,12 @@ VIEWS.crsetup = {
 function crStart(){
   const su = S.crSetup;
   const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
-  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, phase:"pass", film:null, face:null, vowel:null, end:0};
+  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:""};
   lsSet("mr.crsetup", su);
   go("cr");
 }
 function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(poolFor(S.crSetup)); c.film = c.deck.pop(); }
+function crSave(){ if(S.cr) lsSet("mr.cr", S.cr); }
 let crTimer = null;
 function crTick(){
   const c = S.cr; const el = $("#cr-timer"); if(!c || c.phase !== "play" || !el){ clearInterval(crTimer); return; }
@@ -876,7 +901,7 @@ VIEWS.cr = {
   top(){
     const c = S.cr;
     return `<button class="icon-btn" data-act="cr-quit" aria-label="Terminar partida">${I.x}</button>
-      <h1 class="tb-title"><span class="tb-sub">Creativo</span>${c.phase === "end" ? "Fin de la partida" : "Turno de " + esc(c.players[c.turn].n)}</h1>`;
+      <h1 class="tb-title"><span class="tb-sub">Creativo${c.goal ? " · a " + c.goal + " puntos" : ""}</span>${c.phase === "end" ? "Fin de la partida" : "Turno de " + esc(c.players[c.turn].n)}</h1>`;
   },
   body(){
     const c = S.cr;
@@ -886,24 +911,25 @@ VIEWS.cr = {
     const left = c.players[(c.turn+1) % c.players.length].n;
     let inner = "";
     if(c.phase === "pass"){
-      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Pasa el móvil</p><h2 class="cr-big">${esc(c.players[c.turn].n)}</h2><p class="cr-lead">Que nadie más mire la pantalla.</p></div>
-        <button class="btn gold" data-act="cr-reveal">Ver mi carta</button>`;
+      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Te toca</p><h2 class="cr-big">${esc(c.players[c.turn].n)}</h2><p class="cr-lead">Coge el móvil y que nadie más mire la pantalla.</p>${c.last ? `<p class="hint">${esc(c.last)}</p>` : ""}</div>
+        <button class="btn gold" data-act="cr-reveal">Ver mi carta y tirar el dado</button>`;
     }else if(c.phase === "card"){
-      inner = `<div class="cr-card"><div class="cr-cover">${cardHTML(f)}</div></div>
-        ${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}" style="margin:0 auto">¿De qué va esta película?</button>` : ""}
-        <div class="btn-row"><button class="btn secondary" data-act="cr-other">No la conozco</button><button class="btn gold" data-act="cr-roll">Tirar el dado</button></div>`;
-    }else if(c.phase === "dice"){
-      inner = `<div class="cr-center"><div class="die rolling" id="die">${FACES[0].ico}</div><p class="face-name" id="die-name">&nbsp;</p></div>`;
-    }else if(c.phase === "face"){
-      const pickStar = face.k === "estrella";
-      inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto">
-          <div class="die">${face.ico}</div>
-          <p class="face-name">${esc(face.n)}</p>
-          <p class="face-rule">${esc(face.r)}</p>
-          ${face.k === "vocales" ? `<p class="hint">La vocal la elige ${esc(left)}, a tu izquierda.</p><div class="vowels">${["a","e","i","o","u"].map(v => `<button data-act="cr-vowel" data-v="${v}" aria-pressed="${c.vowel===v}">${v}</button>`).join("")}</div>` : ""}
-          ${pickStar ? `<div class="faces-grid">${FACES.slice(0,5).map((fc,i) => `<button class="face-opt" data-act="cr-face" data-i="${i}">${fc.ico}${esc(fc.n)}</button>`).join("")}</div>` : ""}
+      const needStar = face && face.k === "estrella";
+      const needVowel = face && face.k === "vocales" && !c.vowel;
+      inner = `<div class="cr-turn">
+          <div class="cr-turn-card"><div class="cr-cover">${cardHTML(f)}</div></div>
+          <div class="cr-turn-die">
+            <div class="die${face ? "" : " rolling"}" id="die">${(face || FACES[0]).ico}</div>
+            <p class="face-name" id="die-name">${face ? esc(c.star ? "Estrella: " + face.n : face.n) : "&nbsp;"}</p>
+            ${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}">¿De qué va?</button>` : ""}
+          </div>
         </div>
-        ${pickStar ? "" : `<button class="btn gold" data-act="cr-go" ${face.k==="vocales" && !c.vowel ? "disabled" : ""}>${c.time ? `¡Acción! (${c.time} s)` : "¡Acción!"}</button>`}`;
+        <div class="cr-turn-rule">
+          ${!face ? `<p class="face-rule">Tirando el dado…</p>`
+            : needStar ? `<p class="face-rule">Eres la estrella: elige tú la prueba.</p><div class="faces-grid">${FACES.slice(0,5).map((fc,i) => `<button class="face-opt" data-act="cr-face" data-i="${i}">${fc.ico}${esc(fc.n)}</button>`).join("")}</div>`
+            : `<p class="face-rule">${esc(face.r)}</p>${face.k === "vocales" ? `<p class="hint">La vocal la elige ${esc(left)}, a tu izquierda.</p><div class="vowels">${["a","e","i","o","u"].map(v => `<button data-act="cr-vowel" data-v="${v}" aria-pressed="${c.vowel===v}">${v}</button>`).join("")}</div>` : ""}`}
+        </div>
+        <div class="btn-row"><button class="btn secondary" data-act="cr-other">No la conozco</button><button class="btn gold" data-act="cr-go" ${!face || needStar || needVowel ? "disabled" : ""}>${c.time ? `¡Acción! · ${c.time} s` : "¡Acción!"}</button></div>`;
     }else if(c.phase === "play"){
       inner = `<div class="cr-center">
           <p class="round-eyebrow" style="color:var(--amarilla)">${esc(face.n)}${face.k==="vocales" && c.vowel ? " · solo la " + c.vowel.toUpperCase() : ""}</p>
@@ -912,10 +938,6 @@ VIEWS.cr = {
           <div class="peek-box" id="peek-box"></div>
         </div>
         <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
-    }else if(c.phase === "who"){
-      inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Era ${esc(f.t)}</p><h2 class="cr-big" style="font-size:40px">¿Quién la adivinó?</h2>
-          <div class="players">${c.players.map((p,i) => i === c.turn ? "" : `<button class="opt" data-act="cr-winner" data-i="${i}"><span><b>${esc(p.n)}</b><span>${p.c} ${p.c===1?"carta":"cartas"}</span></span></button>`).join("")}</div></div>
-        <button class="btn secondary" data-act="cr-back-play">Volver</button>`;
     }else if(c.phase === "end"){
       const sorted = c.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Final de la partida</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
@@ -926,7 +948,8 @@ VIEWS.cr = {
   },
   mount(){
     const c = S.cr;
-    if(c.phase === "dice") rollDie();
+    crSave();
+    if(c.phase === "card" && c.face == null && !dieRolling) rollDie();
     if(c.phase === "play" && c.time){ clearInterval(crTimer); crTick(); crTimer = setInterval(crTick, 250); }
     const peek = $("#peek"), box = $("#peek-box");
     if(peek && box){
@@ -937,22 +960,26 @@ VIEWS.cr = {
     }
   }
 };
+let dieRolling = false;
 function rollDie(){
   const c = S.cr; const result = rnd(6);
-  const die = $("#die"), name = $("#die-name");
-  if(reduceMotion()){ c.face = result; c.phase = "face"; render(); return; }
+  dieRolling = true;
+  const done = () => { dieRolling = false; if(S.cr !== c || c.phase !== "card") return; c.face = result; c.star = false; c.vowel = null; render(true); };
+  if(reduceMotion()){ done(); return; }
   let i = 0, delay = 60;
   const step = () => {
+    const die = $("#die"), name = $("#die-name");
+    if(!die || S.cr !== c || c.phase !== "card"){ dieRolling = false; return; }
     i++;
     const f = i < 14 ? FACES[rnd(6)] : FACES[result];
-    if(die) die.innerHTML = f.ico;
+    die.innerHTML = f.ico;
     sfx("dice");
-    if(i >= 14){ if(die) die.classList.remove("rolling"); if(name) name.textContent = f.n; vibrate(30); setTimeout(() => { c.face = result; c.vowel = null; c.phase = "face"; render(); }, 650); return; }
+    if(i >= 14){ die.classList.remove("rolling"); if(name) name.textContent = f.n; vibrate(30); setTimeout(done, 450); return; }
     delay *= 1.16; setTimeout(step, delay);
   };
   setTimeout(step, delay);
 }
-function crNext(){ const c = S.cr; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.vowel = null; c.phase = "pass"; render(); }
+function crNext(){ const c = S.cr; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
 
 /* ---------- Neón ---------- */
 function playersInputs(list, key, act){
@@ -1003,7 +1030,7 @@ function neRun(){
     if(S.view !== "ne" || ne.phase !== "writing"){ clearInterval(neTimer); return; }
     while(ne.pos < chars.length && chars[ne.pos] === " "){ word = neAdd(box, word, " ", false); ne.pos++; }
     if(ne.pos >= chars.length){ clearInterval(neTimer); ne.phase = "judge"; ne.pts = 1; setTimeout(render, 700); return; }
-    word = neAdd(box, word, chars[ne.pos], !reduceMotion()); ne.pos++; sfx("letter");
+    word = neAdd(box, word, chars[ne.pos], !reduceMotion()); ne.pos++; sfx("letter"); lsSet("mr.ne", ne);
   };
   neTimer = setInterval(tick, ne.speed);
   if(ne.pos === 0) setTimeout(tick, 250);
@@ -1049,6 +1076,7 @@ VIEWS.ne = {
   },
   mount(){
     const ne = S.ne;
+    lsSet("mr.ne", ne);
     if(ne.phase === "writing") neRun();
     if(ne.phase === "check"){ const box = $("#neon"); if(box) neBuild(box, [...BY_ID[ne.film].t.toUpperCase()], ne.pos, false); }
   }
@@ -1697,7 +1725,11 @@ const A = {
     salaStart("player", code, {pid, name});
     go("sala");
   },
-  "sala-leave"(){ salaStop(); SALA.role = null; go("home"); },
+  "sala-leave"(){ closeSheet(); salaStop(); SALA.role = null; go("home"); },
+  "sala-ask"(){
+    openSheet(`<h2>¿Salir de la sala?</h2><p class="lead">Dejarás de votar desde este móvil. Puedes volver a entrar con el mismo código.</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn primary" data-act="sala-leave">Salir</button></div>`);
+  },
   sound(){ SOUND = !SOUND; lsSet("mr.sound", SOUND); if(SOUND) sfx("point"); render(true); },
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
@@ -1736,21 +1768,35 @@ const A = {
   "cr-delp"(el){ S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
   "cr-start"(){ crStart(); },
   "cr-restart"(){ go("crsetup"); },
-  "cr-reveal"(){ crDraw(); S.cr.phase = "card"; render(); },
-  "cr-other"(){ crDraw(); render(); },
-  "cr-roll"(){ S.cr.phase = "dice"; render(); },
-  "cr-face"(el){ S.cr.face = +el.dataset.i; S.cr.vowel = null; render(); },
+  "cr-goal"(el){ S.crSetup.goal = +el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
+  "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; render(); },
+  "cr-other"(){ crDraw(); render(true); },
+  "cr-face"(el){ S.cr.face = +el.dataset.i; S.cr.star = true; S.cr.vowel = null; render(true); },
   "cr-vowel"(el){ S.cr.vowel = el.dataset.v; render(true); },
   "cr-go"(){ const c = S.cr; c.phase = "play"; c.end = Date.now() + c.time*1000; render(); },
-  "cr-hit"(){ clearInterval(crTimer); S.cr.phase = "who"; render(); },
-  "cr-back-play"(){ S.cr.phase = "play"; render(); },
-  "cr-winner"(el){ const c = S.cr; const p = c.players[+el.dataset.i]; p.c++; toast(`${p.n} se queda ${BY_ID[c.film].t}`); crNext(); },
-  "cr-fail"(){ clearInterval(crTimer); const c = S.cr; const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
+  "cr-hit"(){
+    const c = S.cr; if(!c || c.phase !== "play") return;
+    openSheet(`<h2>¿Quién la ha adivinado?</h2><p class="lead">Era <b>${esc(BY_ID[c.film].t)}</b>.${c.players.length >= 3 ? ` ${esc(c.players[c.turn].n)} también suma un punto.` : ""}</p>
+      ${c.players.map((p,i) => i === c.turn ? "" : `<button class="opt" data-act="cr-winner" data-i="${i}"><span><b>${esc(p.n)}</b><span>${p.c} ${p.c===1?"punto":"puntos"}</span></span><span class="pts">+1</span></button>`).join("")}
+      <button class="btn secondary" data-act="close-layer" style="margin-top:4px">Seguir jugando</button>`);
+  },
+  "cr-winner"(el){
+    const c = S.cr; const p = c.players[+el.dataset.i], me = c.players[c.turn];
+    clearInterval(crTimer); closeSheet();
+    p.c++; if(c.players.length >= 3) me.c++;
+    c.last = `${p.n} adivinó ${BY_ID[c.film].t}`;
+    sfx("point"); toast(c.players.length >= 3 ? `+1 para ${p.n} y para ${me.n}` : `+1 para ${p.n}`);
+    if(c.goal && c.players.some(x => x.c >= c.goal)){ c.phase = "end"; keepAwake(false); render(); confetti(); sfx("win"); return; }
+    crNext();
+  },
+  "cr-fail"(){ clearInterval(crTimer); const c = S.cr; const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; c.last = `Nadie adivinó ${BY_ID[c.film].t}`; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
   "cr-quit"(){
     openSheet(`<h2>¿Terminar la partida?</h2><p class="lead">Se muestra la clasificación final con las cartas de cada uno.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn gold" data-act="cr-end">Terminar</button></div>`);
   },
   "cr-end"(){ clearInterval(crTimer); closeSheet(); S.cr.phase = "end"; keepAwake(false); render(); },
+  "cr-resume"(){ const c = lsGet("mr.cr", null); if(c && c.players && c.phase !== "end"){ S.cr = c; go("cr"); } },
+  "ne-resume"(){ const n = lsGet("mr.ne", null); if(n && n.players && n.phase !== "end"){ S.ne = n; go("ne"); } },
   "ne-deck"(el){ S.neSetup.deck = toggleSeries(S.neSetup.deck, el.dataset.v); render(true); },
   "ne-rounds"(el){ S.neSetup.rounds = +el.dataset.v; render(true); },
   "ne-speed"(el){ S.neSetup.speed = +el.dataset.v; render(true); },
@@ -1851,6 +1897,8 @@ function start(){
   else if(qs.has("reto")){ S.view = "reto"; history.replaceState(null, "", "/"); }
   else if(location.hash === "#ranking") S.view = "ranking";
   else if(location.hash === "#reglas") S.view = "reglas";
+  // Si se entra directo a una pantalla, la portada queda debajo para que «atrás» lleve al inicio
+  if(S.view !== "home"){ try{ history.replaceState(null, "", "/"); history.pushState({mr:1, v:S.view}, "", navUrl(S.view)); }catch(e){} }
   render();
   connectGlobal();
   retoFlush();

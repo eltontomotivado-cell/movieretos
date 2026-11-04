@@ -46,12 +46,13 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 - Fuentes: Big Shoulders Display (títulos), Figtree (interfaz), Courier Prime (datos), VT323 (rótulos de vídeo «▶ PLAY»), Tilt Neon (modo Neón) y Neonderthaw (logo).
 - **Sin carteles oficiales ni fotos de actores.** Tienen derechos de los estudios. Las sinopsis de las cartas impresas eran de FilmAffinity y tampoco se usan. Las descripciones nuevas las escribe Claude con la voz de Diego (directa, con gancho, sin destripes) y las revisa él.
 - Prioridad absoluta: que el juego se entienda a la primera y se juegue con pocos toques.
+- Botón «atrás» del móvil: `go()` mete en el historial cada pantalla encima de la portada (`navSync`). Atrás cierra una hoja abierta, pregunta antes de salir de una partida (`QUIT_ON_BACK`) o vuelve al inicio; nunca saca de la web a media partida.
 
 ## Modos de juego
 
 - **Batalla**: eliminatorias por votación; se vuelve a barajar en cada ronda; empates por Óscar, moneda o el votante más veterano; «entradas de cine» opcionales (lotería secreta: quien tenga la entrada de la ganadora se lleva el Óscar). Hay partida rápida (16 películas del mazo Normal) y partida rápida infantil.
 - **Neón**: el título se escribe letra a letra; quien acierta gana tantos puntos como letras faltaban.
-- **Creativo**: robas carta y tiras el dado (Teatro, Neón, Vocales, Preguntas, Dibujar, Eres la estrella).
+- **Creativo**: tres pasos por turno: «Te toca» → carta y dado a la vez (el dado tira solo; «No la conozco» cambia la carta pero no el dado) → cronómetro con «¡Adivinada!», que abre la hoja de quién la adivinó. Suma un punto quien adivina y, si hay tres jugadores o más, otro quien representa. Final «a 5, 10 o 15 puntos» o sin límite. La partida se guarda en `mr.cr` y se puede continuar desde el inicio (el Neón igual, en `mr.ne`).
 - **Reto del día**: una película escondida en un cartel de neón apagado, la misma para todo el mundo; cambia a medianoche de España. Se encienden letras de una en una (los signos ya salen encendidos) y se escribe el título: gana tantos puntos como letras quedaban apagadas. Tres intentos; un título a medias («Star Wars») no gasta intento. El comprobador (`matchTitle`) ignora tildes, mayúsculas, artículos iniciales y signos, admite erratas pequeñas y números romanos, pero los números cuentan enteros («Shrek» no vale por «Shrek 2»). Después, duelo del día con porcentajes de toda la gente, racha y resultado para compartir sin destripes. En el móvil: `VIEWS.reto`, `retoState` (`mr.reto`), `mr.retohist` (racha) y la cola `mr.retoq`. Enlace directo: `/?reto`.
 - **Clasificación**: Global (servidor) y «Este móvil» (localStorage). Tres pestañas: Puntuación (Elo), Campeonas y Más votadas, con filtro Todas o Infantil.
 
