@@ -157,6 +157,22 @@ setInterval(() => {
   setTimeout(() => el.classList.remove("out"), 1700);
 }, 900);
 
+/* ================= Fichas: de qué va y dato de videoclub ================= */
+let FICHAS = {};
+fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => { if(d && typeof d === "object") FICHAS = d; }).catch(() => {});
+const fichaOf = id => { const x = FICHAS[id]; return x && typeof x.d === "string" ? x : null; };
+function fichaHTML(f){
+  const x = fichaOf(f.id); if(!x) return "";
+  return `<div class="ficha"><p class="ficha-d">${esc(x.d)}</p>${typeof x.x === "string" && x.x ? `<p class="ficha-x"><span>Dato de videoclub</span>${esc(x.x)}</p>` : ""}</div>`;
+}
+function infoBtn(f){ return fichaOf(f.id) ? `<button class="info-btn" data-act="info" data-id="${f.id}" aria-label="De qué va ${esc(f.t)}">i · De qué va</button>` : ""; }
+function openInfo(id){
+  const f = BY_ID[id]; if(!f) return;
+  openSheet(`<div class="info-head"><div class="info-cover">${cardHTML(f)}</div><div><h2>${esc(f.t)}</h2><p class="hint">${f.y} · ${esc(f.d)}</p></div></div>
+    ${fichaHTML(f)}
+    <button class="btn secondary" data-act="close-layer">Cerrar</button>`);
+}
+
 /* ================= Estado ================= */
 const S = {
   view: "home",
@@ -520,9 +536,9 @@ VIEWS.duel = {
     const fa = BY_ID[a], fb = BY_ID[b];
     const pct = Math.round(g.duels.length/(g.size-1)*100);
     return `<section class="duel">
-        <button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>
+        <div class="slot"><button class="pick" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
-        <button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>
+        <div class="slot"><button class="pick" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${infoBtn(fb)}</div>
       </section>
       <footer class="duel-bar">
         <p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>
@@ -696,6 +712,8 @@ function openFilm(id){
   }
   const pct = s && (s.w+s.l) ? Math.round(s.w/(s.w+s.l)*100) : 0;
   openSheet(`<div class="detail-card">${cardHTML(f)}</div>
+    <h2 style="text-align:center">${esc(f.t)}</h2>
+    ${fichaHTML(f)}
     ${s ? `<div class="stats">
       <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
       <div class="stat"><b>${Math.round(s.elo)}</b><span>Puntos</span></div>
@@ -759,6 +777,7 @@ VIEWS.cr = {
         <button class="btn gold" data-act="cr-reveal">Ver mi carta</button>`;
     }else if(c.phase === "card"){
       inner = `<div class="cr-card"><div class="cr-cover">${cardHTML(f)}</div></div>
+        ${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}" style="margin:0 auto">¿De qué va esta película?</button>` : ""}
         <div class="btn-row"><button class="btn secondary" data-act="cr-other">No la conozco</button><button class="btn gold" data-act="cr-roll">Tirar el dado</button></div>`;
     }else if(c.phase === "dice"){
       inner = `<div class="cr-center"><div class="die rolling" id="die">${FACES[0].ico}</div><p class="face-name" id="die-name">&nbsp;</p></div>`;
@@ -1025,6 +1044,7 @@ const A = {
   "close-layer"(){ closeSheet(); },
   "sheet-bg"(el, e){ if(e.target === el) closeSheet(); },
   "rk-scope"(el){ S.rank.scope = el.dataset.v; render(true); },
+  info(el){ openInfo(el.dataset.id); },
   "rk-tab"(el){ S.rank.tab = el.dataset.v; render(true); },
   "rk-serie"(el){ S.rank.serie = el.dataset.v; render(true); },
   film(el){ openFilm(el.dataset.id); },
