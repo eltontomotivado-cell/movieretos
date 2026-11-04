@@ -25,6 +25,17 @@ const isFilm = id => {
   return !!m && +m[2] >= 1 && +m[2] <= 128;
 };
 const today = () => new Date().toISOString().slice(0, 10);
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const WHO_RE = /^[a-z0-9]{8,24}$/;
+// El Reto del día cambia a medianoche de España, igual que en el móvil.
+function madridDay(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 864e5);
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  } catch {
+    return new Date(d.getTime() + 3600e3).toISOString().slice(0, 10);
+  }
+}
 
 /* ---------- Worker: enruta /api/* al Durable Object ---------- */
 // Una sola dirección oficial: el resto de dominios redirige aquí
@@ -64,6 +75,29 @@ export default {
     if (sala) {
       if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Hace falta un WebSocket" }, 426);
       return env.SALA.get(env.SALA.idFromName(sala[1])).fetch(request);
+    }
+    // Reto del día: GET /api/reto/2026-11-04 (resultados de ese día) y POST /api/reto (tu resultado)
+    const retoDay = /^\/api\/reto\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname);
+    if (request.method === "GET" && retoDay) {
+      const cache = caches.default;
+      const key = new Request(url.origin + url.pathname, { method: "GET" });
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = await stub.fetch("https://do/reto?day=" + retoDay[1]);
+      const out = new Response(res.body, res);
+      if (res.ok) { out.headers.set("cache-control", "public, max-age=20"); ctx.waitUntil(cache.put(key, out.clone())); }
+      return out;
+    }
+    if (request.method === "POST" && url.pathname === "/api/reto") {
+      const body = await request.text();
+      if (body.length > 1024) return json({ error: "Demasiado grande" }, 413);
+      let day = "";
+      try { day = String(JSON.parse(body).day || ""); } catch {}
+      const ip = request.headers.get("cf-connecting-ip") || "0";
+      const ipHash = await sha256(ip + "|movieretos");
+      const res = await stub.fetch("https://do/reto", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
+      if (res.ok && DAY_RE.test(day)) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/reto/" + day, { method: "GET" })));
+      return res;
     }
     if (request.method === "POST" && url.pathname === "/api/torneo") {
       const len = +(request.headers.get("content-length") || 0);
@@ -136,6 +170,8 @@ export class RankingStore extends DurableObject {
       CREATE TABLE IF NOT EXISTS pairs (w TEXT NOT NULL, l TEXT NOT NULL, c INTEGER NOT NULL, PRIMARY KEY (w, l));
       CREATE INDEX IF NOT EXISTS pairs_l ON pairs(l, c);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+      CREATE TABLE IF NOT EXISTS reto (day TEXT NOT NULL, kind TEXT NOT NULL, val INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, val));
+      CREATE TABLE IF NOT EXISTS reto_who (day TEXT NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, val INTEGER NOT NULL, PRIMARY KEY (day, kind, who));
     `);
     this.stats = new Map();
     for (const r of this.sql.exec("SELECT id, elo, w, l, titles, finals FROM stats")) this.stats.set(r.id, { ...r });
@@ -174,6 +210,8 @@ export class RankingStore extends DurableObject {
     this.snapDate = d;
     this.setMeta("snapDate", d);
     this.setMeta("snap", JSON.stringify(this.snap));
+    // Quién ha jugado cada reto solo hace falta unos días (para no contar dos veces)
+    this.sql.exec("DELETE FROM reto_who WHERE day < ?", madridDay(-4));
   }
   eloPos(id) {
     const arr = [...this.stats.values()].filter(s => s.w + s.l > 0).sort((a, b) => b.elo - a.elo || b.w - a.w);
@@ -194,6 +232,8 @@ export class RankingStore extends DurableObject {
     if (url.pathname === "/ranking") return this.getRanking();
     if (url.pathname === "/film") return this.getFilm(url.searchParams.get("id"));
     if (url.pathname === "/torneo") return this.postTorneo(request);
+    if (url.pathname === "/reto" && request.method === "POST") return this.postReto(request);
+    if (url.pathname === "/reto") return this.getReto(url.searchParams.get("day"));
     return json({ error: "No encontrado" }, 404);
   }
 
@@ -214,6 +254,43 @@ export class RankingStore extends DurableObject {
     const nem = [...this.sql.exec("SELECT w AS id, c FROM pairs WHERE l = ? ORDER BY c DESC LIMIT 1", id)][0] || null;
     const vic = [...this.sql.exec("SELECT l AS id, c FROM pairs WHERE w = ? ORDER BY c DESC LIMIT 1", id)][0] || null;
     return json({ id, stats: s, nemesis: nem, victim: vic, pos: s ? this.eloPos(id) : -1 });
+  }
+
+  retoData(day) {
+    const duel = [0, 0], hist = {};
+    let n = 0;
+    for (const r of this.sql.exec("SELECT kind, val, n FROM reto WHERE day = ?", day)) {
+      if (r.kind === "duel" && (r.val === 0 || r.val === 1)) duel[r.val] = r.n;
+      else if (r.kind === "neon") { hist[r.val] = r.n; n += r.n; }
+    }
+    return { day, duel, neon: { n, hist } };
+  }
+
+  getReto(day) {
+    if (!DAY_RE.test(day || "")) return json({ error: "Día no válido" }, 400);
+    return json(this.retoData(day));
+  }
+
+  // Un resultado por persona y día: los puntos del Neón (0–60) o el voto del duelo (0 o 1).
+  async postReto(request) {
+    const ip = request.headers.get("x-ip") || "0";
+    if (this.rateLimited(ip)) return json({ error: "Demasiadas peticiones seguidas" }, 429);
+    let b;
+    try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    if (!b || typeof b !== "object") return json({ error: "Datos no válidos" }, 400);
+    const day = String(b.day || ""), kind = String(b.kind || ""), who = String(b.who || ""), val = b.v;
+    // Solo el reto de hoy (y el de ayer o mañana, por si el reloj del móvil va justo)
+    if (![madridDay(-1), madridDay(0), madridDay(1)].includes(day)) return json({ error: "Ese reto ya no está abierto" }, 422);
+    if (!WHO_RE.test(who)) return json({ error: "Identificador no válido" }, 400);
+    if (kind === "duel") { if (val !== 0 && val !== 1) return json({ error: "Voto no válido" }, 422); }
+    else if (kind === "neon") { if (!Number.isInteger(val) || val < 0 || val > 60) return json({ error: "Puntos no válidos" }, 422); }
+    else return json({ error: "Tipo no válido" }, 422);
+    const dup = [...this.sql.exec("SELECT val FROM reto_who WHERE day = ? AND kind = ? AND who = ?", day, kind, who)][0];
+    if (!dup) {
+      this.sql.exec("INSERT INTO reto_who (day, kind, who, val) VALUES (?,?,?,?)", day, kind, who, val);
+      this.sql.exec("INSERT INTO reto (day, kind, val, n) VALUES (?,?,?,1) ON CONFLICT(day, kind, val) DO UPDATE SET n = n + 1", day, kind, val);
+    }
+    return json({ ok: true, dup: !!dup, ...this.retoData(day) });
   }
 
   async postTorneo(request) {

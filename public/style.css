@@ -428,3 +428,44 @@ noscript p{padding:24px;color:var(--texto)}
 .filters.scroll button{flex:none;white-space:nowrap}
 .btn.quick-fam{height:50px;font-size:16px;gap:10px;margin-top:-4px}
 .btn.quick-fam .osd-ico{font-family:var(--f-osd);font-size:20px}
+
+/* ---------- Reto del día ---------- */
+.reto-card{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:var(--r);text-align:left;background:linear-gradient(135deg,#2a0d2f,#160a1c);border:1.5px solid var(--neon);box-shadow:0 0 22px #ff3ea52e,inset 0 0 18px #ff3ea514}
+.reto-card:active{transform:scale(.99)}
+.reto-card .chev{color:var(--neon)}
+.reto-card.done{border-style:dashed;box-shadow:none;background:var(--sala-2)}
+.reto-ico{width:56px;height:56px;border-radius:12px;display:grid;place-items:center;background:#0d0610;border:2px solid var(--neon);font-family:var(--f-tube);font-size:30px;line-height:1;color:#ffeef8;text-shadow:0 0 6px var(--neon),0 0 14px var(--neon);box-shadow:inset 0 0 10px #ff3ea566}
+.reto-card:not(.done) .reto-ico{animation:flick 4s 1.2s linear infinite}
+.reto-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.reto-txt small{font-family:var(--f-osd);font-size:16px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--osd)}
+.reto-txt b{font-family:var(--f-display);font-weight:800;font-size:24px;line-height:1;text-transform:uppercase;letter-spacing:.02em}
+.reto-txt span{font-size:13px;color:var(--texto-2);text-wrap:pretty}
+.reto-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lives{display:flex;gap:3px;font-size:22px;line-height:1}
+.lives i{font-style:normal;color:var(--sala-3)}
+.lives i.on{color:var(--neon);text-shadow:0 0 8px var(--neon)}
+.neon-text .ch.off{width:.6em;height:1em;position:relative;text-shadow:none}
+.neon-text .ch.off::after{content:"";position:absolute;left:.08em;right:.08em;bottom:.02em;height:.09em;border-radius:.05em;background:#ff3ea552;box-shadow:0 0 6px #ff3ea540}
+.reto-help{color:var(--texto-2);font-size:14px;text-align:center;text-wrap:balance;max-width:38ch;margin:0 auto}
+.reto-tries{text-align:center;font-size:14px;color:var(--texto-2);text-wrap:balance}
+.reto-tries s{color:var(--ko);text-decoration-thickness:2px}
+.reto{display:flex;flex-direction:column;gap:18px;padding-block:6px 24px}
+.reto-res{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.reto-meter{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:330px}
+.reto-meter i{width:13px;height:13px;border-radius:3px;background:var(--sala-3);border:1px solid var(--linea)}
+.reto-meter i.on{background:var(--amarilla);border-color:var(--amarilla)}
+.reto-pct{font-weight:700;color:var(--texto);min-height:1.45em;text-wrap:balance}
+.reto-film{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea)}
+.reto-cover{width:96px;aspect-ratio:10/16.5}
+.reto-name{font-family:var(--f-display);font-weight:900;font-size:26px;line-height:.95;text-transform:uppercase;text-wrap:balance;margin-bottom:6px}
+.reto-streak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.reto-streak div{padding:10px 6px;border-radius:12px;background:var(--sala-2);border:1px solid var(--linea);display:flex;flex-direction:column;gap:2px}
+.reto-streak b{font-family:var(--f-display);font-weight:900;font-size:30px;line-height:1}
+.reto-streak span{font-size:12px;color:var(--texto-2)}
+.reto-duel .vote-list{gap:8px}
+.reto-duel .vote-btn.other{opacity:.85}
+.rt-pbar{display:block;height:6px;border-radius:3px;background:var(--sala-3);overflow:hidden;margin-top:2px}
+.rt-pbar i{display:block;height:100%;background:var(--neon);border-radius:3px;transition:width .5s}
+.vote-btn.other .rt-pbar i{background:var(--texto-3)}
+.vote-btn.other em{color:var(--texto-2)}
+.share-pre{white-space:pre-wrap;font-family:var(--f-type);font-size:14px;background:var(--sala-3);padding:12px;border-radius:10px;margin-bottom:12px}

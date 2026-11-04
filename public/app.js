@@ -439,6 +439,7 @@ VIEWS.home = {
       <p class="tagline">${FILMS.length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida en familia</button>` : ""}
+      ${retoCardHTML()}
       ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
       <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos a votación entre dos películas hasta coronar a la mejor.</p></span><span class="chev">${I.chev}</span></button>
       <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>El título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p></span><span class="chev">${I.chev}</span></button>
@@ -1058,6 +1059,298 @@ VIEWS.ne = {
   }
 };
 
+/* ---------- Reto del día ---------- */
+// Cada día, una película para adivinar en el cartel de neón y un duelo, iguales para todo el mundo.
+// El calendario está en /reto.json (lo genera tools/reto.js). El día cambia a medianoche de España.
+const RETO_START = "2026-11-04";
+const RETO = { plan:null, loading:true, stats:null, statsAt:0 };
+fetch("/reto.json").then(r => r.ok ? r.json() : null).then(d => {
+  if(d && Array.isArray(d.neon) && Array.isArray(d.duel)) RETO.plan = d;
+}).catch(() => {}).finally(() => { RETO.loading = false; if(S.view === "reto") render(true); });
+let MADRID_FMT = null;
+function madridNow(){
+  try{
+    if(!MADRID_FMT) MADRID_FMT = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+    const o = {}; MADRID_FMT.formatToParts(new Date()).forEach(p => { o[p.type] = p.value; });
+    return {day:o.year + "-" + o.month + "-" + o.day, h:(+o.hour) % 24, m:+o.minute};
+  }catch(e){
+    const d = new Date();
+    return {day:d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"), h:d.getHours(), m:d.getMinutes()};
+  }
+}
+const dayMs = day => { const [a,b,c] = day.split("-").map(Number); return Date.UTC(a, b-1, c); };
+const addDays = (day, n) => new Date(dayMs(day) + n*864e5).toISOString().slice(0, 10);
+const retoNum = day => Math.round((dayMs(day) - dayMs(RETO_START)) / 864e5) + 1;
+function hashN(str){ let h = 2166136261; for(const c of str){ h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const isLetter = c => /[\p{L}\p{N}]/u.test(c);
+const rtTotal = f => [...f.t.toUpperCase()].filter(isLetter).length;
+function retoFor(day){
+  const i = retoNum(day) - 1, p = RETO.plan;
+  let film = p && i >= 0 ? p.neon[i] : null, duel = p && i >= 0 ? p.duel[i] : null;
+  // Sin calendario (sin conexión la primera vez) o calendario agotado: se elige con el día como semilla
+  if(!film || !BY_ID[film]){
+    const pool = deckIds("all").filter(id => { const L = rtTotal(BY_ID[id]); return L >= 4 && L <= 34; }).sort();
+    film = pool[hashN(day + "|neon") % pool.length];
+  }
+  if(!Array.isArray(duel) || !BY_ID[duel[0]] || !BY_ID[duel[1]] || duel[0] === duel[1]){
+    const ids = deckIds("all").filter(id => id !== film).sort();
+    const a = hashN(day + "|a") % ids.length; let b = hashN(day + "|b") % ids.length; if(b === a) b = (a + 1) % ids.length;
+    duel = [ids[a], ids[b]];
+  }
+  return {day, num:i + 1, film, duel};
+}
+function retoState(){
+  const day = madridNow().day;
+  let r = lsGet("mr.reto", null);
+  if(!r || r.day !== day || !BY_ID[r.film] || !Array.isArray(r.duel)){
+    if(RETO.loading) return null;
+    const t = retoFor(day);
+    r = {day, num:t.num, film:t.film, duel:t.duel, pos:0, lives:3, tries:[], done:false, won:false, pts:0, shown:0, vote:null};
+    lsSet("mr.reto", r);
+  }
+  return r;
+}
+function retoHist(){ const h = lsGet("mr.retohist", {}); return h && typeof h === "object" ? h : {}; }
+function retoStreak(){ const h = retoHist(); let d = madridNow().day; if(!h[d]) d = addDays(d, -1); let n = 0; while(h[d]){ n++; d = addDays(d, -1); } return n; }
+function retoBest(){ let best = 0, run = 0, prev = null; for(const d of Object.keys(retoHist()).sort()){ run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; } return best; }
+function retoNextIn(){ const n = madridNow(); const mins = 24*60 - (n.h*60 + n.m); const h = Math.floor(mins/60), m = mins % 60; return h ? `${h} h ${m} min` : `${m} min`; }
+const ptsWord = n => n + " " + (n === 1 ? "punto" : "puntos");
+
+/* Comprobar el título que escribe la persona: sin tildes, mayúsculas, artículos ni signos, y con margen para erratas */
+const ROMAN = {ii:"2", iii:"3", iv:"4", vi:"6", vii:"7", viii:"8", ix:"9"};
+const ARTS = new Set(["el","la","los","las","lo","un","una","the"]);
+const FILLER = new Set(["parte","episodio","capitulo"]);
+function normTitle(t){
+  const w = String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/(?:[a-z0-9]\.){2,}/g, m => m.replace(/\./g, ""))   // siglas: «E.T.» → «et»
+    .replace(/&/g, " y ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean)
+    .map(x => ROMAN[x] || x).filter(x => !FILLER.has(x));
+  while(w.length > 1 && ARTS.has(w[0])) w.shift();
+  return w.join(" ");
+}
+function lev(a, b){
+  if(a === b) return 0;
+  let prev = Array.from({length:b.length + 1}, (_, i) => i);
+  for(let i = 1; i <= a.length; i++){
+    const cur = [i];
+    for(let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function closeEnough(g, t){
+  if(g === t) return true;
+  const a = g.replace(/ /g, ""), b = t.replace(/ /g, "");
+  if(a === b) return true;
+  // Los números cuentan enteros: «Shrek» no es «Shrek 2»
+  if((a.match(/\d+/g) || []).join(",") !== (b.match(/\d+/g) || []).join(",")) return false;
+  const tol = b.length <= 4 ? 0 : b.length <= 9 ? 1 : b.length <= 16 ? 2 : 3;
+  return Math.abs(a.length - b.length) <= tol && lev(a, b) <= tol;
+}
+function splitTitle(t){ const m = /^(.*?)(?:\s*:\s*|\s+[-–—]\s+)(.+)$/.exec(t); return m ? [m[1], m[2]] : [t.split(/\s*\(/)[0], ""]; }
+function matchTitle(guess, id){
+  const f = BY_ID[id], g = normTitle(guess);
+  if(!g) return "empty";
+  const full = normTitle(f.t);
+  if(closeEnough(g, full)) return "ok";
+  const [m, sub] = splitTitle(f.t), main = normTitle(m);
+  // «Piratas del Caribe» vale por «Piratas del Caribe: La maldición…» si ninguna otra película empieza igual
+  if(main !== full && main.length >= 4 && closeEnough(g, main)){
+    const others = FILMS.some(x => x.t.toLowerCase() !== f.t.toLowerCase() && (normTitle(x.t) + " ").startsWith(main + " "));
+    return others ? "ambig" : "ok";
+  }
+  // …y el subtítulo solo también: «En busca del arca perdida»
+  if(sub && normTitle(sub).length >= 8 && closeEnough(g, normTitle(sub))) return "ok";
+  // Va por buen camino pero se ha quedado corto («Star Wars»): no gasta intento
+  if(g.includes(" ") && (full + " ").startsWith(g + " ")) return "ambig";
+  return "no";
+}
+
+/* El cartel: las letras apagadas se ven como tubos sin encender */
+function retoSign(f, lit, anim){
+  let k = 0, html = "", word = "";
+  const flush = () => { if(word){ html += `<span class="w">${word}</span>`; word = ""; } };
+  for(const c of [...f.t.toUpperCase()]){
+    if(c === " "){ flush(); html += " "; continue; }
+    if(isLetter(c)){
+      word += k < lit ? `<span class="ch${k === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="ch off"></span>`;
+      k++;
+    }else word += `<span class="ch">${esc(c)}</span>`;
+  }
+  flush();
+  return html;
+}
+function signSize(t){
+  const W = Math.max(...t.split(/\s+/).map(w => [...w].length)), L = [...t].length;
+  const vw = Math.min(118 / Math.max(W, 4), L > 30 ? 8 : L > 18 ? 9.5 : 11);
+  return `font-size:min(${vw.toFixed(2)}vw,${Math.round(vw * 4.8)}px)`;
+}
+function retoMeter(shown, total){
+  const n = Math.min(total, 20), lit = Math.round(shown / total * n);
+  return Array.from({length:n}, (_, i) => `<i class="${i < lit ? "on" : ""}"></i>`).join("");
+}
+
+/* Resultados de todo el mundo: se mandan al servidor (con cola por si no hay conexión) */
+function retoWho(){ let pid = lsGet("mr.pid", ""); if(!/^[a-z0-9]{8,24}$/.test(pid)){ pid = newPid(); lsSet("mr.pid", pid); } return pid; }
+let retoQ = lsGet("mr.retoq", []); if(!Array.isArray(retoQ)) retoQ = [];
+function retoSend(m){ retoQ = retoQ.filter(x => !(x.day === m.day && x.kind === m.kind)); retoQ.push(Object.assign({who:retoWho()}, m)); lsSet("mr.retoq", retoQ); retoFlush(); }
+let retoBusy = false;
+function retoGotStats(d){ if(!d || !d.day || !Array.isArray(d.duel) || !d.neon) return; RETO.stats = d; RETO.statsAt = Date.now(); const r = lsGet("mr.reto", null); if(S.view === "reto" && r && r.done && r.day === d.day && !$("#layer").innerHTML) render(true); }
+async function retoFlush(){
+  if(retoBusy || !retoQ.length) return;
+  retoBusy = true;
+  try{
+    while(retoQ.length){
+      const m = retoQ[0]; let res;
+      try{ res = await fetch("/api/reto", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(m)}); }catch(e){ break; }
+      if(res.status === 429 || res.status >= 500) break;
+      retoQ.shift(); lsSet("mr.retoq", retoQ);
+      if(res.ok){ try{ retoGotStats(await res.json()); }catch(e){} }
+    }
+  }finally{ retoBusy = false; }
+}
+async function retoFetchStats(day){
+  if(RETO.stats && RETO.stats.day === day && Date.now() - RETO.statsAt < 20000) return;
+  try{ const res = await fetch("/api/reto/" + day); if(res.ok) retoGotStats(await res.json()); }catch(e){}
+}
+function retoView(r){
+  // Lo del servidor más lo tuyo si aún no se ha podido enviar
+  const st = RETO.stats && RETO.stats.day === r.day ? RETO.stats : {duel:[0,0], neon:{n:0, hist:{}}};
+  const duel = st.duel.slice(), hist = Object.assign({}, st.neon.hist); let n = st.neon.n;
+  for(const q of retoQ){ if(q.day !== r.day) continue; if(q.kind === "duel") duel[q.v]++; else { hist[q.v] = (hist[q.v] || 0) + 1; n++; } }
+  return {duel, hist, n, live:!!(RETO.stats && RETO.stats.day === r.day)};
+}
+function retoPctText(r, v){
+  if(!v.live && !retoQ.some(q => q.day === r.day)) return "";
+  if(v.n <= 1) return "Eres de los primeros en jugar el reto de hoy.";
+  if(r.pts === 0){
+    const others = v.n - 1, fail = Math.max(0, (v.hist[0] || 0) - 1);
+    return fail ? `Al ${Math.round(100 * fail / others)} % del resto también se le ha resistido.` : "El resto la ha sacado. Mañana, la revancha.";
+  }
+  let below = 0, above = 0;
+  for(const [p, c] of Object.entries(v.hist)){ if(+p < r.pts) below += c; else if(+p > r.pts) above += c; }
+  if(r.pts > 0 && above === 0) return `Nadie ha hecho más puntos hoy (${v.n} personas han jugado).`;
+  return `Mejor que el ${Math.round(100 * below / v.n)} % de las ${v.n} personas que han jugado hoy.`;
+}
+function retoFinish(won){
+  const r = retoState(); if(!r || r.done) return;
+  const total = rtTotal(BY_ID[r.film]);
+  r.shown = r.pos; r.done = true; r.won = won; r.pts = won ? total - r.pos : 0; r.pos = total;
+  lsSet("mr.reto", r);
+  const h = retoHist(); h[r.day] = {n:r.num, p:r.pts, w:won ? 1 : 0, l:r.lives};
+  const keys = Object.keys(h).sort(); while(keys.length > 120) delete h[keys.shift()];
+  lsSet("mr.retohist", h);
+  retoSend({day:r.day, kind:"neon", v:r.pts});
+  closeSheet();
+  if(won){ sfx("win"); vibrate(60); } else sfx("wrong");
+  render();
+  if(won) confetti();
+}
+function retoShareText(r){
+  const f = BY_ID[r.film], total = rtTotal(f), shown = r.shown;
+  const n = Math.min(total, 15), lit = Math.round(shown / total * n);
+  const lines = [`movieRetos · Reto del día nº ${r.num}`,
+    r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el cartel me ha ganado",
+    "🟨".repeat(lit) + "⬛".repeat(n - lit) + "  " + "❤️".repeat(r.lives) + "🖤".repeat(3 - r.lives)];
+  const st = retoStreak(); if(st > 1) lines.push(`🔥 ${st} días seguidos`);
+  if(r.vote != null) lines.push("⚔️ Ya he votado el duelo del día");
+  lines.push(location.origin + "/?reto");
+  return lines.join("\n");
+}
+function retoCardHTML(){
+  const now = madridNow(), num = retoNum(now.day);
+  if(num < 1) return "";
+  const r = lsGet("mr.reto", null), done = !!(r && r.day === now.day && r.done), st = retoStreak();
+  const sub = done
+    ? (r.vote == null ? "Te falta votar el duelo del día." : `${st > 1 ? `Racha de ${st} días · ` : ""}Nuevo reto en ${retoNextIn()}.`)
+    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del cartel con las menos letras posibles y vota el duelo del día.");
+  return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto">
+    <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : "?"}</span>
+    <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
+    <span class="chev">${I.chev}</span>
+  </button>`;
+}
+function retoDoneHTML(r){
+  const f = BY_ID[r.film], total = rtTotal(f), v = retoView(r);
+  const fails = r.tries.length;
+  const lead = r.won
+    ? `La has adivinado con ${r.shown} de ${total} letras encendidas${fails ? ` y ${fails} ${fails === 1 ? "fallo" : "fallos"}` : ", a la primera"}.`
+    : (r.lives <= 0 ? "Se acabaron los intentos. Era esta:" : "Te has rendido. Era esta:");
+  const dTotal = v.duel[0] + v.duel[1];
+  const opt = i => {
+    const d = BY_ID[r.duel[i]], voted = r.vote != null;
+    const pct = dTotal ? Math.round(100 * v.duel[i] / dTotal) : 0;
+    return `<button class="vote-btn${voted ? (r.vote === i ? " on" : " other") : ""}" data-act="rt-vote" data-c="${i}" ${voted ? "disabled" : ""}>
+      <span class="vote-cover">${cardHTML(d)}</span>
+      <span class="vote-txt"><b>${esc(d.t)}</b><span>${d.y} · ${esc(d.d)}</span>${voted ? `<em>${pct} %${r.vote === i ? " · tu voto" : ""}</em><span class="rt-pbar"><i style="width:${pct}%"></i></span>` : ""}</span>
+    </button>`;
+  };
+  const played = Object.keys(retoHist()).length, streak = retoStreak();
+  return `<section class="reto">
+    <div class="reto-res">
+      <p class="neon-hint">Reto nº ${r.num} · ${r.won ? "acertado" : "fin"}</p>
+      <h2 class="cr-big">${r.won ? ptsWord(r.pts) : "Esta vez no"}</h2>
+      <div class="reto-meter" aria-hidden="true">${retoMeter(r.shown, total)}</div>
+      <p class="cr-lead">${esc(lead)}</p>
+      <p class="reto-pct">${esc(retoPctText(r, v))}</p>
+    </div>
+    <div class="reto-film">
+      <div class="reto-cover">${cardHTML(f)}</div>
+      <div><h3 class="reto-name">${esc(f.t)}</h3><p class="hint">${f.y} · ${esc(f.d)}</p>${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}" style="margin-top:8px">De qué va</button>` : ""}</div>
+    </div>
+    <div class="reto-streak">
+      <div><b>${streak}</b><span>${streak === 1 ? "día seguido" : "días seguidos"}</span></div>
+      <div><b>${retoBest()}</b><span>mejor racha</span></div>
+      <div><b>${played}</b><span>${played === 1 ? "reto jugado" : "retos jugados"}</span></div>
+    </div>
+    <button class="btn gold" data-act="rt-share">Compartir mi resultado</button>
+    <div class="panel reto-duel">
+      <div class="panel-head"><h2>Duelo del día</h2>${r.vote != null && dTotal ? `<span class="hint">${dTotal} ${dTotal === 1 ? "voto" : "votos"}</span>` : ""}</div>
+      <p class="hint" style="margin-bottom:12px">${r.vote == null ? "¿Con cuál te quedas? Toca una para votar y verás qué ha elegido el resto." : v.live ? "Así va la votación de hoy." : "Tu voto está guardado. Los porcentajes salen cuando haya conexión."}</p>
+      <div class="vote-list">${opt(0)}<span class="vote-vs">VS</span>${opt(1)}</div>
+    </div>
+    <p class="hint" style="text-align:center">Nuevo reto en ${retoNextIn()}, a medianoche.</p>
+    <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn primary" data-act="bt-quick">Jugar una batalla</button></div>
+  </section>`;
+}
+VIEWS.reto = {
+  get fixed(){ const r = lsGet("mr.reto", null); return !(r && r.done && r.day === madridNow().day); },
+  top(){
+    const day = madridNow().day;
+    let date = ""; try{ date = new Date(dayMs(day)).toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"long", timeZone:"UTC"}); }catch(e){}
+    return topBack("Reto del día", `Nº ${retoNum(day)}${date ? " · " + date : ""}`);
+  },
+  body(){
+    const r = retoState();
+    if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Encendiendo el cartel…</p></div></section>`;
+    if(r.done) return retoDoneHTML(r);
+    const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos;
+    const hint = r.tries.length
+      ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
+      : r.pos === 0
+        ? `<p class="reto-help">La misma película para todo el mundo. Enciende letras hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
+        : `<p class="neon-hint">${r.pos} de ${total} letras encendidas</p>`;
+    return `<section class="cr reto-play">
+      <div class="reto-bar">
+        <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
+        <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
+        <span class="score on">Vale <b>${left}</b></span>
+      </div>
+      <div class="neon-stage"><div class="neon-text" style="${signSize(f.t)}">${retoSign(f, r.pos, S.rtAnim)}</div></div>
+      ${hint}
+      <div class="btn-row">
+        <button class="btn secondary" data-act="rt-letter">${left <= 1 ? "Me rindo" : "Otra letra"}</button>
+        <button class="btn neonb" data-act="rt-guess">¡La sé!</button>
+      </div>
+    </section>`;
+  },
+  mount(){
+    S.rtAnim = -1;
+    const r = lsGet("mr.reto", null);
+    if(r && r.done && r.day === madridNow().day){ retoFlush(); retoFetchStats(r.day); }
+  }
+};
+
 /* ---------- Reglas ---------- */
 VIEWS.reglas = {
   top: () => topBack("Cómo se juega", "movieRetos"),
@@ -1080,6 +1373,13 @@ VIEWS.reglas = {
         <li>Pulsad «Encender el cartel»: el título de una película empieza a escribirse solo, letra a letra.</li>
         <li>Quien lo sepa, lo grita. Se pulsa «¡La tengo!», lo dice en voz alta y se comprueba.</li>
         <li>Si acierta, gana tantos puntos como letras faltaban por escribir. Si falla, la ronda se queda sin puntos.</li>
+      </ol>
+      <div><h2>Reto del día</h2></div>
+      <ol>
+        <li>Cada día hay una película escondida en un cartel de neón apagado. Es la misma para todo el mundo y cambia a medianoche.</li>
+        <li>Enciende letras de una en una. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
+        <li>Ganas tantos puntos como letras quedaban apagadas. Tienes tres intentos: cada fallo gasta uno.</li>
+        <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
       </ol>
       <div><h2>Creativo</h2></div>
       <ol>
@@ -1319,6 +1619,7 @@ function sfx(kind){
     else if(kind === "coin"){ beep(a, 1320, .08, "triangle", .15); beep(a, 1760, .18, "triangle", .12, .07); }
     else if(kind === "time"){ beep(a, 880, .18, "square", .12); beep(a, 880, .18, "square", .12, .26); }
     else if(kind === "win"){ [523, 659, 784, 1047].forEach((f, i) => beep(a, f, .26, "triangle", .16, i * .12)); }
+    else if(kind === "wrong"){ beep(a, 196, .22, "sawtooth", .09); beep(a, 147, .32, "sawtooth", .08, .14); }
     else if(kind === "point"){ beep(a, 988, .1, "triangle", .14); beep(a, 1319, .2, "triangle", .12, .09); }
   }catch(e){}
 }
@@ -1483,7 +1784,50 @@ const A = {
     openSheet(`<h2>¿Apagar el cartel?</h2><p class="lead">Se muestra la clasificación final con los puntos de cada uno.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="ne-end">Terminar</button></div>`);
   },
-  "ne-end"(){ clearInterval(neTimer); closeSheet(); S.ne.phase = "end"; keepAwake(false); render(); }
+  "ne-end"(){ clearInterval(neTimer); closeSheet(); S.ne.phase = "end"; keepAwake(false); render(); },
+  "rt-letter"(){
+    const r = retoState(); if(!r || r.done) return;
+    if(rtTotal(BY_ID[r.film]) - r.pos <= 1){
+      openSheet(`<h2>¿Te rindes?</h2><p class="lead">Se enciende la última letra y el reto de hoy se queda sin puntos.</p>
+        <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="rt-giveup">Me rindo</button></div>`);
+      return;
+    }
+    r.pos++; lsSet("mr.reto", r); S.rtAnim = r.pos - 1; sfx("letter"); vibrate(8); render(true);
+  },
+  "rt-giveup"(){ retoFinish(false); },
+  "rt-guess"(){
+    const r = retoState(); if(!r || r.done) return;
+    const left = rtTotal(BY_ID[r.film]) - r.pos;
+    openSheet(`<h2>¿Qué película es?</h2>
+      <p class="lead">Si aciertas, te llevas <b>${ptsWord(left)}</b>. Si fallas, gastas un intento${r.lives > 1 ? ` (te quedan ${r.lives})` : ": es el último"}.</p>
+      <input id="rt-in" class="big-input name" maxlength="80" placeholder="Escribe el título" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Título de la película">
+      <p class="join-error" id="rt-err" role="alert" hidden></p>
+      <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="close-layer">Volver</button><button class="btn neonb" data-act="rt-check">Comprobar</button></div>`);
+    setTimeout(() => { const i = $("#rt-in"); if(i) i.focus(); }, 60);
+  },
+  "rt-check"(){
+    const r = retoState(), inp = $("#rt-in"); if(!r || r.done || !inp) return;
+    const g = inp.value.trim(), err = $("#rt-err");
+    const res = matchTitle(g, r.film);
+    if(res === "empty"){ err.textContent = "Escribe un título"; err.hidden = false; inp.focus(); return; }
+    if(res === "ambig"){ err.textContent = "Casi: escribe el título completo."; err.hidden = false; inp.focus(); return; }
+    if(res === "ok"){ retoFinish(true); return; }
+    r.lives--; r.tries.push(g.slice(0, 40)); lsSet("mr.reto", r); vibrate([30, 40, 30]);
+    if(r.lives <= 0){ retoFinish(false); return; }
+    sfx("wrong"); closeSheet(); toast(`No es esa. Te ${r.lives === 1 ? "queda 1 intento" : "quedan " + r.lives + " intentos"}`); render(true);
+  },
+  "rt-vote"(el){
+    const r = retoState(); if(!r || !r.done || r.vote != null) return;
+    r.vote = +el.dataset.c; lsSet("mr.reto", r);
+    retoSend({day:r.day, kind:"duel", v:r.vote}); sfx("pick"); vibrate(15); render(true);
+  },
+  async "rt-share"(){
+    const r = retoState(); if(!r || !r.done) return;
+    shareText = retoShareText(r);
+    try{ if(navigator.share){ await navigator.share({text:shareText}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
+    try{ await navigator.clipboard.writeText(shareText); toast("Resultado copiado: pégalo donde quieras"); }
+    catch(e){ openSheet(`<h2>Tu resultado</h2><p class="lead">Cópialo y pégalo donde quieras.</p><pre class="share-pre">${esc(shareText)}</pre><button class="btn secondary" data-act="close-layer">Cerrar</button>`); }
+  }
 };
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if(!el) return;
@@ -1503,6 +1847,7 @@ document.addEventListener("keydown", e => {
     else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") pick(1);
   }
   if(e.key === "Escape" && $("#layer").innerHTML) closeSheet();
+  if(e.key === "Enter" && e.target && e.target.id === "rt-in"){ e.preventDefault(); A["rt-check"](); }
 });
 window.addEventListener("hashchange", () => {
   if(location.hash === "#ranking" && S.view !== "ranking") go("ranking");
@@ -1514,10 +1859,12 @@ function start(){
   const qs = new URLSearchParams(location.search);
   const sc = (qs.get("sala") || "").toUpperCase().replace(/[^A-Z]/g, "");
   if(sc.length === 4){ S.joinCode = sc; S.view = "join"; history.replaceState(null, "", "/"); }
+  else if(qs.has("reto")){ S.view = "reto"; history.replaceState(null, "", "/"); }
   else if(location.hash === "#ranking") S.view = "ranking";
   else if(location.hash === "#reglas") S.view = "reglas";
   render();
   connectGlobal();
+  retoFlush();
   if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 start();

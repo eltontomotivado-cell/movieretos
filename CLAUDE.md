@@ -10,6 +10,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
   - `style.css`: todo el diseño (tokens en `:root`, tema oscuro único a propósito).
   - `app.js`: todo el juego, en JavaScript sin dependencias. Las vistas son funciones `VIEWS.x.body()` que devuelven HTML; las acciones van por delegación con `data-act`.
   - `peliculas.js`: datos de las cartas (ver más abajo).
+  - `reto.json`: calendario del Reto del día (`{start, neon:[id…], duel:[[a,b]…]}`, un elemento por día desde `start`). Lo genera `node tools/reto.js`, que nunca toca hoy ni los días pasados. **Vuelve a ejecutarlo al añadir películas** para que entren en los retos de los días siguientes.
   - `sw.js`: modo sin conexión. **Sube el número de `CACHE` cuando cambies `app.js`, `style.css` o `peliculas.js`.**
   - `manifest.webmanifest` e `icons/`: la web se instala en el móvil como una app (PWA).
   - `fonts/`: fuentes servidas desde el propio dominio, sin Google Fonts (licencia OFL, sacadas de Fontsource).
@@ -20,6 +21,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
   - `POST /api/torneo`: el móvil envía el torneo entero cada vez que cambia: `{id, key, at, deck, size, duels:["w>l",…]}`. El servidor calcula la diferencia con lo guardado, aplica o deshace duelos (el botón Deshacer del juego) y responde con el puesto de la última ganadora.
   - Antitrampas: el cuadro tiene que ser una eliminatoria real (cada película juega una vez por ronda y solo pasan las ganadoras), los tamaños son 8–512, solo quien tiene la `key` puede modificar su torneo, y hay un límite de 40 votos por minuto por conexión. La IP solo se usa resumida (hash) y nunca se guarda.
   - `GET /api/sala/ABCD/ws`: WebSocket de una sala para votar cada uno con su móvil. Hay un Durable Object `Sala` por código, que usa la API de hibernación y se borra 12 h después del último uso. La pantalla principal (`host`, con su `key`) manda `duel`, `close`, `result`, `champ` e `idle`; los jugadores (`pid` y nombre) mandan `vote`. El servidor reenvía el estado completo a todos y cierra la votación solo cuando han votado todos los conectados. En el móvil: `SALA`, `salaConnect`, `VIEWS.join` y `VIEWS.sala` en `app.js`; el QR usa `public/vendor/qrcode.js` (qrcode-generator, MIT).
+  - `GET /api/reto/AAAA-MM-DD` y `POST /api/reto`: resultados del Reto del día (tablas `reto` y `reto_who` del mismo `RankingStore`). El móvil manda `{day, kind:"neon"|"duel", v, who}`: los puntos del Neón (0–60) o el voto del duelo (0 o 1). Un resultado por persona (`who` es el id aleatorio del móvil, `mr.pid`) y día; solo se aceptan ayer, hoy y mañana en hora de España, y `reto_who` se vacía a los 4 días. Caché de 20 s en el borde, que se borra con cada envío.
   - Elo con K = 32 y base 1500. Al deshacer se resta el punto exacto que ese duelo transfirió (columna `k`).
 - Plan gratuito de Cloudflare: los archivos estáticos son ilimitados; Workers y Durable Objects tienen límites diarios (100.000 peticiones al día). Si algún día se superan, el ranking deja de guardar hasta las 00:00 UTC, pero el juego sigue funcionando.
 
@@ -46,6 +48,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 - **Batalla**: eliminatorias por votación; se vuelve a barajar en cada ronda; empates por Óscar, moneda o el votante más veterano; «entradas de cine» opcionales (lotería secreta: quien tenga la entrada de la ganadora se lleva el Óscar). Hay botón de partida rápida (16 películas de todas las series).
 - **Neón**: el título se escribe letra a letra; quien acierta gana tantos puntos como letras faltaban.
 - **Creativo**: robas carta y tiras el dado (Teatro, Neón, Vocales, Preguntas, Dibujar, Eres la estrella).
+- **Reto del día**: una película escondida en un cartel de neón apagado, la misma para todo el mundo; cambia a medianoche de España. Se encienden letras de una en una (los signos ya salen encendidos) y se escribe el título: gana tantos puntos como letras quedaban apagadas. Tres intentos; un título a medias («Star Wars») no gasta intento. El comprobador (`matchTitle`) ignora tildes, mayúsculas, artículos iniciales y signos, admite erratas pequeñas y números romanos, pero los números cuentan enteros («Shrek» no vale por «Shrek 2»). Después, duelo del día con porcentajes de toda la gente, racha y resultado para compartir sin destripes. En el móvil: `VIEWS.reto`, `retoState` (`mr.reto`), `mr.retohist` (racha) y la cola `mr.retoq`. Enlace directo: `/?reto`.
 - **Clasificación**: Global (servidor) y «Este móvil» (localStorage). Tres pestañas: Puntuación (Elo), Campeonas y Más votadas.
 
 ## Hecho además
@@ -60,10 +63,9 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 ## Pendiente (por orden de prioridad)
 
 1. Modo familiar, segunda fase: una serie infantil propia de 128 películas y fichas escritas pensando en los niños. Ya existe el filtro «Para toda la familia» (67 películas) y la «Partida rápida en familia».
-2. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
-3. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
-4. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
-5. Afiliados (Amazon) en las fichas, cuando haya tráfico.
+2. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
+3. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
+4. Afiliados (Amazon) en las fichas, cuando haya tráfico.
 
 ## Comandos
 
