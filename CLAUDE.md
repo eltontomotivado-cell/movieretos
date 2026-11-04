@@ -31,7 +31,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 `const PELICULAS = [[serie, nº, título, año, dirección, óscar, temáticas], …]`
 
-- Temáticas (séptimo campo, códigos unidos con «+», de 1 a 3 por película): `fam` para toda la familia (apta para niños de 7 a 10 años; criterio conservador), `ani` animación, `com` comedia, `acc` acción y aventura, `mie` miedo y suspense, `rom` romance, `cf` ciencia ficción y fantasía, `dra` drama, `his` historia y guerra, `cri` crimen y mafia, `mus` música y baile. Quien juega elige por temática y década (`filterPicker`, `poolFor`), no por serie. El torneo saca al azar 8, 16, 32… películas del grupo elegido, así que las rondas siempre salen exactas; los grupos de menos de 8 películas salen desactivados.
+- Temáticas (séptimo campo, códigos unidos con «+», de 1 a 3 por película): `fam` para toda la familia (apta para niños de 7 a 10 años; criterio conservador), `ani` animación, `com` comedia, `acc` acción y aventura, `mie` miedo y suspense, `rom` romance, `cf` ciencia ficción y fantasía, `dra` drama, `his` historia y guerra, `cri` crimen y mafia, `mus` música y baile. **Quien juega solo elige entre dos mazos** (decisión de Diego: nada de temáticas ni décadas, y sin enseñar cuántas películas hay): **Normal**, todas menos la colección Infantil, e **Infantil**, todas las que llevan `fam` (`AUDIENCES`, `audOf`, `poolFor`, `filterPicker`). Las demás temáticas se siguen guardando en los datos por si algún día hacen falta. El torneo saca al azar 8, 16, 32… películas del mazo, así que las rondas siempre salen exactas.
 
 - Series (quien juega no las elige, solo se ven en el color de la pegatina): las cuatro de la baraja impresa, `az` Azul, `am` Amarilla, `ve` Verde y `ro` Rosa; y dos nuevas, `in` Infantil (naranja: todas `fam`, para niños de 4 a 10 años) y `nu` Estrenos 2020–2026 (lila). Hay 128 cartas por serie, numeradas de 1 a 128. El id de una película es serie + número con tres cifras (`az030`).
 - **Para añadir una colección:** prepara `cartas.json` y `fichas.json` (mismo formato) y ejecuta `node tools/add_series.js cartas.json fichas.json`. Comprueba los datos y que no se repita ninguna película. Después añade la serie a `SERIES` (`app.js`), a `FILM_RE` (`worker.js`) y su color (`.s-xx` y `.dot.xx` en `style.css`), ejecuta `node tools/reto.js` y sube el número de `CACHE`.
@@ -49,15 +49,14 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 ## Modos de juego
 
-- **Batalla**: eliminatorias por votación; se vuelve a barajar en cada ronda; empates por Óscar, moneda o el votante más veterano; «entradas de cine» opcionales (lotería secreta: quien tenga la entrada de la ganadora se lleva el Óscar). Hay botón de partida rápida (16 películas de todas las series).
+- **Batalla**: eliminatorias por votación; se vuelve a barajar en cada ronda; empates por Óscar, moneda o el votante más veterano; «entradas de cine» opcionales (lotería secreta: quien tenga la entrada de la ganadora se lleva el Óscar). Hay partida rápida (16 películas del mazo Normal) y partida rápida infantil.
 - **Neón**: el título se escribe letra a letra; quien acierta gana tantos puntos como letras faltaban.
 - **Creativo**: robas carta y tiras el dado (Teatro, Neón, Vocales, Preguntas, Dibujar, Eres la estrella).
 - **Reto del día**: una película escondida en un cartel de neón apagado, la misma para todo el mundo; cambia a medianoche de España. Se encienden letras de una en una (los signos ya salen encendidos) y se escribe el título: gana tantos puntos como letras quedaban apagadas. Tres intentos; un título a medias («Star Wars») no gasta intento. El comprobador (`matchTitle`) ignora tildes, mayúsculas, artículos iniciales y signos, admite erratas pequeñas y números romanos, pero los números cuentan enteros («Shrek» no vale por «Shrek 2»). Después, duelo del día con porcentajes de toda la gente, racha y resultado para compartir sin destripes. En el móvil: `VIEWS.reto`, `retoState` (`mr.reto`), `mr.retohist` (racha) y la cola `mr.retoq`. Enlace directo: `/?reto`.
-- **Clasificación**: Global (servidor) y «Este móvil» (localStorage). Tres pestañas: Puntuación (Elo), Campeonas y Más votadas.
+- **Clasificación**: Global (servidor) y «Este móvil» (localStorage). Tres pestañas: Puntuación (Elo), Campeonas y Más votadas, con filtro Todas o Infantil.
 
 ## Hecho además
 
-- Torneos por década («Mundial de los 80»), con chips de década en la preparación de la batalla.
 - Imagen para compartir la campeona: carátula dibujada en canvas a 1080×1350, compartida con Web Share como archivo, o mostrada para guardarla si el móvil no lo permite.
 - Sonido opcional sintetizado con Web Audio (sin archivos), con botón en el inicio y activado por defecto.
 - Estantería del inicio en una sola balda.

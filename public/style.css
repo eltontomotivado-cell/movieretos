@@ -473,3 +473,11 @@ noscript p{padding:24px;color:var(--texto)}
 .vote-btn.other .rt-pbar i{background:var(--texto-3)}
 .vote-btn.other em{color:var(--texto-2)}
 .share-pre{white-space:pre-wrap;font-family:var(--f-type);font-size:14px;background:var(--sala-3);padding:12px;border-radius:10px;margin-bottom:12px}
+
+/* ---------- Mazo: Normal o Infantil ---------- */
+.aud{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.aud-opt{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:86px;padding:14px;border-radius:14px;background:var(--sala-2);border:1.5px solid var(--linea);text-align:left}
+.aud-opt b{font-family:var(--f-display);font-weight:800;font-size:26px;line-height:1;text-transform:uppercase}
+.aud-opt span{font-size:13px;color:var(--texto-2)}
+.aud-opt[aria-pressed="true"]{border-color:var(--neon);background:#ff3ea51f;box-shadow:inset 0 0 0 1px var(--neon)}
+.aud-fam[aria-pressed="true"]{border-color:var(--naranja);background:#ff9f431f;box-shadow:inset 0 0 0 1px var(--naranja)}
