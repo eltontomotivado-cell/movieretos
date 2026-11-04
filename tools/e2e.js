@@ -14,10 +14,10 @@ const { chromium, devices } = require('playwright');
   // partida rápida
   await page.click('[data-act="bt-quick"]');
   await page.waitForTimeout(300);
-  await page.click('[data-act="close-layer"]');
+  await page.click('.overlay [data-act="round-go"]');
   for (let i = 0; i < 40; i++) {
     if (await page.$('.champ')) break;
-    if (await page.$('.overlay [data-act="close-layer"]')) { await page.click('.overlay [data-act="close-layer"]'); await page.waitForTimeout(150); }
+    if (await page.$('.overlay [data-act="round-go"]')) { await page.click('.overlay [data-act="round-go"]'); await page.waitForTimeout(150); }
     if (await page.$('[data-act="pick"]')) {
       await page.click('[data-act="pick"][data-side="' + (i % 3 === 0 ? 1 : 0) + '"]');
       await page.waitForTimeout(500);
