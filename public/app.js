@@ -175,7 +175,7 @@ function fitTitle(t, boxW, boxH, maxFs){
 }
 /* Carta vertical: 88 de ancho y 40 de alto. Tira apaisada del duelo: 58 de ancho y 26 de alto (en % del ancho). */
 const titleSize = t => fitTitle(t, 88, 40, 25);
-const titleSizeWide = t => fitTitle(t, 58, 26, 12);
+const titleSizeWide = t => fitTitle(t, 52, 24, 12);
 function cardHTML(f, extra){
   const osc = f.o > 0 ? `<span class="seal" title="${f.o} Óscar">${I.trophy}${f.o}</span>` : "<span></span>";
   return `<div class="vhs ${variant(f)} s-${f.s} ${extra||""}" style="${paletteStyle(f)}">
@@ -187,6 +187,40 @@ function cardHTML(f, extra){
       <div class="vhs-meta">${f.y} · <b>${esc(f.d)}</b></div>
       <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
     </div>
+  </div>`;
+}
+/* Carteles minimalistas: id → ruta (por ejemplo "az030": "/carteles/az030.svg"). Si hay cartel, sustituye al dibujo del estuche. */
+const CARTELES = {};
+const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+/* Estuche de VHS (estilo crema): franjas con los colores de la película, número de carta como el «T-120» de las cintas */
+function sleeveSVG(f){
+  const p = paleta(f), cols = [p.c[1], p.c[2], p.c[3], p.c[4], p.hi];
+  const cartel = CARTELES[f.id];
+  const art = cartel
+    ? `<image href="${esc(cartel)}" x="0" y="0" width="100" height="143" preserveAspectRatio="xMidYMid slice"/>`
+    : `<text x="7" y="46" class="sv-u" font-style="italic" font-size="7.5" fill="#3a2f30">${esc(decName(f.y))}</text>
+       <text x="5" y="76" class="sv-d" font-size="34" fill="#17141c" letter-spacing="-.5">Nº${String(f.n).padStart(3,"0")}</text>
+       ${cols.map((c, i) => `<rect x="0" y="${86 + i*9.6}" width="100" height="9.6" fill="${c}"/>`).join("")}
+       <path d="M100 82 L100 146 L66 126 Q62 122 66 112 Z" fill="#1b1a1f"/><rect x="70" y="106" width="8" height="10" rx="1.5" fill="#d8d2c4"/>`;
+  return `<svg viewBox="0 0 100 165" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="100" height="165" fill="#f4ecd6"/>
+    ${art}
+    <text x="7" y="13" class="sv-t" font-size="5" fill="#3a2f30" letter-spacing=".4">MOVIERETOS</text>
+    <rect x="7" y="146" width="22" height="11" fill="none" stroke="#17141c" stroke-width="1"/><text x="18" y="154.4" text-anchor="middle" class="sv-d" font-size="8" fill="#17141c">VHS</text>
+    <text x="33" y="150.4" class="sv-u" font-size="5" fill="#17141c">VIDEO CASSETTE</text><text x="33" y="156.6" class="sv-t" font-size="3.4" fill="#5d4d55">${f.y} · ${esc(clip(f.d.toUpperCase(), 22))}</text></svg>`;
+}
+/* Tira panorámica del duelo en vertical: estuche a la izquierda, título e información a la derecha */
+function stripHTML(f){
+  const x = fichaOf(f.id);
+  let hook = "";
+  if(x){ const sent = x.d.split(". "); hook = sent[0]; if(hook.length < 45 && sent[1]) hook += ". " + sent[1]; hook = clip(hook, 110); }
+  return `<div class="vstrip" style="${paletteStyle(f)}">
+    <div class="vs-wash"></div>
+    <div class="vs-sleeve">${sleeveSVG(f)}</div>
+    ${f.o > 0 ? `<span class="vs-seal">${I.trophy}${f.o}</span>` : ""}
+    <div class="vs-right"><span class="vs-kick">${esc(decName(f.y))} · ${f.y}</span>
+      <h3 class="vs-title" style="font-size:${titleSizeWide(f.t)}cqw">${esc(f.t)}</h3>
+      <span class="vs-meta"><b>${esc(f.d)}</b></span>
+      ${hook ? `<span class="vs-hook">${esc(hook)}</span>` : ""}</div>
   </div>`;
 }
 function spineHTML(f){
@@ -714,9 +748,9 @@ VIEWS.duel = {
     const coached = !!lsGet("mr.coached", false) || !!g.sala;
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
       ${strip}<section class="duel ${coached ? "" : "nudge"}">
-        <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
+        <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}${stripHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
-        <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
+        <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}${stripHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
       </section>
       ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
       </div>
