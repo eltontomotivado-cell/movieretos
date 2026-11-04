@@ -618,3 +618,21 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .chip-x{margin-left:6px;width:20px;height:20px;border-radius:50%;background:var(--sala-2);border:1px solid var(--linea);font-size:14px;line-height:1;color:var(--texto)}
 .pick.mine .vhs{box-shadow:0 0 0 3px var(--oro),0 0 26px #ebbd4f88}
 .pick.mine::after{content:"Tu voto";position:absolute;left:50%;top:-12px;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:var(--oro);color:#1b1206;font-weight:800;font-size:12px;z-index:3}
+.join-cta{border-style:solid;border-color:var(--oro)}
+
+/* Preparar batalla: cómo se vota + opciones plegadas */
+.mode-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode-pick button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 12px;border-radius:12px;background:var(--sala-2);border:1.5px solid var(--linea);min-height:110px}
+.mode-pick b{font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1;text-transform:uppercase}
+.mode-pick span{font-size:13px;color:var(--texto-2);line-height:1.35}
+.mode-pick button[aria-pressed="true"]{border-color:var(--neon);background:var(--sala-3);box-shadow:0 0 0 1px var(--neon)}
+.more{border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea)}
+.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more summary b{display:block;font-size:16px}
+.more summary small{display:block;font-size:13px;color:var(--texto-2);margin-top:2px}
+.more summary svg{flex:none;transition:transform .2s}
+.more[open] summary svg{transform:rotate(90deg)}
+.more-body{display:flex;flex-direction:column;gap:18px;padding:4px 14px 16px}
+/* Clasificación: franja con los colores de la carátula */
+.row-main.pal{border-left:5px solid;border-image:linear-gradient(180deg,var(--c1),var(--c3),var(--c5)) 1;padding-left:9px}

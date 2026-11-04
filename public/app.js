@@ -521,23 +521,32 @@ VIEWS.btsetup = {
     while(su.size > max && su.size > 8) su.size /= 2;
     const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
       ${su.players.length < 12 ? `<button class="ghost" data-act="bt-addp">+ Añadir jugador</button>` : ""}</div>` : "";
+    const phones = !!su.room;
     return `<section class="setup">
+      <div><span class="field-label">¿Cómo vais a votar?</span>
+        <div class="mode-pick">
+          <button data-act="bt-vote" data-v="hand" aria-pressed="${!phones}"><b>A mano alzada</b><span>Una sola pantalla. Votáis levantando la mano y tocáis la ganadora.</span></button>
+          <button data-act="bt-vote" data-v="phones" aria-pressed="${phones}"><b>Cada uno con su móvil</b><span>Código de sala y QR. Todos votáis desde vuestro teléfono.</span></button>
+        </div>
+        <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
+        ${salaPanelHTML()}
+        ${phones ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
+      </div>
       ${filterPicker(su, "bt")}
       <div><span class="field-label">Películas en el torneo</span>
         <div class="chips">${SIZES.map(n => `<button class="chip" data-act="bt-size" data-v="${n}" aria-pressed="${su.size===n}" ${n>max?"disabled":""}>${n}<small>${minutes(n)}</small></button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
       </div>
-      <div>
-        <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
-        <button class="switch-row" data-act="bt-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Votar cada uno con su móvil</b><span>Esta pantalla enseña los duelos y cada jugador vota desde su teléfono con un código de sala.</span></span></button>
-        ${salaPanelHTML()}
-        ${su.room ? `<button class="switch-row" data-act="bt-mixed" aria-pressed="${!!su.mixed}" style="margin-top:12px"><span class="switch"></span><span><b>Hay gente sin móvil</b><span>Para niños o abuelos: levantan la mano y tú sumas sus votos en esta pantalla. Cierras tú cada votación.</span></span></button>` : ""}
-      </div>
-      <div>
-        <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
-        ${players}
-      </div>
-      <button class="btn primary" data-act="bt-start">Empezar batalla</button>
+      <details class="more" id="bt-more" ${S.btMore ? "open" : ""}>
+        <summary><span><b>Entradas de cine</b><small>${su.tickets ? "Activadas: cada jugador recibe una entrada secreta" : "Un juego extra para jugar en grupo"}</small></span>${I.chev}</summary>
+        <div class="more-body">
+          <div>
+            <button class="switch-row" data-act="bt-tickets" aria-pressed="${su.tickets}"><span class="switch"></span><span><b>Entradas de cine</b><span>Cada jugador recibe entradas al azar sin saber de qué película son. Quien tenga la entrada de la ganadora se lleva el Óscar.</span></span></button>
+            ${players}
+          </div>
+        </div>
+      </details>
+      <button class="btn primary" data-act="bt-start">Empezar · ${su.size} películas · ${minutes(su.size)}</button>
     </section>`;
   }
 };
@@ -920,7 +929,7 @@ VIEWS.ranking = {
       const mvh = m === "new" ? `<span class="mv new">NUEVA</span>` : m > 0 ? `<span class="mv up">▲${m}</span>` : m < 0 ? `<span class="mv down">▼${-m}</span>` : `<span class="mv same">–</span>`;
       const val = R.tab === "elo" ? Math.round(s.elo) : R.tab === "champ" ? s.titles : s.w;
       const sub = R.tab === "champ" ? `${s.finals} ${s.finals===1?"final":"finales"} · ${Math.round(s.elo)} pts` : `${f.y} · ${s.w} G – ${s.l} P`;
-      return `<li><button class="row" data-act="film" data-id="${s.id}"><span class="pos">${i+1}</span>${mvh}<span class="row-main"><span class="row-title">${esc(f.t)}</span><span class="row-sub"><span class="dot ${f.s}"></span>${sub}</span></span><span class="row-val">${val}<small>${TABS[R.tab].unit}</small></span></button></li>`;
+      return `<li><button class="row" data-act="film" data-id="${s.id}"><span class="pos">${i+1}</span>${mvh}<span class="row-main pal" style="${paletteStyle(f)}"><span class="row-title">${esc(f.t)}</span><span class="row-sub"><span class="dot ${f.s}"></span>${sub}</span></span><span class="row-val">${val}<small>${TABS[R.tab].unit}</small></span></button></li>`;
     }).join("")}</ol>` : `<p class="empty" style="padding:16px 0">${R.tab === "champ" ? "Todavía ninguna batalla ha llegado al final." : "Todavía no hay duelos. Jugad una batalla y la clasificación empezará a moverse desde el primer voto."}</p>`;
     const feed = R.tab === "champ" && rd.champs.length ? `<div><span class="field-label">Últimas campeonas</span><ul class="feed">${rd.champs.slice(0,8).map(d => `<li><b>${esc(BY_ID[d.champ].t)}</b><span>${d.size} pelis · ${dateShort(d.upd||d.at)}</span></li>`).join("")}</ul></div>` : "";
     const scopeNote = scope === "local"
@@ -1700,7 +1709,7 @@ VIEWS.reglas = {
         <li>Salen dos cartas. Votad a mano alzada y tocad la que gane: <strong>pasa a la zona Óscar</strong>. La otra va a la basura.</li>
         <li>Al acabar cada ronda se vuelve a barajar, como con las cartas de papel, hasta que solo queda <strong>una ganadora</strong>.</li>
         <li><strong>Empate:</strong> decide el votante más veterano, gana la que tenga más Óscar o se lanza una moneda. Acordadlo antes de empezar.</li>
-        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, activa «Votar cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Cuando han votado todos, gana la más votada; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
+        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, elige «Cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Tú también votas tocando una carta. No pasa al siguiente duelo hasta que han votado todos; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
         <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
       </ol>
       <div><h2>Con varios móviles</h2></div>
@@ -2184,6 +2193,7 @@ const A = {
   "bt-theme"(el){ S.setup.theme = el.dataset.v; render(true); },
   "cr-theme"(el){ S.crSetup.theme = el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
   "ne-theme"(el){ S.neSetup.theme = el.dataset.v; lsSet("mr.nesetup", S.neSetup); render(true); },
+  "bt-vote"(el){ const want = el.dataset.v === "phones"; if(!!S.setup.room !== want) A["bt-room"](); },
   "bt-room"(){
     S.setup.room = !S.setup.room;
     if(S.setup.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); }
@@ -2402,6 +2412,7 @@ let crNameT = null, hnT = null;
 document.addEventListener("submit", e => {
   if(e.target && e.target.id === "sala-guess-form"){ e.preventDefault(); salaGuess(); }
 });
+document.addEventListener("toggle", e => { if(e.target && e.target.id === "bt-more") S.btMore = e.target.open; }, true);
 document.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
