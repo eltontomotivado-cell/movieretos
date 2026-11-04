@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, "..");
 const PEL = path.join(ROOT, "public", "peliculas.js");
 const FIC = path.join(ROOT, "public", "fichas.json");
 const TAGS = new Set(["fam", "ani", "com", "acc", "mie", "rom", "cf", "dra", "his", "cri", "mus"]);
-const SERIES_NAMES = { az: "Azul", am: "Amarilla", ve: "Verde", ro: "Rosa", in: "Infantil", nu: "Estrenos 2020–2026" };
+const SERIES_NAMES = { az: "Azul", am: "Amarilla", ve: "Verde", ro: "Rosa", in: "Infantil", nu: "Estrenos 2020–2026", gr: "Grandes que faltan", es: "Cine español" };
 
 const src = fs.readFileSync(PEL, "utf8");
 eval(src + ";global.PELICULAS = PELICULAS;");
