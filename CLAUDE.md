@@ -45,15 +45,21 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 - **Creativo**: robas carta y tiras el dado (Teatro, Neón, Vocales, Preguntas, Dibujar, Eres la estrella).
 - **Clasificación**: Global (servidor) y «Este móvil» (localStorage). Tres pestañas: Puntuación (Elo), Campeonas y Más votadas.
 
+## Hecho además
+
+- Torneos por década («Mundial de los 80»), con chips de década en la preparación de la batalla.
+- Imagen para compartir la campeona: carátula dibujada en canvas a 1080×1350, compartida con Web Share como archivo, o mostrada para guardarla si el móvil no lo permite.
+- Sonido opcional sintetizado con Web Audio (sin archivos), con botón en el inicio y activado por defecto.
+- Estantería del inicio en una sola balda.
+- Fichas: botón «De qué va» en cada cinta del duelo, en la ficha y en Creativo. El texto está en `public/fichas.json`: `{"az001": {"d": descripción, "x": dato de videoclub o null}}`.
+
 ## Pendiente (por orden de prioridad)
 
-1. Descripciones propias de cada película (botón «i» en las cintas del duelo y ficha).
-2. Imagen para compartir la campeona (canvas + Web Share con archivo).
-3. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
-4. Votación con varios móviles, con código de sala (estilo Jackbox).
-5. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
-6. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
-7. Afiliados (Amazon) en las fichas, cuando haya tráfico.
+1. Reto del día: un Neón diario igual para todo el mundo y un duelo del día, con resultado para compartir.
+2. Votación con varios móviles, con código de sala (estilo Jackbox).
+3. Versus de personajes («¿quién te gusta más?» y «¿quién ganaría una pelea?»), solo con texto.
+4. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
+5. Afiliados (Amazon) en las fichas, cuando haya tráfico.
 
 ## Comandos
 

@@ -48,6 +48,11 @@ function seriesPicker(sel, act){
     <p class="hint" style="margin-top:8px">${n} películas en el mazo${set.length < SERIES_KEYS.length ? ` · <button class="link" data-act="${act}" data-v="all">Usar todas</button>` : ""}</p>`;
 }
 const SIZES = [8,16,32,64,128,256,512];
+const DECADES = [["all","Todas"],["cl","Clásicos"],["70","Años 70"],["80","Años 80"],["90","Años 90"],["00","Años 2000"],["10","Años 2010"],["20","Años 2020"]];
+const MUNDIAL = {cl:"Mundial de los clásicos","70":"Mundial de los 70","80":"Mundial de los 80","90":"Mundial de los 90","00":"Mundial de los 2000","10":"Mundial de los 2010","20":"Mundial de los 2020"};
+function decKey(y){ if(y < 1970) return "cl"; const d = Math.floor(y/10)*10; return String(d).slice(2); }
+function poolFor(su){ const ids = deckIds(su.deck); const d = su.decade; return (!d || d === "all") ? ids : ids.filter(id => decKey(BY_ID[id].y) === d); }
+function battleName(g){ return g.decade && MUNDIAL[g.decade] ? MUNDIAL[g.decade] : deckName(g.deck); }
 const SECS_PER_DUEL = 20;
 
 /* ================= Utilidades ================= */
@@ -135,11 +140,11 @@ let shelfEl = null;
 function getShelf(){
   if(!shelfEl){
     const ids = shuffle(FILMS.map(f => f.id));
-    const rowA = ids.slice(0, 36), rowB = ids.slice(36, 72);
+    const rowA = ids.slice(0, 48);
     const row = list => { const h = list.map(id => spineHTML(BY_ID[id])).join(""); return `<div class="shelf-row"><div class="track">${h}${h}</div></div>`; };
     const wrap = document.createElement("div");
     wrap.className = "shelf"; wrap.setAttribute("aria-label", "Estantería de películas");
-    wrap.innerHTML = row(rowA) + row(rowB);
+    wrap.innerHTML = row(rowA);
     shelfEl = wrap;
   }
   const t = (performance.now() - SHELF_T0)/1000;
@@ -388,8 +393,11 @@ function topBack(title, sub, act){
 }
 
 /* ---------- Inicio ---------- */
+const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
 VIEWS.home = {
-  top: () => "",
+  top: () => `<span style="flex:1"></span>${soundBtn()}`,
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
@@ -431,12 +439,15 @@ VIEWS.btsetup = {
   top: () => topBack("Batalla", "Preparar"),
   body(){
     const su = S.setup;
-    const max = deckIds(su.deck).length;
+    const max = poolFor(su).length;
     while(su.size > max && su.size > 8) su.size /= 2;
+    const decChips = DECADES.map(([k,n]) => { const c = poolFor(Object.assign({}, su, {decade:k})).length; return `<button class="chip" data-act="bt-dec" data-v="${k}" aria-pressed="${(su.decade||"all")===k}" ${c < 8 ? "disabled" : ""}>${n}<small>${c} pelis</small></button>`; }).join("");
     const players = su.tickets ? `<div class="players">${su.players.map((p,i) => `<div class="player"><input id="bt-p${i}" data-bt-player="${i}" maxlength="18" placeholder="Jugador ${i+1}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="bt-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
       ${su.players.length < 12 ? `<button class="ghost" data-act="bt-addp">+ Añadir jugador</button>` : ""}</div>` : "";
     return `<section class="setup">
       <div><span class="field-label">Series</span>${seriesPicker(su.deck, "bt-deck")}</div>
+      <div><span class="field-label">Década</span><div class="chips">${decChips}</div>
+        ${su.decade && su.decade !== "all" ? `<p class="hint" style="margin-top:8px">${esc(MUNDIAL[su.decade])}: solo películas de esa época.</p>` : ""}</div>
       <div><span class="field-label">Películas en el torneo</span>
         <div class="chips">${SIZES.map(n => `<button class="chip" data-act="bt-size" data-v="${n}" aria-pressed="${su.size===n}" ${n>max?"disabled":""}>${n}<small>${minutes(n)}</small></button>`).join("")}</div>
         <p class="hint" style="margin-top:8px">${su.size-1} duelos. Se sacan ${su.size} cartas al azar y en cada ronda se vuelven a barajar.</p>
@@ -454,10 +465,10 @@ VIEWS.btsetup = {
 function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
 function startBattle(cfg){
   const su = cfg || S.setup;
-  const pool = deckIds(su.deck);
+  const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
   const ids = shuffle(pool).slice(0, size);
-  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode(su.deck), size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
+  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode(su.deck), decade:su.decade && su.decade !== "all" ? su.decade : null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
     const names = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
     const holder = {};
@@ -493,7 +504,7 @@ function pick(side){
     els[side].querySelector(".stamp").textContent = "Zona Óscar";
     els[1-side].querySelector(".stamp").textContent = "A la basura";
   }
-  vibrate(18);
+  vibrate(18); sfx("pick");
   g.stack.push(JSON.stringify({round:g.round, next:g.next, idx:g.idx, n:g.duels.length, champion:g.champion}));
   if(g.stack.length > 25) g.stack.shift();
   g.duels.push(w + ">" + l);
@@ -561,7 +572,7 @@ function showRound(g){
   const list = g.round.map(id => `<span class="s-${BY_ID[id].s}">${esc(BY_ID[id].t)}</span>`).join("");
   $("#layer").innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(roundName(n))}">
     <div class="round-card">
-      <span class="round-eyebrow">${g.duels.length ? "Siguiente ronda" : esc(deckName(g.deck))}</span>
+      <span class="round-eyebrow">${g.duels.length ? "Siguiente ronda" : esc(battleName(g))}</span>
       <h2 class="round-name">${esc(roundName(n))}</h2>
       <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
@@ -588,6 +599,7 @@ function tieCoin(){
   const res = rnd(2);
   openSheet(`<h2>A cara o cruz</h2><p class="lead">Cara: ${esc(fa.t)}. Cruz: ${esc(fb.t)}.</p>
     <div class="coin-stage"><div class="coin ${res===0?"spin-a":"spin-b"}"><div class="coin-face">${esc(fa.t)}</div><div class="coin-face back">${esc(fb.t)}</div></div></div>`);
+  sfx("coin");
   setTimeout(() => { closeSheet(); pick(res); }, reduceMotion() ? 600 : 2100);
 }
 
@@ -598,18 +610,92 @@ function savedLine(){
   if(n) return "Subiendo al ranking global…";
   return "Guardada en el ranking global y en este móvil.";
 }
+function cssVars(cls, names){
+  const el = document.createElement("div"); el.className = cls; el.style.cssText = "position:absolute;visibility:hidden;width:1px;height:1px";
+  document.body.appendChild(el); const cs = getComputedStyle(el); const out = {};
+  names.forEach(n => { out[n] = cs.getPropertyValue(n).trim(); }); el.remove(); return out;
+}
+function rrect(x, X, Y, W, H, r){ x.beginPath(); x.moveTo(X+r, Y); x.arcTo(X+W, Y, X+W, Y+H, r); x.arcTo(X+W, Y+H, X, Y+H, r); x.arcTo(X, Y+H, X, Y, r); x.arcTo(X, Y, X+W, Y, r); x.closePath(); }
+function wrapLines(x, text, maxW){
+  const words = text.split(/\s+/); const lines = []; let line = "";
+  for(const w of words){ const t = line ? line + " " + w : w; if(x.measureText(t).width <= maxW || !line) line = t; else { lines.push(line); line = w; } }
+  if(line) lines.push(line); return lines;
+}
+async function champImage(g){
+  const f = BY_ID[g.champion];
+  try{ await Promise.all(['900 80px "Big Shoulders Display"','400 40px "Courier Prime"','400 40px "VT323"','400 80px "Neonderthaw"','700 40px "Figtree"'].map(q => document.fonts.load(q))); }catch(e){}
+  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  const bg = x.createRadialGradient(W/2, -100, 50, W/2, 0, H); bg.addColorStop(0, "#4a1a52"); bg.addColorStop(.62, "#140b1a"); bg.addColorStop(1, "#140b1a");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.textAlign = "center"; x.textBaseline = "alphabetic";
+  x.fillStyle = "#ffe3f3"; x.shadowColor = "#ff3ea5"; x.shadowBlur = 34; x.font = '400 118px "Neonderthaw", cursive'; x.fillText("movieRetos", W/2, 160); x.fillText("movieRetos", W/2, 160); x.shadowBlur = 0;
+  x.font = '400 50px "VT323", monospace'; x.fillStyle = "#ebbd4f"; x.fillText("▶ MI MEJOR PELÍCULA", W/2, 238);
+  // Carátula
+  const v = cssVars(`vhs ${tone(f)} ${decClass(f.y)} s-${f.s}`, ["--cov","--ink","--sub","--c1","--c2","--c3","--c4","--c5","--sc"]);
+  const cw = 500, ch = 825, cx = (W - cw)/2, cy = 280;
+  x.save(); x.shadowColor = "#ebbd4f"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = v["--cov"]; x.fill(); x.restore();
+  x.save(); rrect(x, cx, cy, cw, ch, 12); x.clip();
+  x.fillStyle = v["--cov"]; x.fillRect(cx, cy, cw, ch);
+  x.textAlign = "left"; x.font = '400 34px "VT323", monospace'; x.fillStyle = v["--ink"]; x.fillText("MOVIERETOS", cx + 30, cy + 54);
+  const dl = decName(f.y).toUpperCase(); const dw = x.measureText(dl).width + 20;
+  x.fillRect(cx + cw - 30 - dw, cy + 26, dw, 38); x.fillStyle = v["--cov"]; x.fillText(dl, cx + cw - 20 - dw, cy + 55);
+  const ay = cy + 84, ah = 360;
+  x.save(); x.globalAlpha = .28; x.strokeStyle = v["--ink"]; x.lineWidth = 2.5; x.font = '900 190px "Big Shoulders Display", Impact, sans-serif'; x.strokeText(String(f.y), cx + 26, ay + 160); x.restore();
+  const bars = [v["--c1"], v["--c2"], v["--c3"], v["--c4"], v["--c5"]];
+  bars.forEach((c, i) => { x.fillStyle = c; x.fillRect(cx, ay + 150 + i * 42, cw, 34); });
+  // Título
+  x.fillStyle = v["--ink"];
+  const tTop = ay + ah + 22, tBottom = cy + ch - 124;
+  let fs = 110, lines, lh;
+  for(;;){
+    x.font = `900 ${fs}px "Big Shoulders Display", Impact, sans-serif`;
+    lines = wrapLines(x, f.t.toUpperCase(), cw - 60); lh = fs * .92;
+    if((lines.every(l => x.measureText(l).width <= cw - 60) && lines.length * lh <= tBottom - tTop) || fs <= 34) break;
+    fs -= 4;
+  }
+  let ty = tTop + fs * .82;
+  lines.forEach(l => { x.fillText(l, cx + 30, ty); ty += lh; });
+  x.font = '400 30px "Courier Prime", monospace'; x.fillStyle = v["--sub"];
+  x.fillText(f.d.length > 32 ? f.d.slice(0, 31) + "…" : f.d, cx + 30, Math.min(ty - lh + fs * .2 + 40, cy + ch - 92));
+  // Pie
+  x.font = '400 30px "VT323", monospace'; x.fillStyle = v["--ink"]; x.strokeStyle = v["--ink"]; x.lineWidth = 2;
+  x.strokeRect(cx + 30, cy + ch - 70, 150, 40); x.fillText("VHS · PAL", cx + 44, cy + ch - 40);
+  if(f.o > 0){ const t = `${f.o} ÓSCAR`; x.font = '900 32px "Big Shoulders Display", Impact, sans-serif'; const w = x.measureText(t).width + 34; rrect(x, cx + cw - 30 - w, cy + ch - 72, w, 44, 22); x.fillStyle = "#ebbd4f"; x.fill(); x.fillStyle = "#2a1a00"; x.fillText(t, cx + cw - 13 - w, cy + ch - 40); }
+  // Pegatina del videoclub
+  x.save(); x.translate(cx + cw - 82, cy + 150); x.rotate(.2); x.beginPath(); x.arc(0, 0, 54, 0, Math.PI*2); x.fillStyle = v["--sc"]; x.fill();
+  x.fillStyle = "#160c1a"; x.textAlign = "center"; x.font = '400 22px "VT323", monospace'; x.fillText("Nº", 0, -14); x.font = '900 40px "Big Shoulders Display", Impact, sans-serif'; x.fillText(String(f.n).padStart(3, "0"), 0, 24); x.restore();
+  x.restore();
+  x.strokeStyle = "#ebbd4f"; x.lineWidth = 6; rrect(x, cx, cy, cw, ch, 12); x.stroke();
+  // Texto final
+  x.textAlign = "center"; x.fillStyle = "#f7eff8"; x.font = '700 42px "Figtree", sans-serif';
+  x.fillText(`Ganó una batalla de ${g.size} películas`, W/2, cy + ch + 78);
+  x.fillStyle = "#bba9c6"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
+  x.fillStyle = "#9dfcc0"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
+  return cv;
+}
+let shareText = "";
 async function shareChamp(){
   const g = S.game; if(!g || !g.champion) return;
   const c = BY_ID[g.champion];
-  const text = `Mi mejor película en movieRetos: ${c.t}. Ganó una batalla de ${g.size} películas a votación. ¿Cuál sería la tuya?`;
   const url = location.origin + "/";
-  try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url}); return; } }
-  catch(e){ if(e && e.name === "AbortError") return; }
-  try{ await navigator.clipboard.writeText(text + " " + url); toast("Copiado. Pégalo en WhatsApp o donde quieras."); }
-  catch(e){ toast(text); }
+  shareText = `Mi mejor película en movieRetos: ${c.t}. Ganó una batalla de ${g.size} películas a votación. ¿Cuál sería la tuya? ${url}`;
+  let file = null, dataUrl = "";
+  try{
+    const cv = await champImage(g);
+    dataUrl = cv.toDataURL("image/png");
+    const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+    if(blob) file = new File([blob], "movieretos-campeona.png", {type:"image/png"});
+  }catch(e){}
+  try{
+    if(file && navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], text:shareText, title:"movieRetos"}); return; }
+  }catch(e){ if(e && e.name === "AbortError") return; }
+  openSheet(`<h2>Tu campeona</h2><p class="lead">Mantén pulsada la imagen para guardarla y compártela donde quieras.</p>
+    ${dataUrl ? `<img src="${dataUrl}" alt="Carátula de ${esc(c.t)}, la mejor película de tu batalla" style="width:100%;border-radius:12px;margin-bottom:12px">` : ""}
+    <div class="btn-row"><button class="btn secondary" data-act="copy-share">Copiar el texto</button>${navigator.share ? `<button class="btn gold" data-act="share-text">Compartir enlace</button>` : `<button class="btn gold" data-act="close-layer">Listo</button>`}</div>`);
 }
 VIEWS.champ = {
-  top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(deckName(S.game.deck))} · ${S.game.size} películas</span>Fin de la batalla</h1>`,
+  top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(battleName(S.game))} · ${S.game.size} películas</span>Fin de la batalla</h1>`,
   body(){
     const g = S.game; const c = BY_ID[g.champion];
     const path = g.duels.filter(d => d.startsWith(g.champion + ">")).map(d => d.split(">")[1]);
@@ -635,7 +721,7 @@ VIEWS.champ = {
       <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
     </section>`;
   },
-  mount(){ confetti(); }
+  mount(){ confetti(); sfx("win"); }
 };
 function confetti(){
   if(reduceMotion()) return;
@@ -756,7 +842,7 @@ function crTick(){
   const left = Math.max(0, Math.ceil((c.end - Date.now())/1000));
   el.textContent = left;
   el.classList.toggle("low", left <= 10 && left > 0);
-  if(left === 0){ el.classList.add("done"); el.textContent = "¡Tiempo!"; el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); }
+  if(left === 0){ el.classList.add("done"); el.textContent = "¡Tiempo!"; el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); sfx("time"); }
 }
 VIEWS.cr = {
   fixed: true,
@@ -833,6 +919,7 @@ function rollDie(){
     i++;
     const f = i < 14 ? FACES[rnd(6)] : FACES[result];
     if(die) die.innerHTML = f.ico;
+    sfx("dice");
     if(i >= 14){ if(die) die.classList.remove("rolling"); if(name) name.textContent = f.n; vibrate(30); setTimeout(() => { c.face = result; c.vowel = null; c.phase = "face"; render(); }, 650); return; }
     delay *= 1.16; setTimeout(step, delay);
   };
@@ -889,7 +976,7 @@ function neRun(){
     if(S.view !== "ne" || ne.phase !== "writing"){ clearInterval(neTimer); return; }
     while(ne.pos < chars.length && chars[ne.pos] === " "){ word = neAdd(box, word, " ", false); ne.pos++; }
     if(ne.pos >= chars.length){ clearInterval(neTimer); ne.phase = "judge"; ne.pts = 1; setTimeout(render, 700); return; }
-    word = neAdd(box, word, chars[ne.pos], !reduceMotion()); ne.pos++;
+    word = neAdd(box, word, chars[ne.pos], !reduceMotion()); ne.pos++; sfx("letter");
   };
   neTimer = setInterval(tick, ne.speed);
   if(ne.pos === 0) setTimeout(tick, 250);
@@ -977,6 +1064,42 @@ VIEWS.reglas = {
   }
 };
 
+/* ================= Sonido ================= */
+let SOUND = lsGet("mr.sound", true) !== false;
+let AC = null;
+function audio(){
+  if(!SOUND) return null;
+  if(!AC){ try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ AC = null; } }
+  if(AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function beep(a, freq, dur, type, vol, delay){
+  const t = a.currentTime + (delay || 0);
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .2, t + .008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+}
+function noise(a, dur, vol, cutoff){
+  const n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for(let i = 0; i < n; i++) d[i] = (Math.random()*2 - 1) * (1 - i/n);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = b; f.type = "lowpass"; f.frequency.value = cutoff || 1200; g.gain.value = vol || .3;
+  src.connect(f).connect(g).connect(a.destination); src.start();
+}
+function sfx(kind){
+  const a = audio(); if(!a) return;
+  try{
+    if(kind === "pick"){ noise(a, .09, .35, 900); beep(a, 95, .16, "sine", .35); beep(a, 1400, .03, "square", .05, .05); }
+    else if(kind === "letter"){ beep(a, 2400, .015, "square", .04); beep(a, 118, .08, "sawtooth", .05); }
+    else if(kind === "dice"){ beep(a, 1500 + Math.random()*500, .02, "square", .05); }
+    else if(kind === "coin"){ beep(a, 1320, .08, "triangle", .15); beep(a, 1760, .18, "triangle", .12, .07); }
+    else if(kind === "time"){ beep(a, 880, .18, "square", .12); beep(a, 880, .18, "square", .12, .26); }
+    else if(kind === "win"){ [523, 659, 784, 1047].forEach((f, i) => beep(a, f, .26, "triangle", .16, i * .12)); }
+    else if(kind === "point"){ beep(a, 988, .1, "triangle", .14); beep(a, 1319, .2, "triangle", .12, .09); }
+  }catch(e){}
+}
+
 /* ================= Instalar en el móvil ================= */
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function isStandalone(){ try{ return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }catch(e){ return false; } }
@@ -1020,6 +1143,10 @@ const A = {
   resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
   "bt-deck"(el){ S.setup.deck = toggleSeries(S.setup.deck, el.dataset.v); render(true); },
   "bt-quick"(){ startBattle({deck:"all", size:16, tickets:false, players:[]}); },
+  "bt-dec"(el){ S.setup.decade = el.dataset.v; render(true); },
+  sound(){ SOUND = !SOUND; lsSet("mr.sound", SOUND); if(SOUND) sfx("point"); render(true); },
+  async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
+  async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
   install(){ const e = S.install; if(!e) return; S.install = null; e.prompt(); render(true); },
   "bt-size"(el){ S.setup.size = +el.dataset.v; render(true); },
@@ -1082,7 +1209,7 @@ const A = {
   "ne-check"(){ S.ne.phase = "judge"; render(); },
   "ne-award"(el){
     const ne = S.ne; const i = +el.dataset.i;
-    if(i >= 0){ ne.players[i].c += ne.pts; toast(`+${ne.pts} para ${ne.players[i].n}`); }
+    if(i >= 0){ ne.players[i].c += ne.pts; toast(`+${ne.pts} para ${ne.players[i].n}`); sfx("point"); }
     ne.round++; ne.film = null; ne.pos = 0;
     ne.phase = ne.round > ne.rounds ? "end" : "ready";
     if(ne.phase === "end") keepAwake(false);
