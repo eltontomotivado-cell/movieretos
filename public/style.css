@@ -700,3 +700,4 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .duel.nudge .slot:nth-child(3) .pick{animation-delay:1.2s}
 @keyframes nudge{0%,65%,100%{box-shadow:0 0 0 0 #ff3ea500}30%{box-shadow:0 0 0 3px var(--neon),0 0 24px #ff3ea588}}
 @media (prefers-reduced-motion:reduce){.duel.nudge .pick{animation:none}}
+.setup .howto-link{margin:10px 0 6px}
