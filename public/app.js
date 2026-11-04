@@ -7,7 +7,7 @@ const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
 const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o, g: typeof g === "string" && g ? g.split("+") : []}));
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
-const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa"};
+const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
 const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
 const NUM_WORD = {1:"una",2:"dos",3:"tres",4:"cuatro",5:"cinco",6:"seis"};
@@ -283,7 +283,7 @@ setInterval(() => { if(!document.hidden && (S.view === "home" || S.view === "ran
 
 function validDoc(d){
   if(!d || typeof d !== "object") return null;
-  const duels = Array.isArray(d.duels) ? d.duels.filter(x => typeof x === "string" && /^(az|am|ve|ro)\d{3}>(az|am|ve|ro)\d{3}$/.test(x) && (() => { const p=x.split(">"); return BY_ID[p[0]] && BY_ID[p[1]] && p[0]!==p[1]; })()) : [];
+  const duels = Array.isArray(d.duels) ? d.duels.filter(x => typeof x === "string" && /^[a-z]{2}\d{3}>[a-z]{2}\d{3}$/.test(x) && (() => { const p=x.split(">"); return BY_ID[p[0]] && BY_ID[p[1]] && p[0]!==p[1]; })()) : [];
   return {id:String(d.id||""), at:+d.at||0, upd:+d.upd||+d.at||0, deck:d.deck, size:+d.size||0, duels, champ: BY_ID[d.champ] ? d.champ : null, done: !!d.done && !!BY_ID[d.champ]};
 }
 
@@ -436,7 +436,7 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${FILMS.length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
+      <p class="tagline">${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.</p>
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
       ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida en familia</button>` : ""}
       ${retoCardHTML()}

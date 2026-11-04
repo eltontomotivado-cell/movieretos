@@ -6,7 +6,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const FILM_RE = /^(az|am|ve|ro)(\d{3})$/;
+const FILM_RE = /^(az|am|ve|ro|in|nu)(\d{3})$/; // series de la baraja + Infantil y Estrenos
 const SIZES = new Set([8, 16, 32, 64, 128, 256, 512]);
 const TORNEO_RE = /^t[a-z0-9]{8,32}$/;
 const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -305,7 +305,7 @@ export class RankingStore extends DurableObject {
     const duels = Array.isArray(b.duels) ? b.duels : [];
     const err = checkBracket(size, duels);
     if (err) return json({ error: err }, 422);
-    const deck = String(b.deck || "").slice(0, 16).replace(/[^a-z+]/g, "");
+    const deck = String(b.deck || "").slice(0, 40).replace(/[^a-z+]/g, "");
     const now = Date.now();
     const at = Math.min(+b.at || now, now);
     const keyhash = await sha256(key);
