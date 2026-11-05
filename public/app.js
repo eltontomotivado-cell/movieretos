@@ -770,6 +770,7 @@ VIEWS.duel = {
     const n = g.round.length;
     return `<button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button>
       <h1 class="tb-title"><span class="tb-sub osd">▶ Play · duelo ${g.idx+1}/${n/2}</span>${esc(roundName(n))}</h1>
+      ${salaChip(g.sala)}
       <button class="icon-btn fs-btn" data-act="fullscreen" aria-label="Pantalla completa">${I.fs}</button>
       <span class="status ${statusInfo().cls}" title="${esc(statusInfo().txt)}"><i></i></span>`;
   },
@@ -793,7 +794,7 @@ VIEWS.duel = {
       ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
       </div>
       <footer class="duel-bar">
-        <div class="land-head"><button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button><span>${esc(roundName(g.round.length))} · ${g.idx+1}/${g.round.length/2}</span></div>
+        <div class="land-head"><button class="icon-btn" data-act="bt-quit" aria-label="Salir de la batalla">${I.x}</button><span>${esc(roundName(g.round.length))} · ${g.idx+1}/${g.round.length/2}</span>${salaChip(g.sala)}</div>
         ${g.sala && !wide ? voteBarHTML() : g.sala ? "" : coached ? `<p class="neon-hint" style="font-size:16px">◀ Toca la que gane ▶</p>` : `<p class="neon-hint coach">Toca la película que prefieras. La otra se elimina.</p>`}
         <div class="duel-actions">
           <button class="pill-btn" data-act="undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
@@ -1224,11 +1225,12 @@ VIEWS.cr = {
   top(){
     const c = S.cr;
     return `<button class="icon-btn" data-act="cr-quit" aria-label="Terminar partida">${I.x}</button>
-      <h1 class="tb-title"><span class="tb-sub">Creativo${c.goal ? " · a " + c.goal + " puntos" : ""}</span>${c.phase === "end" ? "Fin de la partida" : "Turno de " + esc(c.players[c.turn].n)}</h1>`;
+      <h1 class="tb-title"><span class="tb-sub">Creativo${c.goal ? " · a " + c.goal + " puntos" : ""}</span>${c.phase === "end" ? "Fin de la partida" : "Turno de " + esc(c.players[c.turn].n)}</h1>
+      ${salaChip(c.sala)}`;
   },
   body(){
     const c = S.cr;
-    const scores = `<div class="scores">${c.players.map((p,i) => `<span class="score ${i===c.turn?"on":""}">${esc(p.n)} <b>${p.c}</b></span>`).join("")}${c.sala && SALA.role === "host" && SALA.code ? `<button class="score code-chip" data-act="sala-code" aria-label="Ver el código y el QR de la sala">Sala ${esc(SALA.code)}</button>` : ""}</div>`;
+    const scores = `<div class="scores">${c.players.map((p,i) => `<span class="score ${i===c.turn?"on":""}">${esc(p.n)} <b>${p.c}</b></span>`).join("")}</div>`;
     const f = c.film ? BY_ID[c.film] : null;
     const face = c.face != null ? FACES[c.face] : null;
     let inner = "";
@@ -1594,11 +1596,11 @@ VIEWS.ne = {
   top(){
     const ne = S.ne;
     return `<button class="icon-btn" data-act="ne-quit" aria-label="Terminar partida">${I.x}</button>
-      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Cartelera</h1>`;
+      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Cartelera</h1>${salaChip(ne.sala)}`;
   },
   body(){
     const ne = S.ne;
-    const scores = `<div class="scores">${ne.players.map(p => `<span class="score">${esc(p.n)} <b>${p.c}</b></span>`).join("")}${ne.sala && SALA.role === "host" && SALA.code ? `<button class="score code-chip" data-act="sala-code" aria-label="Ver el código y el QR de la sala">Sala ${esc(SALA.code)}</button>` : ""}</div>`;
+    const scores = `<div class="scores">${ne.players.map(p => `<span class="score">${esc(p.n)} <b>${p.c}</b></span>`).join("")}</div>`;
     const f = ne.film ? BY_ID[ne.film] : null;
     let inner = "";
     if(ne.phase === "ready"){
@@ -2007,6 +2009,8 @@ const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 function newCode(){ let c = ""; for(let i = 0; i < 4; i++) c += CODE_LETTERS[rnd(CODE_LETTERS.length)]; return c; }
 function newPid(){ const a = "abcdefghijklmnopqrstuvwxyz0123456789"; let k = ""; for(let i = 0; i < 16; i++) k += a[rnd(a.length)]; return k; }
 function hostName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18) || "Anfitrión"; }
+/* Código de la sala siempre visible en la barra de arriba del anfitrión (toca para ver el QR) */
+const salaChip = on => on && SALA.role === "host" && SALA.code ? `<button class="top-code" data-act="sala-code" aria-label="Código de la sala ${esc(SALA.code)}. Toca para ver el QR"><small>SALA</small>${esc(SALA.code)}</button>` : "";
 function salaLink(code){ return location.origin + "/?sala=" + code; }
 function salaOpen(){ return !!(SALA.code && SALA.ws && SALA.ws.readyState === 1); }
 function salaSend(m){ if(salaOpen()) try{ SALA.ws.send(JSON.stringify(m)); }catch(e){} }
@@ -2192,7 +2196,7 @@ function voteBarHTML(){
   };
   const waiting = live && st.open && !mixed && players.length && voted < players.length ? `<p class="hint">Hasta que voten todos no pasa al siguiente. Si alguien se ha ido, sácalo con la ×.</p>` : "";
   return `<div id="votebar" class="votebar">
-    <div class="vb-top"><span class="vb-count">${count}</span><span class="vb-timer" id="vb-timer"></span><button class="vb-code" data-act="sala-code" aria-label="Ver el código y el QR de la sala">Sala ${esc(SALA.code)} · QR</button></div>
+    <div class="vb-top"><span class="vb-count">${count}</span><span class="vb-timer" id="vb-timer"></span></div>
     ${handRow}
     <div class="sala-players">${players.map(row).join("")}</div>
     ${waiting}

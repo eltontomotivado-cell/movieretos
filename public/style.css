@@ -789,3 +789,9 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .vowel-reel{display:grid;place-items:center;width:92px;height:92px;margin:4px auto 2px;border-radius:16px;background:linear-gradient(#fbf4e3,#efe2c8);color:var(--tinta);font-family:var(--f-display);font-weight:900;font-size:64px;line-height:1;box-shadow:inset 0 0 0 3px var(--oro),0 8px 18px #0009}
 .vowel-reel.spin{filter:blur(.6px);transform:translateY(-1px)}
 .vowel-reel.done{animation:rtpop .5s ease-out}
+
+/* Código de la sala en la barra de arriba */
+.top-code{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:68px;height:44px;padding:0 10px;border-radius:12px;border:1.5px solid #a9e4c488;background:#a9e4c41a;color:var(--osd);font-family:var(--f-osd);font-size:25px;line-height:.85;letter-spacing:.12em}
+.top-code small{font-size:11px;letter-spacing:.16em;opacity:.85;margin-bottom:1px}
+.land-head .top-code{margin-left:auto}
+.vb-code{white-space:nowrap}
