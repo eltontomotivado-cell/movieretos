@@ -1,6 +1,6 @@
 import re, shutil, os
 base='node_modules/@fontsource'
-want={'big-shoulders-display':[700,800,900],'figtree':[400,500,600,700,800],'courier-prime':[400,700],'neonderthaw':[400],'vt323':[400],'tilt-neon':[400]}
+want={'big-shoulders-display':[700,800,900],'figtree':[400,500,600,700,800],'courier-prime':[400,700],'shrikhand':[400],'vt323':[400],'tilt-neon':[400]}
 css=[]
 for pkg,ws in want.items():
     for w in ws:

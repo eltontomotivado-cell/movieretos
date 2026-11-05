@@ -178,22 +178,13 @@
   src: url(/fonts/courier-prime-latin-700-normal.woff2) format('woff2');
 }
 
-/* neonderthaw-latin-ext-400-normal */
+/* shrikhand-latin-400-normal */
 @font-face {
-  font-family: 'Neonderthaw';
+  font-family: 'Shrikhand';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url(/fonts/neonderthaw-latin-ext-400-normal.woff2) format('woff2');
-}
-
-/* neonderthaw-latin-400-normal */
-@font-face {
-  font-family: 'Neonderthaw';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url(/fonts/neonderthaw-latin-400-normal.woff2) format('woff2');
+  src: url(/fonts/shrikhand-latin-400-normal.woff2) format('woff2');
 }
 
 /* vt323-latin-ext-400-normal */
