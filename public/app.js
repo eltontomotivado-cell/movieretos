@@ -1129,8 +1129,8 @@ const crWaiting = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.
 const crMissing = su => { const act = (SALA.state && SALA.state.act) || []; return su.players.map((p,i) => ({i, n:defName(p,i)})).filter(x => !act.includes(x.i)).map(x => x.n); };
 function crPublic(c){
   const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
-  return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:play && face ? face.k : "", phase:c.phase,
-    left:play && c.time ? Math.max(0, c.end - Date.now()) : 0, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play ? (c.vowel || "") : "",
+  return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:(play || c.phase === "card") && face ? face.k : "", star:!!c.star, phase:c.phase,
+    left:play && c.time ? Math.max(0, c.end - Date.now()) : 0, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
     scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0, remote:crRemote(c)};
 }
 /* Lo privado que solo ve quien representa */
@@ -2244,7 +2244,7 @@ function salaNewState(m){
 function salaKey(st){
   if(!st || st.mode !== "cr" || !st.cr) return "";
   const c = st.cr, ri = st.you ? st.you.ri : null;
-  return [st.host, c.id, c.phase, ri, c.draw, c.neon, c.face, c.kind, c.remote, c.remote && ri === c.turn ? JSON.stringify(SALA.priv) : "", (st.roster || []).join(","), c.res ? c.res.title + c.res.w : ""].join("|");
+  return [st.host, c.id, c.phase, ri, c.draw, c.neon, c.face, c.kind, c.remote, c.local, c.vowel, c.star, c.remote && ri === c.turn ? JSON.stringify(SALA.priv) : "", (st.roster || []).join(","), c.res ? c.res.title + c.res.w : ""].join("|");
 }
 function salaScoresHTML(st){
   const roster = st.roster || [], sc = (st.cr && st.cr.scores) || [], ri = st.you ? st.you.ri : null;
@@ -2350,6 +2350,8 @@ function salaCrHTML(st){
   const cr = st.cr, ri = st.you ? st.you.ri : null, roster = st.roster || [];
   const scores = roster.length && ri != null ? `<div class="scores" id="sala-scores">${salaScoresHTML(st)}</div>` : "";
   if(ri == null && roster.length){
+    const me = roster.findIndex(n => String(n).trim().toLowerCase() === String(SALA.name || "").trim().toLowerCase());
+    if(me >= 0 && !SALA.autoWho){ SALA.autoWho = true; setTimeout(() => salaSend({t:"who", i:me}), 0); }
     return `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">${cr.kind === "ne" ? "Cartelera" : "Creativo"}</p><h2 class="cr-big" style="font-size:44px">¿Quién eres?</h2><p class="cr-lead">Toca tu nombre para que los puntos vayan a ti.</p>
       <div class="players">${roster.map((n,i) => `<button class="opt" data-act="sala-who" data-i="${i}"><span><b>${esc(n)}</b></span>${I.chev}</button>`).join("")}</div></div>`;
   }
@@ -2363,7 +2365,14 @@ function salaCrHTML(st){
   }
   if(cr.turn === ri && cr.remote) return salaPerformHTML(st, scores);
   if(cr.turn === ri){
-    return `${scores}<div class="cr-center"><p class="neon-hint">Te toca</p><h2 class="cr-big">Coge el móvil principal</h2><p class="cr-lead">${cr.phase === "play" ? "Los demás están intentando adivinarla." : "Allí verás tu carta y el dado."}</p>${res}</div>`;
+    return `${scores}<div class="cr-center"><p class="neon-hint">Te toca</p><h2 class="cr-big">${cr.local ? "Juegas en el móvil principal" : "Preparando tu turno…"}</h2><p class="cr-lead">${cr.local ? "Se ha decidido jugar tu turno en el móvil principal." : "Tu carta y tu dado aparecen aquí en un momento."}</p>${res}</div>`;
+  }
+  if(cr.phase === "card"){
+    const f = FACES.find(x => x.k === cr.face);
+    return `${scores}<div class="cr-center"><p class="neon-hint">Le toca a</p><h2 class="cr-big">${esc(cr.name)}</h2>
+      <div class="die${f ? "" : " rolling"}">${(f || FACES[0]).ico}</div><p class="face-name">${f ? esc(cr.star ? "Estrella: " + f.n : f.n) : "&nbsp;"}</p>
+      ${f && f.k === "vocales" ? `<div class="vowel-reel${cr.vowel ? " done" : ""}">${cr.vowel ? esc(cr.vowel.toUpperCase()) : "?"}</div>` : ""}
+      <p class="cr-lead">${f ? "Está mirando su carta." : "Tirando el dado…"}</p>${res}</div>`;
   }
   if(cr.phase !== "play") return `${scores}<div class="cr-center"><p class="neon-hint">Le toca a</p><h2 class="cr-big">${esc(cr.name)}</h2><p class="cr-lead">${cr.phase === "card" ? "Está mirando su carta y tirando el dado." : "Preparándose…"}</p>${res}</div>`;
   const face = FACES.find(f => f.k === cr.face);
