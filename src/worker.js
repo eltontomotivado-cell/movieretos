@@ -574,7 +574,8 @@ export class Sala extends DurableObject {
         st.roster = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : (st.roster || []);
         st.cr = {
           id: String(c.id || "").slice(0, 32), turn: Number.isInteger(c.turn) ? c.turn : 0, name: cleanName(c.name),
-          face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "end"].includes(c.phase) ? c.phase : "pass",
+          face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "ready", "end"].includes(c.phase) ? c.phase : "pass",
+          kind: c.kind === "ne" ? "ne" : "cr", sign: typeof c.sign === "string" ? c.sign.slice(0, 90) : "",
           left: Math.max(0, Math.min(600000, +c.left || 0)), draw: !!c.draw, neon: !!c.neon, vowel: String(c.vowel || "").slice(0, 1),
           scores: Array.isArray(c.scores) ? c.scores.slice(0, 12).map(x => Math.max(-99, Math.min(999, Math.floor(+x || 0)))) : [],
           res: c.res && typeof c.res === "object" ? { w: c.res.w == null ? null : cleanName(c.res.w), title: String(c.res.title || "").slice(0, 80) } : null,
