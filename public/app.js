@@ -530,7 +530,7 @@ VIEWS.home = {
     const resumes = [
       resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : "",
       crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : "",
-      neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""
+      neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Cartelera</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""
     ].join("");
     return `<section class="home">
       <div class="logo"><div class="logo-word">movieRetos</div></div>
@@ -549,7 +549,7 @@ VIEWS.home = {
       <div><h2 class="sec">Elige cómo jugar</h2>
         <div class="modes">
           <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small></button>
-          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Neón</b><small>Adivina el título</small></button>
+          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Cartelera</b><small>Adivina el título</small></button>
           <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small></button>
         </div>
       </div>
@@ -1385,17 +1385,17 @@ function createBoard(wrap, opts){
 let crBoard = null; // la pizarra del turno de Creativo (se conserva si la pantalla se vuelve a dibujar)
 const boardFace = c => c && c.phase === "play" && c.face != null && (FACES[c.face].k === "dibujar" || FACES[c.face].k === "neon");
 
-/* ---------- Neón ---------- */
+/* ---------- Cartelera (antes «Neón»; los nombres internos siguen siendo ne*) ---------- */
 function playersInputs(list, key, act){
   return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
     ${list.length < 12 ? `<button class="ghost" data-act="${act}-addp">+ Añadir jugador</button>` : ""}</div>`;
 }
 VIEWS.nesetup = {
-  top: () => topBack("Neón", "Preparar"),
+  top: () => topBack("Cartelera", "Preparar"),
   body(){
     const su = S.neSetup;
     return `<section class="setup">
-      <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">N</span><span class="ch">E</span><span class="ch">Ó</span><span class="ch">N</span></span></div></div>
+      <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">C</span><span class="ch">A</span><span class="ch">R</span><span class="ch">T</span><span class="ch">E</span><span class="ch">L</span><span class="ch">E</span><span class="ch">R</span><span class="ch">A</span></span></div></div>
       <p class="hint">El título de una película se va escribiendo solo, letra a letra. Quien lo sepa, que lo grite: gana tantos puntos como letras faltaban por escribir.</p>
       <div><span class="field-label">Jugadores o equipos</span>${playersInputs(su.players, "ne", "ne")}</div>
       ${filterPicker(su, "ne")}
@@ -1445,7 +1445,7 @@ VIEWS.ne = {
   top(){
     const ne = S.ne;
     return `<button class="icon-btn" data-act="ne-quit" aria-label="Terminar partida">${I.x}</button>
-      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Neón</h1>`;
+      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Cartelera</h1>`;
   },
   body(){
     const ne = S.ne;
@@ -1596,23 +1596,43 @@ function matchTitle(guess, id){
 }
 
 /* El cartel: las letras apagadas se ven como tubos sin encender */
-function retoSign(f, lit, anim){
-  let k = 0, html = "", word = "";
-  const flush = () => { if(word){ html += `<span class="w">${word}</span>`; word = ""; } };
+/* Orden en que se ponen las letras: mezclado, pero igual para todo el mundo el mismo día (se parte de la película y del día) */
+function rtOrder(f, day){
+  let h = 2166136261; for(const ch of f.id + "|" + day){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  let seed = h >>> 0;
+  const rnd01 = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const n = rtTotal(f), idx = Array.from({length:n}, (_, i) => i);
+  for(let i = n - 1; i > 0; i--){ const j = Math.floor(rnd01() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const rank = new Array(n); idx.forEach((k, j) => { rank[k] = j; });   // rank[k] = en qué turno se pone la letra k
+  return rank;
+}
+/* Tamaño de las letras del letrero: las más grandes en las que caben las palabras y las filas (medidas en % del ancho del panel) */
+function boardFit(t){
+  const words = t.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w].reduce((a, c) => a + (isLetter(c) ? .82 : .42), 0));
+  for(let fs = 15; fs > 4.5; fs -= .5){
+    const cap = 100 / fs; let rows = 1, cur = 0, ok = true;
+    for(const w of words){ if(w > cap){ ok = false; break; } const need = cur ? cur + .5 + w : w; if(need <= cap) cur = need; else { rows++; cur = w; } }
+    if(ok && rows * 1.4 * fs <= 66) return fs;
+  }
+  return 4.5;
+}
+function retoBoard(f, lit, anim, day, num){
+  const rank = rtOrder(f, day), total = rank.length;
+  let k = 0, html = "", word = "", words = 0;
+  const flush = () => { if(word){ html += `<span class="rt-w">${word}</span>`; word = ""; words++; } };
   for(const c of [...f.t.toUpperCase()]){
     if(c === " "){ flush(); html += " "; continue; }
     if(isLetter(c)){
-      word += k < lit ? `<span class="ch${k === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="ch off"></span>`;
+      word += rank[k] < lit ? `<span class="rt-c${rank[k] === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="rt-c off"></span>`;
       k++;
-    }else word += `<span class="ch">${esc(c)}</span>`;
+    }else word += `<span class="rt-p">${esc(c)}</span>`;
   }
   flush();
-  return html;
-}
-function signSize(t){
-  const W = Math.max(...t.split(/\s+/).map(w => [...w].length)), L = [...t].length;
-  const vw = Math.min(118 / Math.max(W, 4), L > 30 ? 8 : L > 18 ? 9.5 : 11);
-  return `font-size:min(${vw.toFixed(2)}vw,${Math.round(vw * 4.8)}px)`;
+  return `<div class="marq">
+    <div class="marq-sign" aria-hidden="true">Reto nº ${num}</div>
+    <div class="marq-frame"><div class="marq-panel"><div class="marq-in" style="font-size:${boardFit(f.t)}cqw">${html}</div></div></div>
+    <p class="marq-count"><b>${words}</b> ${words === 1 ? "palabra" : "palabras"} · <b>${total}</b> letras · puestas <b>${lit}</b></p>
+  </div>`;
 }
 function retoMeter(shown, total){
   const n = Math.min(total, 20), lit = Math.round(shown / total * n);
@@ -1679,7 +1699,7 @@ function retoShareText(r){
   const f = BY_ID[r.film], total = rtTotal(f), shown = r.shown;
   const n = Math.min(total, 15), lit = Math.round(shown / total * n);
   const lines = [`movieRetos · Reto del día nº ${r.num}`,
-    r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el cartel me ha ganado",
+    r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el letrero me ha ganado",
     "🟨".repeat(lit) + "⬛".repeat(n - lit) + "  " + "❤️".repeat(r.lives) + "🖤".repeat(3 - r.lives)];
   const st = retoStreak(); if(st > 1) lines.push(`🔥 ${st} días seguidos`);
   if(r.vote != null) lines.push("⚔️ Ya he votado el duelo del día");
@@ -1692,7 +1712,7 @@ function retoCardHTML(){
   const r = lsGet("mr.reto", null), done = !!(r && r.day === now.day && r.done), st = retoStreak();
   const sub = done
     ? (r.vote == null ? "Te falta votar el duelo del día." : `${st > 1 ? `Racha de ${st} días · ` : ""}Nuevo reto en ${retoNextIn()}.`)
-    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del cartel y vota el duelo del día.");
+    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del letrero y vota el duelo del día.");
   return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto">
     <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : "?"}</span>
     <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
@@ -1751,21 +1771,21 @@ VIEWS.reto = {
   },
   body(){
     const r = retoState();
-    if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Encendiendo el cartel…</p></div></section>`;
+    if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Montando el letrero…</p></div></section>`;
     if(r.done) return retoDoneHTML(r);
     const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos;
     const hint = r.tries.length
       ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
       : r.pos === 0
-        ? `<p class="reto-help">La misma película para todo el mundo. Enciende letras hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
-        : `<p class="neon-hint">${r.pos} de ${total} letras encendidas</p>`;
+        ? `<p class="reto-help">La misma película para todo el mundo. Pon letras en el letrero hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
+        : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"} si aciertas ahora</p>`;
     return `<section class="cr reto-play">
       <div class="reto-bar">
         <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
         <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
         <span class="score on">Vale <b>${left}</b></span>
       </div>
-      <div class="neon-stage"><div class="neon-text" style="${signSize(f.t)}">${retoSign(f, r.pos, S.rtAnim)}</div></div>
+      ${retoBoard(f, r.pos, S.rtAnim, r.day, r.num)}
       ${hint}
       <div class="btn-row">
         <button class="btn secondary" data-act="rt-letter">${left <= 1 ? "Me rindo" : "Otra letra"}</button>
@@ -1799,7 +1819,7 @@ VIEWS.reglas = {
       ${salaHelpHTML()}
       <h3>La clasificación</h3>
       <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>puntuación</strong> (sistema Elo, el del ajedrez), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
-      <div><h2>Neón</h2></div>
+      <div><h2>Cartelera</h2></div>
       <ol>
         <li>Pulsad «Encender el cartel»: el título de una película empieza a escribirse solo, letra a letra.</li>
         <li>Quien lo sepa, lo grita. Se pulsa «¡La tengo!», lo dice en voz alta y se comprueba.</li>
@@ -1807,9 +1827,9 @@ VIEWS.reglas = {
       </ol>
       <div><h2>Reto del día</h2></div>
       <ol>
-        <li>Cada día hay una película escondida en un cartel de neón apagado. Es la misma para todo el mundo y cambia a medianoche.</li>
-        <li>Enciende letras de una en una. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
-        <li>Ganas tantos puntos como letras quedaban apagadas. Tienes tres intentos: cada fallo gasta uno.</li>
+        <li>Cada día hay una película escondida en un letrero de cine: ves cuántas palabras y letras tiene, como en el ahorcado. Es la misma para todo el mundo y cambia a medianoche.</li>
+        <li>Pon letras de una en una, en un orden mezclado. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
+        <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
       </ol>
       <div><h2>Creativo</h2></div>
@@ -2331,7 +2351,7 @@ const A = {
   "share-game"(el){
     const url = location.origin + "/";
     if(el.dataset.g === "ne" && S.ne){
-      shareOut(`Neón en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
+      shareOut(`Cartelera en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
     }else if(S.cr){
       shareOut(`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url);
     }
