@@ -1097,7 +1097,7 @@ VIEWS.crsetup = {
     if(su.goal == null) su.goal = 10;
     return `<section class="setup">
       <div><span class="field-label">Jugadores o equipos</span>
-        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length > (su.room ? 1 : 2) ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
         ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
       ${filterPicker(su, "cr")}
       <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
@@ -2692,7 +2692,7 @@ const A = {
   "cr-time"(el){ S.crSetup.time = +el.dataset.v; render(true); },
   "cr-pen"(){ S.crSetup.penalty = !S.crSetup.penalty; render(true); },
   "cr-addp"(){ S.crSetup.players.push(""); render(true); const i = $("#cr-p" + (S.crSetup.players.length-1)); if(i) i.focus(); },
-  "cr-delp"(el){ S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
+  "cr-delp"(el){ if(S.crSetup.players.length <= (S.crSetup.room ? 1 : 2)) return; S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
   "cr-start"(){
     const su = S.crSetup, miss = su.room && SALA.role === "host" && SALA.code ? crMissing(su) : [];
     if(miss.length && !su.force){ su.force = true; toast("Faltan por entrar: " + miss.join(", ") + ". Toca otra vez para empezar igualmente."); setTimeout(() => { su.force = false; }, 6000); return; }
@@ -2735,7 +2735,7 @@ const A = {
   "cr-room"(){
     const su = S.crSetup; su.room = !su.room;
     if(su.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); crSetupSent = ""; }
-    else if(SALA.role === "host") salaStop();
+    else { if(SALA.role === "host") salaStop(); while(su.players.length < 2) su.players.push(""); }
     render(true);
   },
   "sala-who"(el){ salaSend({t:"who", i:+el.dataset.i}); vibrate(15); },
