@@ -1123,6 +1123,9 @@ function crStart(){
 }
 /* Creativo en el móvil de cada uno: si quien representa tiene su móvil en la sala (y ha elegido su nombre), su carta, su dado y su pizarra van en su móvil */
 const crRemote = c => !!c && !!c.sala && SALA.role === "host" && !c.local && !!SALA.state && Array.isArray(SALA.state.act) && SALA.state.act.includes(c.turn);
+/* Con sala, el principal no se pasa: si a quien le toca no tiene su móvil dentro, se espera */
+const crWaiting = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.phase !== "end" && !crRemote(c);
+const crMissing = su => { const act = (SALA.state && SALA.state.act) || []; return su.players.map((p,i) => ({i, n:defName(p,i)})).filter(x => !act.includes(x.i)).map(x => x.n); };
 function crPublic(c){
   const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
   return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:play && face ? face.k : "", phase:c.phase,
@@ -1233,7 +1236,12 @@ VIEWS.cr = {
     const face = c.face != null ? FACES[c.face] : null;
     let inner = "";
     const remote = crRemote(c), who = esc(c.players[c.turn].n);
-    if(c.phase === "pass" && remote){
+    if(crWaiting(c)){
+      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Le toca a</p><h2 class="cr-big">${who}</h2>
+        <p class="cr-lead">Su móvil no está en la sala. Que entre con el código <b>${esc(c.sala.code)}</b> y elija su nombre: el turno empieza solo.</p>
+        <button class="link" data-act="cr-local" style="margin:0 auto">Jugar su turno en este móvil</button>
+        <button class="link" data-act="cr-skip" style="margin:0 auto">Saltar su turno</button></div>`;
+    }else if(c.phase === "pass" && remote){
       inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Le toca a</p><h2 class="cr-big">${who}</h2><p class="cr-lead">Mira tu móvil: tu carta y el dado salen allí. Nadie tiene que coger este.</p>${c.last ? `<p class="hint">${esc(c.last)}</p>` : ""}</div>
         <button class="link" data-act="cr-local" style="margin:0 auto">No tiene el móvil a mano: jugar en este</button>`;
     }else if(c.phase === "card" && remote){
@@ -1299,6 +1307,8 @@ VIEWS.cr = {
     crSave();
     crSendState();
     crSendPriv();
+    const wait = crWaiting(c);
+    if(wait){ crBoard = null; return; }
     if(c.phase === "card" && c.face == null && !dieRolling) rollDie();
     if(c.phase === "card" && c.face != null && FACES[c.face].k === "vocales" && !c.vowel && !vowelSpinning) spinVowel();
     if(c.phase === "play" && c.time){ clearInterval(crTimer); crTick(); crTimer = setInterval(crTick, 250); }
@@ -2151,7 +2161,9 @@ function ensureQR(){
 function salaListHTML(){
   const players = SALA.state ? SALA.state.players : [];
   const n = players.length;
-  return `<span class="field-label">${n ? `Dentro: ${n}` : "Solo estás tú"}</span>
+  const miss = S.view === "crsetup" && S.crSetup.room ? crMissing(S.crSetup) : [];
+  const missHTML = miss.length ? `<p class="hint" style="margin-top:8px">Falta por elegir su nombre: <b>${miss.map(esc).join(", ")}</b>. Cada uno juega su turno en su móvil.</p>` : S.view === "crsetup" && S.crSetup.room ? `<p class="hint" style="margin-top:8px">✓ Todos dentro. Cada uno jugará su turno en su móvil.</p>` : "";
+  return missHTML + `<span class="field-label">${n ? `Dentro: ${n}` : "Solo estás tú"}</span>
     <div class="sala-players">${players.map(p => `<span class="chip-name ${p.host ? "on" : ""}">${esc(p.name)}${p.host ? " (tú)" : ""}</span>`).join("") || `<span class="hint">${salaOpen() ? "" : "Conectando la sala…"}</span>`}</div>`;
 }
 function salaPanelHTML(on){
@@ -2659,7 +2671,11 @@ const A = {
   "cr-pen"(){ S.crSetup.penalty = !S.crSetup.penalty; render(true); },
   "cr-addp"(){ S.crSetup.players.push(""); render(true); const i = $("#cr-p" + (S.crSetup.players.length-1)); if(i) i.focus(); },
   "cr-delp"(el){ S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
-  "cr-start"(){ crStart(); },
+  "cr-start"(){
+    const su = S.crSetup, miss = su.room && SALA.role === "host" && SALA.code ? crMissing(su) : [];
+    if(miss.length && !su.force){ su.force = true; toast("Faltan por entrar: " + miss.join(", ") + ". Toca otra vez para empezar igualmente."); setTimeout(() => { su.force = false; }, 6000); return; }
+    su.force = false; crStart();
+  },
   "cr-restart"(){ go("crsetup"); },
   pen(el){
     if(!crBoard) return;
@@ -2675,6 +2691,7 @@ const A = {
   "pen-undo"(){ if(crBoard) crBoard.undo(); },
   "pen-clear"(){ if(crBoard) crBoard.clear(); },
   "cr-goal"(el){ S.crSetup.goal = +el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
+  "cr-skip"(){ if(S.cr) crNext(); },
   "cr-local"(){ const c = S.cr; if(!c) return; c.local = true; render(true); },
   "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; S.cr.swaps = 0; render(); },
   "cr-other"(){ const c = S.cr; if((c.swaps || 0) >= CR_SWAPS) return; c.swaps = (c.swaps || 0) + 1; crDraw(); render(true); },

@@ -456,7 +456,7 @@ export class Sala extends DurableObject {
   }
 
   sockets() {
-    return this.ctx.getWebSockets().map(ws => ({ ws, att: ws.deserializeAttachment() || {} }));
+    return this.ctx.getWebSockets().filter(ws => ws.readyState !== 2 && ws.readyState !== 3).map(ws => ({ ws, att: ws.deserializeAttachment() || {} }));
   }
 
   connectedPlayers() {
