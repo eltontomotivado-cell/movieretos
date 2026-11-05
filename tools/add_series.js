@@ -77,6 +77,8 @@ if (errors.length) { console.error("No se ha añadido nada. Errores:\n- " + erro
 const series = [...new Set(rows.map(r => r[0]))];
 const header = src.slice(0, src.indexOf("const PELICULAS")).replace(/^\/\/ Series.*$/m,
   "// Series: " + series.map(s => `${s} = ${SERIES_NAMES[s] || s}`).join(", ") + " (az, am, ve y ro son las de la baraja original)");
-fs.writeFileSync(PEL, header + "const PELICULAS = [\n" + rows.map(r => JSON.stringify(r)).join(",\n") + "\n];\n");
+// La lista de películas retiradas (RETIRADAS) vive al final del mismo archivo: se conserva tal cual
+const retired = (src.match(/\n\/\/ Películas retiradas[\s\S]*$/) || [""])[0];
+fs.writeFileSync(PEL, header + "const PELICULAS = [\n" + rows.map(r => JSON.stringify(r)).join(",\n") + "\n];\n" + retired);
 fs.writeFileSync(FIC, JSON.stringify(fichas));
 console.log(`Añadidas ${added} películas. Total: ${rows.length} cartas, ${Object.keys(fichas).length} fichas.`);

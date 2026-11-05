@@ -5,6 +5,8 @@
 /* ================= Datos ================= */
 const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
 const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o, g: typeof g === "string" && g ? g.split("+") : []}));
+/* Películas retiradas (ver RETIRADAS en peliculas.js): siguen existiendo para que el ranking y las partidas guardadas no se rompan, pero no juegan */
+const RETIRED = new Set(typeof RETIRADAS !== "undefined" ? RETIRADAS : []);
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
 const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español"};
@@ -20,7 +22,7 @@ function deckIds(v){
   // Si una película está en dos series, entra una sola vez (no puede jugar contra sí misma).
   const set = normSeries(v), seen = new Set(), out = [];
   for(const f of FILMS){
-    if(!set.includes(f.s)) continue;
+    if(!set.includes(f.s) || RETIRED.has(f.id)) continue;
     const key = f.t.toLowerCase() + "|" + f.y;
     if(seen.has(key)) continue;
     seen.add(key); out.push(f.id);
@@ -54,7 +56,7 @@ const AUDIENCES = [["normal","Normal","Las películas de siempre"],["fam","Infan
 const audOf = su => su && su.theme === "fam" ? "fam" : "normal";
 function poolFor(su){
   const kids = audOf(su) === "fam";
-  return deckIds("all").filter(id => { const f = BY_ID[id]; return kids ? f.g.includes("fam") : f.s !== "in"; });
+  return deckIds("all").filter(id => !kids || BY_ID[id].g.includes("fam"));
 }
 function battleName(g){
   if(g.theme === "fam") return "Batalla infantil";
@@ -232,7 +234,7 @@ const SHELF_T0 = performance.now();
 let shelfEl = null;
 function getShelf(){
   if(!shelfEl){
-    const ids = shuffle(FILMS.map(f => f.id));
+    const ids = shuffle(FILMS.filter(f => !RETIRED.has(f.id)).map(f => f.id));
     const rowA = ids.slice(0, 48);
     const row = list => { const h = list.map(id => spineHTML(BY_ID[id])).join(""); return `<div class="shelf-row"><div class="track">${h}${h}</div></div>`; };
     const wrap = document.createElement("div");
@@ -391,7 +393,7 @@ function netStats(rows){
   return st;
 }
 function buildLists(stats, serie){
-  const arr = [...stats.st.values()].filter(s => serie === "all" || (BY_ID[s.id] && BY_ID[s.id].g.includes(serie)));
+  const arr = [...stats.st.values()].filter(s => !RETIRED.has(s.id) && (serie === "all" || (BY_ID[s.id] && BY_ID[s.id].g.includes(serie))));
   const wr = s => s.w/((s.w+s.l)||1);
   return {
     elo: arr.filter(s => s.w+s.l > 0).sort((a,b) => b.elo-a.elo || b.w-a.w),
@@ -530,7 +532,7 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : `${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.`}</p>
+      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : "Las mejores películas de todos los tiempos y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno."}</p>
       <div class="home-cols"><div class="home-main">
       ${retoCardHTML()}
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
@@ -778,14 +780,21 @@ VIEWS.duel = {
 };
 
 function showRound(g){
-  const n = g.round.length;
+  const n = g.round.length, start = !g.duels.length;
   const list = g.round.map(id => `<span class="s-${BY_ID[id].s}">${esc(BY_ID[id].t)}</span>`).join("");
+    const kids = g.theme === "fam";
+  // Al empezar: de dónde salen las películas. En las rondas siguientes: quién se ha clasificado.
+  const body = start
+    ? `<p class="round-intro">${n} películas elegidas al azar entre las ${kids ? "mejores películas infantiles" : "mejores y más populares"} de todos los tiempos.</p>
+      <p class="round-left">${n/2} ${n/2===1?"duelo":"duelos"}</p>`
+    : `<p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
+      <span class="round-sub">Clasificadas</span>
+      ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}`;
   $("#layer").innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(roundName(n))}">
     <div class="round-card">
-      <span class="round-eyebrow">${g.duels.length ? "Siguiente ronda" : esc(battleName(g))}</span>
+      <span class="round-eyebrow">${start ? esc(battleName(g)) : "Siguiente ronda"}</span>
       <h2 class="round-name">${esc(roundName(n))}</h2>
-      <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
-      ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
+      ${body}
       <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : lsGet("mr.coached", false) ? "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura." : "Toca la película que prefieras: pasa a la siguiente ronda y la otra se elimina. Si jugáis varios, votad a mano alzada y tocad la ganadora."}</p>
       <button class="btn primary" data-act="round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
