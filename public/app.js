@@ -1097,7 +1097,7 @@ VIEWS.crsetup = {
     if(su.goal == null) su.goal = 10;
     return `<section class="setup">
       <div><span class="field-label">Jugadores o equipos</span>
-        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length>2 ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
+        <div class="players" style="margin-top:0">${su.players.map((p,i) => `<div class="player"><input id="cr-p${i}" data-cr-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${su.players.length > (su.room ? 1 : 2) ? `<button class="icon-btn" data-act="cr-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
         ${su.players.length < 12 ? `<button class="ghost" data-act="cr-addp">+ Añadir jugador</button>` : ""}</div></div>
       ${filterPicker(su, "cr")}
       <div><span class="field-label">Tiempo por turno</span><div class="chips">${[[45,"45 s"],[60,"60 s"],[90,"90 s"],[0,"Sin reloj"]].map(([v,n]) => `<button class="chip" data-act="cr-time" data-v="${v}" aria-pressed="${su.time===v}">${n}</button>`).join("")}</div></div>
@@ -1116,8 +1116,8 @@ VIEWS.crsetup = {
 function crStart(){
   lsSet("mr.seen", true);
   const su = S.crSetup;
-  const names = su.players.map((p,i) => defName(p,i));
-  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
+  const ro = crRosterFor(su), names = ro.names;
+  S.cr = {hi:ro.hi, players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
   go("cr");
@@ -1125,13 +1125,21 @@ function crStart(){
 /* Creativo en el móvil de cada uno: si quien representa tiene su móvil en la sala (y ha elegido su nombre), su carta, su dado y su pizarra van en su móvil */
 const crRemote = c => !!c && !!c.sala && SALA.role === "host" && !c.local && !!SALA.state && Array.isArray(SALA.state.act) && SALA.state.act.includes(c.turn);
 /* Con sala, el principal no se pasa: si a quien le toca no tiene su móvil dentro, se espera */
-const crWaiting = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.phase !== "end" && !crRemote(c);
-const crMissing = su => { const act = (SALA.state && SALA.state.act) || []; return su.players.map((p,i) => ({i, n:defName(p,i)})).filter(x => !act.includes(x.i)).map(x => x.n); };
+/* Con sala, el anfitrión juega también (en el móvil principal): se apunta solo si su nombre no está ya en la lista */
+function crRosterFor(su){
+  const names = su.players.map((p,i) => defName(p,i));
+  if(!(su.room && SALA.role === "host" && SALA.code)) return {names, hi:-1};
+  const hn = hostName(), k = names.findIndex(n => n.trim().toLowerCase() === hn.toLowerCase());
+  if(k >= 0) return {names, hi:k};
+  return {names:[hn].concat(names), hi:0};
+}
+const crWaiting = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.turn !== c.hi && c.phase !== "end" && !crRemote(c);
+const crMissing = su => { const act = (SALA.state && SALA.state.act) || [], r = crRosterFor(su); return r.names.map((n,i) => ({i, n})).filter(x => x.i !== r.hi && !act.includes(x.i)).map(x => x.n); };
 function crPublic(c){
   const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
   return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:(play || c.phase === "card") && face ? face.k : "", star:!!c.star, phase:c.phase,
     left:play && c.time ? Math.max(0, c.end - Date.now()) : 0, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
-    scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0, remote:crRemote(c)};
+    scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0, remote:crRemote(c), hi:c.hi == null ? -1 : c.hi};
 }
 /* Lo privado que solo ve quien representa */
 let crPrivLive = false;
@@ -1163,8 +1171,8 @@ function crSendState(){ const c = S.cr; if(!c || !c.sala || SALA.role !== "host"
 let crSetupSent = "";
 function crSendSetup(su){
   su = su || S.crSetup; if(!su.room || SALA.role !== "host" || !salaOpen()) return;
-  const roster = su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1)));
-  const msg = {t:"cr", roster, cr:{id:"0", turn:-1, name:"", phase:"wait", kind:su === S.neSetup ? "ne" : "cr", scores:roster.map(() => 0)}};
+  const ro = su === S.neSetup ? {names:su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1))), hi:-1} : crRosterFor(su), roster = ro.names;
+  const msg = {t:"cr", roster, cr:{id:"0", turn:-1, hi:ro.hi, name:"", phase:"wait", kind:su === S.neSetup ? "ne" : "cr", scores:roster.map(() => 0)}};
   const key = JSON.stringify(msg) + "|" + (SALA.state && SALA.state.mode);
   if(key === crSetupSent && SALA.state && SALA.state.mode === "cr") return;
   crSetupSent = key; salaSend(msg);
@@ -1254,7 +1262,7 @@ VIEWS.cr = {
           <p class="cr-lead">${who} está mirando su carta en su móvil.</p></div>
         <button class="link" data-act="cr-local" style="margin:0 auto">No tiene el móvil a mano: jugar en este</button>`;
     }else if(c.phase === "pass"){
-      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Te toca</p><h2 class="cr-big">${esc(c.players[c.turn].n)}</h2><p class="cr-lead">Coge el móvil y que nadie más mire la pantalla.</p>${c.last ? `<p class="hint">${esc(c.last)}</p>` : ""}</div>
+      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Te toca</p><h2 class="cr-big">${esc(c.players[c.turn].n)}</h2><p class="cr-lead">${c.sala ? "Tu carta sale en este móvil: que nadie más mire la pantalla." : "Coge el móvil y que nadie más mire la pantalla."}</p>${c.last ? `<p class="hint">${esc(c.last)}</p>` : ""}</div>
         <button class="btn gold" data-act="cr-reveal">Ver mi carta y tirar el dado</button>`;
     }else if(c.phase === "card"){
       const needStar = face && face.k === "estrella";
@@ -2166,7 +2174,8 @@ function salaListHTML(){
   const players = SALA.state ? SALA.state.players : [];
   const n = players.length;
   const miss = S.view === "crsetup" && S.crSetup.room ? crMissing(S.crSetup) : [];
-  const missHTML = miss.length ? `<p class="hint" style="margin-top:8px">Falta por elegir su nombre: <b>${miss.map(esc).join(", ")}</b>. Cada uno juega su turno en su móvil.</p>` : S.view === "crsetup" && S.crSetup.room ? `<p class="hint" style="margin-top:8px">✓ Todos dentro. Cada uno jugará su turno en su móvil.</p>` : "";
+  const hostIn = S.view === "crsetup" && S.crSetup.room ? `<p class="hint" style="margin-top:8px">Tú (<b>${esc(hostName())}</b>) juegas también, en este móvil.</p>` : "";
+  const missHTML = hostIn + (miss.length ? `<p class="hint" style="margin-top:8px">Falta por elegir su nombre: <b>${miss.map(esc).join(", ")}</b>. Cada uno juega su turno en su móvil.</p>` : S.view === "crsetup" && S.crSetup.room ? `<p class="hint" style="margin-top:8px">✓ Todos dentro. Cada uno jugará su turno en su móvil.</p>` : "");
   return missHTML + `<span class="field-label">${n ? `Dentro: ${n}` : "Solo estás tú"}</span>
     <div class="sala-players">${players.map(p => `<span class="chip-name ${p.host ? "on" : ""}">${esc(p.name)}${p.host ? " (tú)" : ""}</span>`).join("") || `<span class="hint">${salaOpen() ? "" : "Conectando la sala…"}</span>`}</div>`;
 }
@@ -2353,7 +2362,7 @@ function salaCrHTML(st){
     const me = roster.findIndex(n => String(n).trim().toLowerCase() === String(SALA.name || "").trim().toLowerCase());
     if(me >= 0 && !SALA.autoWho){ SALA.autoWho = true; setTimeout(() => salaSend({t:"who", i:me}), 0); }
     return `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">${cr.kind === "ne" ? "Cartelera" : "Creativo"}</p><h2 class="cr-big" style="font-size:44px">¿Quién eres?</h2><p class="cr-lead">Toca tu nombre para que los puntos vayan a ti.</p>
-      <div class="players">${roster.map((n,i) => `<button class="opt" data-act="sala-who" data-i="${i}"><span><b>${esc(n)}</b></span>${I.chev}</button>`).join("")}</div></div>`;
+      <div class="players">${roster.map((n,i) => i === cr.hi ? "" : `<button class="opt" data-act="sala-who" data-i="${i}"><span><b>${esc(n)}</b></span>${I.chev}</button>`).join("")}</div></div>`;
   }
   const res = cr.res ? `<p class="cr-lead">${cr.res.w ? `${esc(cr.res.w)} acertó «${esc(cr.res.title)}»` : `Nadie acertó «${esc(cr.res.title)}»`}</p>` : "";
   if(cr.kind === "ne" && cr.phase !== "wait" && cr.phase !== "end") return salaNeHTML(st, scores, res);
@@ -2683,7 +2692,7 @@ const A = {
   "cr-time"(el){ S.crSetup.time = +el.dataset.v; render(true); },
   "cr-pen"(){ S.crSetup.penalty = !S.crSetup.penalty; render(true); },
   "cr-addp"(){ S.crSetup.players.push(""); render(true); const i = $("#cr-p" + (S.crSetup.players.length-1)); if(i) i.focus(); },
-  "cr-delp"(el){ S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
+  "cr-delp"(el){ if(S.crSetup.players.length <= (S.crSetup.room ? 1 : 2)) return; S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
   "cr-start"(){
     const su = S.crSetup, miss = su.room && SALA.role === "host" && SALA.code ? crMissing(su) : [];
     if(miss.length && !su.force){ su.force = true; toast("Faltan por entrar: " + miss.join(", ") + ". Toca otra vez para empezar igualmente."); setTimeout(() => { su.force = false; }, 6000); return; }
@@ -2726,7 +2735,7 @@ const A = {
   "cr-room"(){
     const su = S.crSetup; su.room = !su.room;
     if(su.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); crSetupSent = ""; }
-    else if(SALA.role === "host") salaStop();
+    else { if(SALA.role === "host") salaStop(); while(su.players.length < 2) su.players.push(""); }
     render(true);
   },
   "sala-who"(el){ salaSend({t:"who", i:+el.dataset.i}); vibrate(15); },
