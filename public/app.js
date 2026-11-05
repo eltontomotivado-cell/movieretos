@@ -854,19 +854,24 @@ function wrapLines(x, text, maxW){
 }
 async function champImage(g){
   const f = BY_ID[g.champion];
-  try{ await Promise.all(['900 80px "Big Shoulders Display"','400 40px "Courier Prime"','400 40px "VT323"','400 80px "Neonderthaw"','700 40px "Figtree"'].map(q => document.fonts.load(q))); }catch(e){}
+  try{ await Promise.all(['900 80px "Big Shoulders Display"','400 40px "Courier Prime"','400 40px "VT323"','400 80px "Shrikhand"','700 40px "Figtree"'].map(q => document.fonts.load(q))); }catch(e){}
   const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const x = cv.getContext("2d");
-  const bg = x.createRadialGradient(W/2, -100, 50, W/2, 0, H); bg.addColorStop(0, "#4a1a52"); bg.addColorStop(.62, "#140b1a"); bg.addColorStop(1, "#140b1a");
+  const bg = x.createRadialGradient(W/2, -100, 50, W/2, 0, H); bg.addColorStop(0, "#4a1d30"); bg.addColorStop(.62, "#170b12"); bg.addColorStop(1, "#170b12");
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   x.textAlign = "center"; x.textBaseline = "alphabetic";
-  x.fillStyle = "#ffe3f3"; x.shadowColor = "#ff3ea5"; x.shadowBlur = 34; x.font = '400 118px "Neonderthaw", cursive'; x.fillText("movieRetos", W/2, 160); x.fillText("movieRetos", W/2, 160); x.shadowBlur = 0;
-  x.font = '400 50px "VT323", monospace'; x.fillStyle = "#ebbd4f"; x.fillText("▶ MI MEJOR PELÍCULA", W/2, 238);
+  // Logo: Shrikhand con sombra a dos tintas y las cinco franjas de las cintas
+  x.font = '400 104px "Shrikhand", "Arial Black", sans-serif';
+  x.fillStyle = "#f4b41a"; x.fillText("movieRetos", W/2 + 10, 164 + 10);
+  x.fillStyle = "#f26a2e"; x.fillText("movieRetos", W/2 + 5, 164 + 5);
+  x.fillStyle = "#f8efe0"; x.fillText("movieRetos", W/2, 164);
+  ["#8c0027","#dd4111","#f1a512","#a1d4b1","#2baf90"].forEach((c, i) => { x.fillStyle = c; x.fillRect(W/2 - 150 + i*60, 196, 60, 9); });
+  x.font = '400 50px "VT323", monospace'; x.fillStyle = "#f4b41a"; x.fillText("▶ MI MEJOR PELÍCULA", W/2, 252);
   // Carátula
   const pal = paleta(f), sc = cssVars(`vhs s-${f.s}`, ["--sc"]);
   const v = {"--cov":pal.bg, "--ink":pal.ink, "--sub":pal.ink, "--sc":sc["--sc"]};
   const cw = 500, ch = 825, cx = (W - cw)/2, cy = 280;
-  x.save(); x.shadowColor = "#ebbd4f"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = v["--cov"]; x.fill(); x.restore();
+  x.save(); x.shadowColor = "#f4b41a"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = v["--cov"]; x.fill(); x.restore();
   x.save(); rrect(x, cx, cy, cw, ch, 12); x.clip();
   x.fillStyle = v["--cov"]; x.fillRect(cx, cy, cw, ch);
   // Degradado con los colores de la película
@@ -896,17 +901,17 @@ async function champImage(g){
   // Pie
   x.font = '400 30px "VT323", monospace'; x.fillStyle = v["--ink"]; x.strokeStyle = v["--ink"]; x.lineWidth = 2;
   x.strokeRect(cx + 30, cy + ch - 70, 150, 40); x.fillText("VHS · PAL", cx + 44, cy + ch - 40);
-  if(f.o > 0){ const t = `${f.o} ÓSCAR`; x.font = '900 32px "Big Shoulders Display", Impact, sans-serif'; const w = x.measureText(t).width + 34; rrect(x, cx + cw - 30 - w, cy + ch - 72, w, 44, 22); x.fillStyle = "#ebbd4f"; x.fill(); x.fillStyle = "#2a1a00"; x.fillText(t, cx + cw - 13 - w, cy + ch - 40); }
+  if(f.o > 0){ const t = `${f.o} ÓSCAR`; x.font = '900 32px "Big Shoulders Display", Impact, sans-serif'; const w = x.measureText(t).width + 34; rrect(x, cx + cw - 30 - w, cy + ch - 72, w, 44, 22); x.fillStyle = "#f4b41a"; x.fill(); x.fillStyle = "#2a1a00"; x.fillText(t, cx + cw - 13 - w, cy + ch - 40); }
   // Pegatina del videoclub
   x.save(); x.translate(cx + cw - 82, cy + 150); x.rotate(.2); x.beginPath(); x.arc(0, 0, 54, 0, Math.PI*2); x.fillStyle = v["--sc"]; x.fill();
-  x.fillStyle = "#160c1a"; x.textAlign = "center"; x.font = '400 22px "VT323", monospace'; x.fillText("Nº", 0, -14); x.font = '900 40px "Big Shoulders Display", Impact, sans-serif'; x.fillText(String(f.n).padStart(3, "0"), 0, 24); x.restore();
+  x.fillStyle = "#1a0c10"; x.textAlign = "center"; x.font = '400 22px "VT323", monospace'; x.fillText("Nº", 0, -14); x.font = '900 40px "Big Shoulders Display", Impact, sans-serif'; x.fillText(String(f.n).padStart(3, "0"), 0, 24); x.restore();
   x.restore();
-  x.strokeStyle = "#ebbd4f"; x.lineWidth = 6; rrect(x, cx, cy, cw, ch, 12); x.stroke();
+  x.strokeStyle = "#f4b41a"; x.lineWidth = 6; rrect(x, cx, cy, cw, ch, 12); x.stroke();
   // Texto final
-  x.textAlign = "center"; x.fillStyle = "#f7eff8"; x.font = '700 42px "Figtree", sans-serif';
+  x.textAlign = "center"; x.fillStyle = "#f8efe0"; x.font = '700 42px "Figtree", sans-serif';
   x.fillText(`Ganó una batalla de ${g.size} películas`, W/2, cy + ch + 78);
-  x.fillStyle = "#bba9c6"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
-  x.fillStyle = "#9dfcc0"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
+  x.fillStyle = "#c9b8b4"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
+  x.fillStyle = "#a9e4c4"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
   return cv;
 }
 /* Compartir en cualquier juego: menú del móvil o, si no hay, copiar */
@@ -973,7 +978,7 @@ function confetti(){
   const cv = document.createElement("canvas"); cv.id = "confetti"; document.body.appendChild(cv);
   const ctx = cv.getContext("2d"); const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = cv.width = innerWidth*dpr, H = cv.height = innerHeight*dpr;
-  const cols = ["#ff3ea5","#1db6d9","#f7c948","#ebbd4f","#ffffff","#5b6cff"];
+  const cols = ["#ff7a45","#2baf90","#f1a512","#f4b41a","#ffffff","#a1d4b1"];
   const ps = Array.from({length:140}, () => ({x:Math.random()*W, y:-Math.random()*H*.6, r:(4+Math.random()*6)*dpr, c:cols[rnd(cols.length)], vy:(2+Math.random()*3)*dpr, vx:(Math.random()-.5)*2*dpr, a:Math.random()*6, va:(Math.random()-.5)*.3}));
   const t0 = performance.now();
   (function frame(t){
