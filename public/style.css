@@ -47,7 +47,10 @@ input{font:inherit}
 h1,h2,h3,p{margin:0}
 ul,ol{margin:0;padding:0;list-style:none}
 
-#app{height:100%;display:flex;flex-direction:column;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:720px;margin:0 auto}
+/* La columna de contenido (--col) va centrada, pero la barra de desplazamiento es la de la ventana: #app ocupa todo el ancho y el margen lateral va dentro de la barra superior y de main. */
+:root{--col:688px;--gut:16px}
+#app{height:100%;display:flex;flex-direction:column;max-width:none;margin:0;padding:0}
+.topbar,main{padding-left:max(var(--gut),env(safe-area-inset-left,0px),calc((100% - var(--col)) / 2));padding-right:max(var(--gut),env(safe-area-inset-right,0px),calc((100% - var(--col)) / 2))}
 .topbar{display:flex;align-items:center;gap:10px;min-height:52px;padding-block:6px}
 .topbar .tb-title{flex:1;min-width:0;font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar .tb-sub{display:block;font-family:var(--f-ui);font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--texto-2);text-transform:uppercase}
@@ -575,10 +578,11 @@ noscript p{padding:24px;color:var(--texto)}
 .fs-btn{display:none}
 kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;background:var(--sala-3);border:1px solid var(--linea);border-bottom-width:3px;font-family:var(--f-type);font-size:14px;color:var(--texto);text-align:center}
 @media (min-width:1000px) and (min-height:560px){
-  body[data-view="home"] #app{max-width:1180px;padding-inline:32px}
+  :root{--col:860px}
+  body[data-view="home"]{--col:1116px;--gut:32px}
   .home-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
   .home .tagline{text-align:center;font-size:16px}
-  body[data-view="duel"] #app{max-width:1680px;padding-inline:clamp(24px,3vw,56px)}
+  body[data-view="duel"]{--col:calc(1680px - 2 * clamp(24px,3vw,56px));--gut:clamp(24px,3vw,56px)}
   body[data-view="duel"] .topbar .tb-title{font-size:30px}
   .fs-btn{display:grid}
   .stage.wide{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,400px);grid-template-rows:minmax(0,1fr) auto;column-gap:clamp(24px,3vw,56px);row-gap:16px}
@@ -688,7 +692,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 
 /* Horizontal (móvil o tablet pequeña): dos portadas altas y una columna a la derecha con la ronda, los votos y los botones */
 @media (orientation:landscape){
-  body[data-view="duel"][data-wide="0"] #app{max-width:1100px}
+  body[data-view="duel"][data-wide="0"]{--col:1068px}
   body[data-view="duel"][data-wide="0"] .topbar{display:none}
   main.is-duel:not(.is-wide){display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:minmax(0,1fr);column-gap:16px;padding-top:8px}
   main.is-duel:not(.is-wide) .stage{grid-column:1;grid-row:1}

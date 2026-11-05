@@ -56,7 +56,7 @@ const AUDIENCES = [["normal","Normal","Las películas de siempre"],["fam","Infan
 const audOf = su => su && su.theme === "fam" ? "fam" : "normal";
 function poolFor(su){
   const kids = audOf(su) === "fam";
-  return deckIds("all").filter(id => { const f = BY_ID[id]; return kids ? f.g.includes("fam") : f.s !== "in"; });
+  return deckIds("all").filter(id => !kids || BY_ID[id].g.includes("fam"));
 }
 function battleName(g){
   if(g.theme === "fam") return "Batalla infantil";
@@ -532,7 +532,7 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : `${deckIds("all").length} películas y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno.`}</p>
+      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : "Las mejores películas de todos los tiempos y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno."}</p>
       <div class="home-cols"><div class="home-main">
       ${retoCardHTML()}
       <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
@@ -613,7 +613,7 @@ function startBattle(cfg){
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
   const ids = shuffle(pool).slice(0, size);
-  const g = {id:uid(), key:newKey(), at:Date.now(), poolN:pool.length, deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
+  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
     const names = su.players.map((p,i) => defName(p,i));
     const holder = {};
@@ -782,11 +782,10 @@ VIEWS.duel = {
 function showRound(g){
   const n = g.round.length, start = !g.duels.length;
   const list = g.round.map(id => `<span class="s-${BY_ID[id].s}">${esc(BY_ID[id].t)}</span>`).join("");
-  const poolN = g.poolN || poolFor({theme:g.theme}).length;
-  const kids = g.theme === "fam";
+    const kids = g.theme === "fam";
   // Al empezar: de dónde salen las películas. En las rondas siguientes: quién se ha clasificado.
   const body = start
-    ? `<p class="round-intro">${n} películas elegidas al azar entre las ${poolN} ${kids ? "películas infantiles " : "películas "}más populares de todos los tiempos.</p>
+    ? `<p class="round-intro">${n} películas elegidas al azar entre las ${kids ? "mejores películas infantiles" : "mejores y más populares"} de todos los tiempos.</p>
       <p class="round-left">${n/2} ${n/2===1?"duelo":"duelos"}</p>`
     : `<p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       <span class="round-sub">Clasificadas</span>
