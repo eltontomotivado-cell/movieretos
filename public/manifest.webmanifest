@@ -1,7 +1,7 @@
 {
   "name": "movieRetos",
   "short_name": "movieRetos",
-  "description": "El juego de películas para jugar en casa: batallas a votación, el cartel de neón y mímica con dado.",
+  "description": "El juego de películas para jugar en casa: batallas a votación, la cartelera y mímica con dado.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "/?app=1",

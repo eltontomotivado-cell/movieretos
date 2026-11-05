@@ -530,7 +530,7 @@ VIEWS.home = {
     const resumes = [
       resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : "",
       crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : "",
-      neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""
+      neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Cartelera</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""
     ].join("");
     return `<section class="home">
       <div class="logo"><div class="logo-word">movieRetos</div></div>
@@ -549,7 +549,7 @@ VIEWS.home = {
       <div><h2 class="sec">Elige cómo jugar</h2>
         <div class="modes">
           <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small></button>
-          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Neón</b><small>Adivina el título</small></button>
+          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Cartelera</b><small>Adivina el título</small></button>
           <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small></button>
         </div>
       </div>
@@ -1385,17 +1385,17 @@ function createBoard(wrap, opts){
 let crBoard = null; // la pizarra del turno de Creativo (se conserva si la pantalla se vuelve a dibujar)
 const boardFace = c => c && c.phase === "play" && c.face != null && (FACES[c.face].k === "dibujar" || FACES[c.face].k === "neon");
 
-/* ---------- Neón ---------- */
+/* ---------- Cartelera (antes «Neón»; los nombres internos siguen siendo ne*) ---------- */
 function playersInputs(list, key, act){
   return `<div class="players" style="margin-top:0">${list.map((p,i) => `<div class="player"><input id="${key}-p${i}" data-${key}-player="${i}" maxlength="18" placeholder="${i === 0 && savedName() ? esc(savedName()) : "Jugador " + (i+1)}" value="${esc(p)}" autocomplete="off">${list.length>2 ? `<button class="icon-btn" data-act="${act}-delp" data-i="${i}" aria-label="Quitar jugador">${I.x}</button>` : ""}</div>`).join("")}
     ${list.length < 12 ? `<button class="ghost" data-act="${act}-addp">+ Añadir jugador</button>` : ""}</div>`;
 }
 VIEWS.nesetup = {
-  top: () => topBack("Neón", "Preparar"),
+  top: () => topBack("Cartelera", "Preparar"),
   body(){
     const su = S.neSetup;
     return `<section class="setup">
-      <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">N</span><span class="ch">E</span><span class="ch">Ó</span><span class="ch">N</span></span></div></div>
+      <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">C</span><span class="ch">A</span><span class="ch">R</span><span class="ch">T</span><span class="ch">E</span><span class="ch">L</span><span class="ch">E</span><span class="ch">R</span><span class="ch">A</span></span></div></div>
       <p class="hint">El título de una película se va escribiendo solo, letra a letra. Quien lo sepa, que lo grite: gana tantos puntos como letras faltaban por escribir.</p>
       <div><span class="field-label">Jugadores o equipos</span>${playersInputs(su.players, "ne", "ne")}</div>
       ${filterPicker(su, "ne")}
@@ -1445,7 +1445,7 @@ VIEWS.ne = {
   top(){
     const ne = S.ne;
     return `<button class="icon-btn" data-act="ne-quit" aria-label="Terminar partida">${I.x}</button>
-      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Neón</h1>`;
+      <h1 class="tb-title"><span class="tb-sub osd">${ne.phase === "end" ? "Stop" : "● Rec · ronda " + Math.min(ne.round, ne.rounds) + "/" + ne.rounds}</span>Cartelera</h1>`;
   },
   body(){
     const ne = S.ne;
@@ -1819,7 +1819,7 @@ VIEWS.reglas = {
       ${salaHelpHTML()}
       <h3>La clasificación</h3>
       <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>puntuación</strong> (sistema Elo, el del ajedrez), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
-      <div><h2>Neón</h2></div>
+      <div><h2>Cartelera</h2></div>
       <ol>
         <li>Pulsad «Encender el cartel»: el título de una película empieza a escribirse solo, letra a letra.</li>
         <li>Quien lo sepa, lo grita. Se pulsa «¡La tengo!», lo dice en voz alta y se comprueba.</li>
@@ -2351,7 +2351,7 @@ const A = {
   "share-game"(el){
     const url = location.origin + "/";
     if(el.dataset.g === "ne" && S.ne){
-      shareOut(`Neón en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
+      shareOut(`Cartelera en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
     }else if(S.cr){
       shareOut(`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url);
     }
