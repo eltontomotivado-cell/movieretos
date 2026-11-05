@@ -742,3 +742,25 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .logo{display:flex;flex-direction:column;align-items:center;padding-block:8px 0}
 .logo-word{font-family:var(--f-logo);font-size:46px;line-height:1.15;color:var(--texto);text-shadow:3px 3px 0 var(--neon-btn),6px 6px 0 var(--oro);transform:rotate(-3deg);padding-inline:8px}
 .logo::after{content:"";display:block;width:210px;height:7px;margin:8px auto 2px;border-radius:2px;background:linear-gradient(90deg,#8c0027 0 20%,#dd4111 20% 40%,#f1a512 40% 60%,#a1d4b1 60% 80%,#2baf90 80%)}
+
+/* ---------- Reto del día: letrero de cine antiguo ---------- */
+.marq{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%}
+.marq-sign{font-family:var(--f-logo);font-size:34px;line-height:1;color:#ffe9d6;text-shadow:0 0 4px #fff,0 0 12px var(--neon),0 0 26px var(--neon),0 0 48px #ff7a4599;transform:rotate(-3deg);padding:4px 10px 8px}
+.marq-frame{width:100%;max-width:560px;padding:18px;border-radius:12px;background:
+    radial-gradient(circle at 50% 50%,#fff1c9 0 20%,#ff7a45 24% 44%,transparent 48%) 0 0/20px 20px space space,
+    linear-gradient(#2a0f10,#1a0a0c);box-shadow:0 12px 30px #000a,0 0 0 1px #000;position:relative;animation:bulbs 2.4s steps(2,end) infinite}
+@keyframes bulbs{0%,100%{filter:brightness(1)}50%{filter:brightness(.82)}}
+.marq-panel{container-type:inline-size;border-radius:4px;padding:14px 8px 16px;text-align:center;line-height:1.38;color:var(--tinta);font-family:var(--f-ui);font-weight:800;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(100% - 1px),#00000014 0),linear-gradient(#fbf4e3,#efe2c8);box-shadow:inset 0 0 22px #b9996655,inset 0 0 0 2px #ffffffaa;overflow:hidden}
+.rt-w{display:inline-flex;gap:.08em;white-space:nowrap;margin:.06em 0}
+.rt-c,.rt-p{display:inline-grid;place-items:center;font-size:1em;text-transform:uppercase}
+.rt-c{width:.74em;height:1.1em;position:relative}
+.rt-p{width:.4em;height:1.1em}
+.rt-c.off::after{content:"";position:absolute;left:.06em;right:.06em;bottom:.05em;height:.08em;border-radius:.04em;background:#1b0f0840}
+.rt-c.on{animation:rtpop .55s ease-out}
+@keyframes rtpop{0%{opacity:0;transform:scale(1.5)}60%{opacity:1;transform:scale(.94)}100%{transform:scale(1)}}
+.marq-count{font-family:var(--f-osd);font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--osd);text-align:center}
+.marq-count b{font-weight:400;color:var(--texto)}
+@media (prefers-reduced-motion:reduce){.marq-frame{animation:none}.rt-c.on{animation:none}}
+.marq-in{line-height:1.38}
+@media (max-height:660px){.marq-sign{display:none}}

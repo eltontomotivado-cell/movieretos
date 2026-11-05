@@ -1596,23 +1596,43 @@ function matchTitle(guess, id){
 }
 
 /* El cartel: las letras apagadas se ven como tubos sin encender */
-function retoSign(f, lit, anim){
-  let k = 0, html = "", word = "";
-  const flush = () => { if(word){ html += `<span class="w">${word}</span>`; word = ""; } };
+/* Orden en que se ponen las letras: mezclado, pero igual para todo el mundo el mismo día (se parte de la película y del día) */
+function rtOrder(f, day){
+  let h = 2166136261; for(const ch of f.id + "|" + day){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  let seed = h >>> 0;
+  const rnd01 = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const n = rtTotal(f), idx = Array.from({length:n}, (_, i) => i);
+  for(let i = n - 1; i > 0; i--){ const j = Math.floor(rnd01() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const rank = new Array(n); idx.forEach((k, j) => { rank[k] = j; });   // rank[k] = en qué turno se pone la letra k
+  return rank;
+}
+/* Tamaño de las letras del letrero: las más grandes en las que caben las palabras y las filas (medidas en % del ancho del panel) */
+function boardFit(t){
+  const words = t.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w].reduce((a, c) => a + (isLetter(c) ? .82 : .42), 0));
+  for(let fs = 15; fs > 4.5; fs -= .5){
+    const cap = 100 / fs; let rows = 1, cur = 0, ok = true;
+    for(const w of words){ if(w > cap){ ok = false; break; } const need = cur ? cur + .5 + w : w; if(need <= cap) cur = need; else { rows++; cur = w; } }
+    if(ok && rows * 1.4 * fs <= 66) return fs;
+  }
+  return 4.5;
+}
+function retoBoard(f, lit, anim, day, num){
+  const rank = rtOrder(f, day), total = rank.length;
+  let k = 0, html = "", word = "", words = 0;
+  const flush = () => { if(word){ html += `<span class="rt-w">${word}</span>`; word = ""; words++; } };
   for(const c of [...f.t.toUpperCase()]){
     if(c === " "){ flush(); html += " "; continue; }
     if(isLetter(c)){
-      word += k < lit ? `<span class="ch${k === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="ch off"></span>`;
+      word += rank[k] < lit ? `<span class="rt-c${rank[k] === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="rt-c off"></span>`;
       k++;
-    }else word += `<span class="ch">${esc(c)}</span>`;
+    }else word += `<span class="rt-p">${esc(c)}</span>`;
   }
   flush();
-  return html;
-}
-function signSize(t){
-  const W = Math.max(...t.split(/\s+/).map(w => [...w].length)), L = [...t].length;
-  const vw = Math.min(118 / Math.max(W, 4), L > 30 ? 8 : L > 18 ? 9.5 : 11);
-  return `font-size:min(${vw.toFixed(2)}vw,${Math.round(vw * 4.8)}px)`;
+  return `<div class="marq">
+    <div class="marq-sign" aria-hidden="true">Reto nº ${num}</div>
+    <div class="marq-frame"><div class="marq-panel"><div class="marq-in" style="font-size:${boardFit(f.t)}cqw">${html}</div></div></div>
+    <p class="marq-count"><b>${words}</b> ${words === 1 ? "palabra" : "palabras"} · <b>${total}</b> letras · puestas <b>${lit}</b></p>
+  </div>`;
 }
 function retoMeter(shown, total){
   const n = Math.min(total, 20), lit = Math.round(shown / total * n);
@@ -1679,7 +1699,7 @@ function retoShareText(r){
   const f = BY_ID[r.film], total = rtTotal(f), shown = r.shown;
   const n = Math.min(total, 15), lit = Math.round(shown / total * n);
   const lines = [`movieRetos · Reto del día nº ${r.num}`,
-    r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el cartel me ha ganado",
+    r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el letrero me ha ganado",
     "🟨".repeat(lit) + "⬛".repeat(n - lit) + "  " + "❤️".repeat(r.lives) + "🖤".repeat(3 - r.lives)];
   const st = retoStreak(); if(st > 1) lines.push(`🔥 ${st} días seguidos`);
   if(r.vote != null) lines.push("⚔️ Ya he votado el duelo del día");
@@ -1692,7 +1712,7 @@ function retoCardHTML(){
   const r = lsGet("mr.reto", null), done = !!(r && r.day === now.day && r.done), st = retoStreak();
   const sub = done
     ? (r.vote == null ? "Te falta votar el duelo del día." : `${st > 1 ? `Racha de ${st} días · ` : ""}Nuevo reto en ${retoNextIn()}.`)
-    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del cartel y vota el duelo del día.");
+    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del letrero y vota el duelo del día.");
   return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto">
     <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : "?"}</span>
     <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
@@ -1751,21 +1771,21 @@ VIEWS.reto = {
   },
   body(){
     const r = retoState();
-    if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Encendiendo el cartel…</p></div></section>`;
+    if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Montando el letrero…</p></div></section>`;
     if(r.done) return retoDoneHTML(r);
     const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos;
     const hint = r.tries.length
       ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
       : r.pos === 0
-        ? `<p class="reto-help">La misma película para todo el mundo. Enciende letras hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
-        : `<p class="neon-hint">${r.pos} de ${total} letras encendidas</p>`;
+        ? `<p class="reto-help">La misma película para todo el mundo. Pon letras en el letrero hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
+        : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"} si aciertas ahora</p>`;
     return `<section class="cr reto-play">
       <div class="reto-bar">
         <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
         <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
         <span class="score on">Vale <b>${left}</b></span>
       </div>
-      <div class="neon-stage"><div class="neon-text" style="${signSize(f.t)}">${retoSign(f, r.pos, S.rtAnim)}</div></div>
+      ${retoBoard(f, r.pos, S.rtAnim, r.day, r.num)}
       ${hint}
       <div class="btn-row">
         <button class="btn secondary" data-act="rt-letter">${left <= 1 ? "Me rindo" : "Otra letra"}</button>
@@ -1807,9 +1827,9 @@ VIEWS.reglas = {
       </ol>
       <div><h2>Reto del día</h2></div>
       <ol>
-        <li>Cada día hay una película escondida en un cartel de neón apagado. Es la misma para todo el mundo y cambia a medianoche.</li>
-        <li>Enciende letras de una en una. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
-        <li>Ganas tantos puntos como letras quedaban apagadas. Tienes tres intentos: cada fallo gasta uno.</li>
+        <li>Cada día hay una película escondida en un letrero de cine: ves cuántas palabras y letras tiene, como en el ahorcado. Es la misma para todo el mundo y cambia a medianoche.</li>
+        <li>Pon letras de una en una, en un orden mezclado. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
+        <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
       </ol>
       <div><h2>Creativo</h2></div>
