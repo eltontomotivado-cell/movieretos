@@ -1,6 +1,6 @@
 // movieRetos · las películas del juego.
 // [serie, nº de carta, título, año, dirección, Óscar ganados (competitivos), temáticas]
-// Series: az = Azul, am = Amarilla, ve = Verde, ro = Rosa, in = Infantil, nu = Estrenos 2020–2026, gr = Grandes que faltan, es = Cine español (az, am, ve y ro son las de la baraja original)
+// Series: az = Azul, am = Amarilla, ve = Verde, ro = Rosa, in = Infantil, nu = Estrenos 2020–2026, gr = Grandes que faltan, es = Cine español, im = Imprescindibles (az, am, ve y ro son las de la baraja original)
 // Temáticas: fam = para toda la familia, ani = animación, com = comedia, acc = acción y aventura,
 // mie = miedo y suspense, rom = romance, cf = ciencia ficción y fantasía, dra = drama,
 // his = historia y guerra, cri = crimen y mafia, mus = música y baile
@@ -1028,7 +1028,19 @@ const PELICULAS = [
 ["es",125,"Las 13 rosas",2007,"Emilio Martínez-Lázaro",0,"his+dra"],
 ["es",126,"Tengo ganas de ti",2012,"Fernando González Molina",0,"rom+dra"],
 ["es",127,"La cena",2025,"Manuel Gómez Pereira",0,"com+his"],
-["es",128,"Amarga Navidad",2026,"Pedro Almodóvar",0,"dra+com"]
+["es",128,"Amarga Navidad",2026,"Pedro Almodóvar",0,"dra+com"],
+["im",1,"Doctor Strange",2016,"Scott Derrickson",0,"acc+cf"],
+["im",2,"Spider-Man: Un nuevo universo",2018,"Bob Persichetti, Peter Ramsey, Rodney Rothman",1,"ani+acc+cf"],
+["im",3,"La princesa Mononoke",1997,"Hayao Miyazaki",0,"ani+acc+cf"],
+["im",4,"Posesión infernal",1981,"Sam Raimi",0,"mie"],
+["im",5,"Hereditary",2018,"Ari Aster",0,"mie+dra"],
+["im",6,"Midsommar",2019,"Ari Aster",0,"mie+dra"],
+["im",7,"Supersalidos",2007,"Greg Mottola",0,"com"],
+["im",8,"Una pandilla de pelotas",2004,"Rawson Marshall Thurber",0,"com"],
+["im",9,"Ex Machina",2014,"Alex Garland",1,"cf+dra"],
+["im",10,"Rocketman",2019,"Dexter Fletcher",1,"mus+dra"],
+["im",11,"El final de Oak Street",2026,"David Robert Mitchell",0,"cf+acc"],
+["im",12,"Las brujas",1990,"Nicolas Roeg",0,"cf+com+mie"]
 ];
 
 // Películas retiradas del juego (secuelas de sagas que ya tienen su primera película). Siguen en PELICULAS para que

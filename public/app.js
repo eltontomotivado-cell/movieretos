@@ -9,7 +9,7 @@ const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), 
 const RETIRED = new Set(typeof RETIRADAS !== "undefined" ? RETIRADAS : []);
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
-const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español"};
+const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español", im:"Colección Imprescindibles"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
 const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
 function normSeries(v){

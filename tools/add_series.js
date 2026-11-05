@@ -7,6 +7,8 @@
 //
 // Comprueba los datos, que no se repita ninguna película ya existente, y añade
 // las cartas a public/peliculas.js y las fichas a public/fichas.json.
+// Una colección puede tener de 1 a 128 cartas, y se puede ampliar más adelante
+// repitiendo el mismo prefijo con números que no estén usados.
 // Después hay que ejecutar `node tools/reto.js` para que entren en los retos
 // de los próximos días, y añadir la serie a SERIES (app.js) y FILM_RE (worker.js).
 const fs = require("fs");
@@ -16,7 +18,7 @@ const ROOT = path.join(__dirname, "..");
 const PEL = path.join(ROOT, "public", "peliculas.js");
 const FIC = path.join(ROOT, "public", "fichas.json");
 const TAGS = new Set(["fam", "ani", "com", "acc", "mie", "rom", "cf", "dra", "his", "cri", "mus"]);
-const SERIES_NAMES = { az: "Azul", am: "Amarilla", ve: "Verde", ro: "Rosa", in: "Infantil", nu: "Estrenos 2020–2026", gr: "Grandes que faltan", es: "Cine español" };
+const SERIES_NAMES = { az: "Azul", am: "Amarilla", ve: "Verde", ro: "Rosa", in: "Infantil", nu: "Estrenos 2020–2026", gr: "Grandes que faltan", es: "Cine español", im: "Imprescindibles" };
 
 const src = fs.readFileSync(PEL, "utf8");
 eval(src + ";global.PELICULAS = PELICULAS;");
@@ -38,15 +40,16 @@ for (let i = 0; i < args.length; i += 2) {
   if (!Array.isArray(cards) || !cards.length) { errors.push(args[i] + ": no es una lista de cartas"); continue; }
   const serie = cards[0][0];
   if (!/^[a-z]{2}$/.test(serie)) errors.push(args[i] + ": serie no válida " + serie);
-  if (have.has(serie)) errors.push(`La serie «${serie}» ya está en el juego`);
-  const nums = new Set();
+  // Una colección puede tener de 1 a 128 cartas. Si ya existe, se amplía: los números nuevos no pueden repetir los que ya hay.
+  const nums = new Set(rows.filter(r => r[0] === serie).map(r => r[1]));
+  const antes = nums.size;
   for (const r of cards) {
     const id = r[0] + String(r[1]).padStart(3, "0");
     const bad = m => errors.push(`${id} «${r[2]}»: ${m}`);
     if (!Array.isArray(r) || r.length !== 7) { bad("la carta necesita 7 campos"); continue; }
     const [s, n, t, y, d, o, g] = r;
     if (s !== serie) bad("serie distinta a la del resto");
-    if (!Number.isInteger(n) || n < 1 || n > 128 || nums.has(n)) bad("número de carta no válido o repetido");
+    if (!Number.isInteger(n) || n < 1 || n > 128 || nums.has(n)) bad("número de carta no válido o ya usado en la colección");
     nums.add(n);
     if (typeof t !== "string" || !t.trim() || t !== t.trim()) bad("título vacío o con espacios sobrantes");
     if (!Number.isInteger(y) || y < 1900 || y > 2026) bad("año no válido");
@@ -66,7 +69,7 @@ for (let i = 0; i < args.length; i += 2) {
       if (/!/.test(f.d) || /!/.test(f.x || "")) bad("signos de exclamación en la ficha");
     }
   }
-  if (nums.size !== 128) errors.push(`${serie}: tiene ${nums.size} cartas y tienen que ser 128`);
+  if (nums.size === antes) errors.push(`${serie}: no hay cartas nuevas que añadir`);
   if (errors.length) continue;
   for (const r of cards) { rows.push(r); const id = r[0] + String(r[1]).padStart(3, "0"); fichas[id] = { d: fx[id].d, x: fx[id].x ?? null }; }
   have.add(serie);
