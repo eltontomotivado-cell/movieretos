@@ -1439,29 +1439,58 @@ function neStart(){
   lsSet("mr.nesetup", su);
   go("ne");
 }
-const neLetters = t => [...t].filter(c => c !== " ").length;
-let neTimer = null;
-function neBuild(box, chars, upto, animateLast){
-  box.innerHTML = ""; let word = null;
-  for(let i = 0; i < upto; i++) word = neAdd(box, word, chars[i], animateLast && i === upto-1);
-  return word;
+/* Cartelera: las letras del título se encienden en orden mezclado y con temblor, como un tubo de neón que arranca.
+   ne.pos = cuántas letras están encendidas; ne.order[k] = en qué turno se enciende la letra k (sin él, de izquierda a derecha, como en partidas guardadas antes). */
+const neCount = t => [...t].filter(isLetter).length;
+function neRank(ne){
+  const n = neCount(BY_ID[ne.film].t);
+  return Array.isArray(ne.order) && ne.order.length === n ? ne.order : Array.from({length:n}, (_, i) => i);
 }
-function neAdd(box, word, c, anim){
-  if(c === " "){ box.appendChild(document.createTextNode(" ")); return null; }
-  if(!word){ word = document.createElement("span"); word.className = "w"; box.appendChild(word); }
-  const sp = document.createElement("span"); sp.className = "ch" + (anim ? " on" : ""); sp.textContent = c; word.appendChild(sp);
-  return word;
+function neNewOrder(n){
+  const idx = shuffle(Array.from({length:n}, (_, i) => i)), rank = new Array(n);
+  idx.forEach((k, j) => { rank[k] = j; });
+  return rank;
+}
+function neWords(t){ return t.split(/\s+/).filter(w => [...w].some(isLetter)).length; }
+function neCountText(ne){
+  const t = BY_ID[ne.film].t, w = neWords(t);
+  return `<b>${w}</b> ${w === 1 ? "palabra" : "palabras"} · <b>${neCount(t)}</b> letras · encendidas <b>${ne.pos}</b>`;
+}
+/* Tamaño del rótulo según la longitud de las palabras y del título */
+function neSize(t){
+  const W = Math.max(...t.split(/\s+/).map(w => [...w].length)), L = [...t].length;
+  const vw = Math.min(118 / Math.max(W, 4), L > 30 ? 8 : L > 18 ? 9.5 : 11);
+  return `font-size:min(${vw.toFixed(2)}vw,${Math.round(vw * 4.8)}px)`;
+}
+let neTimer = null;
+/* Dibuja todo el rótulo: las letras apagadas se ven como un hueco con raya y las encendidas, con su letra */
+function neBuild(box, chars, rank, lit, animRank){
+  box.innerHTML = ""; let word = null, k = 0;
+  for(const c of chars){
+    if(c === " "){ box.appendChild(document.createTextNode(" ")); word = null; continue; }
+    if(!word){ word = document.createElement("span"); word.className = "w"; box.appendChild(word); }
+    const sp = document.createElement("span");
+    if(isLetter(c)){
+      const r = rank[k++]; sp.dataset.r = r; sp.dataset.c = c;
+      if(r < lit){ sp.className = "ch" + (r === animRank ? " on" : ""); sp.textContent = c; }
+      else sp.className = "ch off";
+    }else{ sp.className = "ch"; sp.textContent = c; }
+    word.appendChild(sp);
+  }
 }
 function neRun(){
   clearInterval(neTimer);
   const ne = S.ne; const box = $("#neon"); if(!box || !ne) return;
-  const chars = [...BY_ID[ne.film].t.toUpperCase()];
-  let word = neBuild(box, chars, ne.pos, false);
+  const chars = [...BY_ID[ne.film].t.toUpperCase()], rank = neRank(ne), n = rank.length;
+  ne.pos = Math.min(ne.pos, n);
+  neBuild(box, chars, rank, ne.pos, -1);
   const tick = () => {
     if(S.view !== "ne" || ne.phase !== "writing"){ clearInterval(neTimer); return; }
-    while(ne.pos < chars.length && chars[ne.pos] === " "){ word = neAdd(box, word, " ", false); ne.pos++; }
-    if(ne.pos >= chars.length){ clearInterval(neTimer); ne.phase = "judge"; ne.pts = 1; setTimeout(render, 700); return; }
-    word = neAdd(box, word, chars[ne.pos], !reduceMotion()); ne.pos++; sfx("letter"); lsSet("mr.ne", ne);
+    if(ne.pos >= n){ clearInterval(neTimer); ne.phase = "judge"; ne.pts = 1; setTimeout(render, 700); return; }
+    const el = box.querySelector(`[data-r="${ne.pos}"]`);
+    if(el){ el.className = "ch" + (reduceMotion() ? "" : " on"); el.textContent = el.dataset.c; }
+    ne.pos++; sfx("letter"); lsSet("mr.ne", ne);
+    const cnt = $("#ne-count"); if(cnt) cnt.innerHTML = neCountText(ne);
   };
   neTimer = setInterval(tick, ne.speed);
   if(ne.pos === 0) setTimeout(tick, 250);
@@ -1483,11 +1512,12 @@ VIEWS.ne = {
         <p class="neon-hint">Ronda ${ne.round} de ${ne.rounds} · todos mirando</p>
         <button class="btn neonb" data-act="ne-go">Encender el cartel</button>`;
     }else if(ne.phase === "writing"){
-      inner = `<div class="neon-stage"><div class="neon-text" id="neon" aria-live="off"></div></div>
+      inner = `<div class="neon-stage"><div class="neon-text" id="neon" aria-live="off" style="${neSize(f.t)}"></div></div>
+        <p class="neon-hint" id="ne-count">${neCountText(ne)}</p>
         <p class="neon-hint">Quien lo sepa, que lo grite</p>
         <button class="btn neonb" data-act="ne-stop">¡La tengo!</button>`;
     }else if(ne.phase === "check"){
-      inner = `<div class="neon-stage"><div class="neon-text" id="neon"></div></div>
+      inner = `<div class="neon-stage"><div class="neon-text" id="neon" style="${neSize(f.t)}"></div></div>
         <p class="neon-hint">Dila en voz alta · vale ${ne.pts} ${ne.pts===1?"punto":"puntos"}</p>
         <button class="btn neonb" data-act="ne-check">Comprobar</button>`;
     }else if(ne.phase === "judge"){
@@ -1510,7 +1540,7 @@ VIEWS.ne = {
     const ne = S.ne;
     lsSet("mr.ne", ne);
     if(ne.phase === "writing") neRun();
-    if(ne.phase === "check"){ const box = $("#neon"); if(box) neBuild(box, [...BY_ID[ne.film].t.toUpperCase()], ne.pos, false); }
+    if(ne.phase === "check"){ const box = $("#neon"); if(box) neBuild(box, [...BY_ID[ne.film].t.toUpperCase()], neRank(ne), ne.pos, -1); }
   }
 };
 
@@ -2474,8 +2504,8 @@ const A = {
   "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); },
   "ne-start"(){ neStart(); },
   "ne-restart"(){ go("nesetup"); },
-  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = mixDeck(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
-  "ne-stop"(){ const ne = S.ne; if(ne.phase !== "writing") return; clearInterval(neTimer); const t = [...BY_ID[ne.film].t]; ne.pts = Math.max(1, neLetters(t.slice(ne.pos).join(""))); ne.phase = "check"; vibrate(40); render(); },
+  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = mixDeck(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.order = neNewOrder(neCount(BY_ID[ne.film].t)); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
+  "ne-stop"(){ const ne = S.ne; if(ne.phase !== "writing") return; clearInterval(neTimer); ne.pts = Math.max(1, neCount(BY_ID[ne.film].t) - ne.pos); ne.phase = "check"; vibrate(40); render(); },
   "ne-check"(){ S.ne.phase = "judge"; render(); },
   "ne-award"(el){
     const ne = S.ne; const i = +el.dataset.i;
