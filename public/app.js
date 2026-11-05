@@ -522,37 +522,47 @@ VIEWS.home = {
     const rd = rankData(scope, "all");
     const top = rd.lists.elo.slice(0,3);
     const st = statusInfo();
-    let podium;
-    if(top.length){
-      const order = [top[1], top[0], top[2]];
-      podium = `<div class="podium">${order.map((s,i) => s ? `<div class="pod"><span class="pod-title">${esc(BY_ID[s.id].t)}</span><span class="pod-sub">${Math.round(s.elo)} pts</span><div class="pod-step">${[2,1,3][i]}</div></div>` : `<div class="pod"></div>`).join("")}</div>`;
-    }else{
-      podium = `<p class="empty">La clasificación está vacía. La primera batalla que juguéis la estrena, y a partir de ahí se mueve con cada duelo.</p>`;
-    }
+    const aud = S.homeAud === "fam" ? "fam" : "normal";
+    const kidsOk = poolFor({theme:"fam"}).length >= 16;
+    const top3 = top.length
+      ? `<button class="t3" data-act="go" data-to="ranking" aria-label="Ver la clasificación entera">${top.map((s,i) => `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-title">${esc(BY_ID[s.id].t)}</span><span class="t3-pts">${Math.round(s.elo)}</span></span>`).join("")}</button>`
+      : `<p class="empty">La clasificación está vacía. La primera batalla que juguéis la estrena, y a partir de ahí se mueve con cada duelo.</p>`;
+    const resumes = [
+      resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : "",
+      crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : "",
+      neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""
+    ].join("");
     return `<section class="home">
-      <div class="logo"><div class="strip"><i></i><i></i><i></i><i></i></div><div class="logo-word">movieRetos</div></div>
+      <div class="logo"><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${first ? "Dos películas, tú eliges una. Y otra vez, hasta coronar a la mejor. Se juega en casa, con un solo móvil." : "Las mejores películas de todos los tiempos y una sola pantalla para jugar en casa: en familia, con amigos o con el móvil de cada uno."}</p>
+      <p class="tagline">${first ? "Dos películas, tú eliges una, hasta coronar a la mejor." : "Las mejores películas de todos los tiempos, para jugar en casa."}</p>
       <div class="home-cols"><div class="home-main">
+      ${resumes}
+      <div class="play">
+        <button class="btn primary quick" data-act="quick"><span class="osd-ico">▶</span>Partida rápida</button>
+        <div class="play-sub">
+          <span>16 películas · unos 5 min${first ? " · sin registrarte" : ""}</span>
+          ${kidsOk ? `<span class="seg-mini" role="group" aria-label="Mazo de la partida rápida"><button data-act="home-aud" data-v="normal" aria-pressed="${aud === "normal"}">Normal</button><button data-act="home-aud" data-v="fam" aria-pressed="${aud === "fam"}">Infantil</button></span>` : ""}
+        </div>
+      </div>
       ${retoCardHTML()}
-      <button class="btn primary quick" data-act="bt-quick"><span class="osd-ico">▶</span>Partida rápida · 16 películas</button>
-      ${first ? `<p class="hint c">Unos 5 minutos. Sin registrarte.</p>` : ""}
-      ${poolFor({theme:"fam"}).length >= 16 ? `<button class="btn secondary quick-fam" data-act="bt-quick-fam"><span class="osd-ico">▶</span>Partida rápida infantil</button>` : ""}
-      ${resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : ""}
-      ${crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : ""}
-      ${neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Neón</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""}
-      <button class="mode batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><span><h2>Batalla</h2><p>Duelos entre dos películas hasta coronar a la mejor.</p><small class="mode-for">Solo o en grupo</small></span><span class="chev">${I.chev}</span></button>
-      <button class="mode neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><span><h2>Neón</h2><p>Un título se escribe solo, letra a letra. Quien lo adivine antes, más puntos.</p><small class="mode-for">Para 2 o más</small></span><span class="chev">${I.chev}</span></button>
-      <button class="mode creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><span><h2>Creativo</h2><p>Mímica, dibujo, vocales… haz que adivinen tu película.</p><small class="mode-for">Para 2 o más</small></span><span class="chev">${I.chev}</span></button>
+      <div><h2 class="sec">Elige cómo jugar</h2>
+        <div class="modes">
+          <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small></button>
+          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Neón</b><small>Adivina el título</small></button>
+          <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small></button>
+        </div>
+      </div>
       </div><div class="home-side">
       <div class="multi">
-        <div class="multi-head"><span class="multi-ico" aria-hidden="true">${I.phones}</span><span><b>Jugar con varios móviles</b><span>Cada uno vota o adivina desde su teléfono. ¿Te han pasado un código o un QR?</span></span></div>
-        <div class="btn-row"><button class="btn secondary" data-act="sala-help">Cómo funciona</button><button class="btn primary" data-act="go" data-to="join">Unirme a una sala</button></div>
+        <span class="multi-ico" aria-hidden="true">${I.phones}</span>
+        <span class="multi-txt"><b>Varios móviles</b><span>Cada uno desde el suyo</span><button class="link" data-act="sala-help">¿Cómo funciona?</button></span>
+        <button class="btn secondary" data-act="go" data-to="join">Unirme</button>
       </div>
       <div class="panel">
         <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
-        ${podium}
-        <div style="margin-top:12px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
+        ${top3}
+        <div style="margin-top:10px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
       </div>
       ${installHTML()}
       </div></div>
@@ -1677,7 +1687,7 @@ function retoCardHTML(){
   const r = lsGet("mr.reto", null), done = !!(r && r.day === now.day && r.done), st = retoStreak();
   const sub = done
     ? (r.vote == null ? "Te falta votar el duelo del día." : `${st > 1 ? `Racha de ${st} días · ` : ""}Nuevo reto en ${retoNextIn()}.`)
-    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del cartel con las menos letras posibles y vota el duelo del día.");
+    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del cartel y vota el duelo del día.");
   return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto">
     <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : "?"}</span>
     <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
@@ -1777,7 +1787,7 @@ VIEWS.reglas = {
         <li>Salen dos cartas. Votad a mano alzada y tocad la que gane: <strong>pasa a la zona Óscar</strong>. La otra va a la basura.</li>
         <li>Al acabar cada ronda se vuelve a barajar, como con las cartas de papel, hasta que solo queda <strong>una ganadora</strong>.</li>
         <li><strong>Empate:</strong> decide el votante más veterano, gana la que tenga más Óscar o se lanza una moneda. Acordadlo antes de empezar.</li>
-        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, elige «Cada uno con su móvil». Sale un código y un QR. Los demás entran en movieretos.com → «Únete a la sala», y cada duelo les aparece en su teléfono. Tú también votas tocando una carta. No pasa al siguiente duelo hasta que han votado todos; si hay empate, desempata la pantalla principal. Si alguien no tiene móvil (niños, abuelos), activa «Hay gente sin móvil»: levantan la mano y sumas sus votos con los botones + y − antes de cerrar la votación.</li>
+        <li><strong>Votar cada uno con su móvil (opcional):</strong> al preparar la batalla, elige «Cada uno con su móvil». Sale un código y un QR, y cada uno vota desde su teléfono. <button class="link" data-act="sala-help">Ver cómo funciona</button></li>
         <li><strong>Entradas de cine (opcional):</strong> el móvil reparte entradas en secreto. Nadie sabe la suya hasta el final, así que nadie puede votar por interés.</li>
       </ol>
       <div><h2>Con varios móviles</h2></div>
@@ -2256,6 +2266,8 @@ const A = {
   go(el){ go(el.dataset.to); },
   resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
   "bt-deck"(el){ S.setup.deck = toggleSeries(S.setup.deck, el.dataset.v); render(true); },
+  quick(){ if(S.homeAud === "fam") A["bt-quick-fam"](); else A["bt-quick"](); },
+  "home-aud"(el){ S.homeAud = el.dataset.v === "fam" ? "fam" : "normal"; render(true); },
   "bt-quick"(){ startBattle({deck:"all", theme:"normal", size:16, tickets:false, players:[]}); },
   "bt-quick-fam"(){ startBattle({deck:"all", theme:"fam", size:16, tickets:false, players:[]}); },
   "bt-theme"(el){ S.setup.theme = el.dataset.v; render(true); },
