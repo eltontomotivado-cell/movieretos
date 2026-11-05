@@ -424,7 +424,7 @@ export class Sala extends DurableObject {
       if (typeof this.st.hostName !== "string") this.st.hostName = "";
     });
     // Creativo: los trazos del dibujo del turno actual solo viven en memoria
-    this.strokes = []; this.strokesId = null; this.lastGuess = new Map();
+    this.strokes = []; this.strokesId = null; this.lastGuess = new Map(); this.lastAct = new Map(); this.priv = null;
   }
 
   async fetch(request) {
@@ -487,6 +487,7 @@ export class Sala extends DurableObject {
     const host = socks.some(s => s.att.role === "host");
     const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: players.filter(p => p.voted).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
       mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [],
+      act: [...new Set(this.connectedPlayers().map(pid => st.who[pid]).filter(i => Number.isInteger(i)))],
       dl: st.open && st.deadline ? Math.max(0, st.deadline - Date.now()) : 0, pclosed: !!st.phoneClosed };
     for (const { ws, att } of socks) {
       if (!att.role) continue;
@@ -507,6 +508,17 @@ export class Sala extends DurableObject {
     // Quién ha votado qué (para comentarlo después) y quién se ha quedado sin votar
     const missed = this.connectedPlayers().filter(pid => !(pid in st.votes)).map(pid => st.names[pid] || "Jugador");
     st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false, names, missed };
+  }
+
+  // Mensaje privado para quien representa (su carta y su dado). Solo en memoria.
+  sendPriv(only) {
+    if (!this.priv) return;
+    const txt = JSON.stringify({ t: "priv", m: this.priv.m });
+    for (const { ws, att } of this.sockets()) {
+      if (att.role !== "player" || this.st.who[att.pid] !== this.priv.ri) continue;
+      if (only && only !== ws) continue;
+      try { ws.send(txt); } catch (e) {}
+    }
   }
 
   sendTo(pred, msg) {
@@ -548,9 +560,10 @@ export class Sala extends DurableObject {
       }
       await this.save(); this.broadcast();
       // Quien entra a mitad de un dibujo lo recibe entero
-      if (m.role !== "host" && st.mode === "cr" && st.cr && this.strokesId === st.cr.id && this.strokes.length) {
+      if ((m.role !== "host" || st.cr?.remote) && st.mode === "cr" && st.cr && this.strokesId === st.cr.id && this.strokes.length) {
         try { ws.send(JSON.stringify({ t: "strokes", id: this.strokesId, ev: this.strokes })); } catch (e) {}
       }
+      if (m.role !== "host") this.sendPriv(ws);
       return;
     }
 
@@ -564,6 +577,15 @@ export class Sala extends DurableObject {
         this.sendTo(a => a.role === "player", { t: "stroke", id: m.id, ev });
         return;
       }
+      if (m.t === "priv") {
+        if (m.clear) { this.priv = null; return; }
+        const ri = Math.floor(+m.ri);
+        const raw = JSON.stringify(m.m || null);
+        if (!(ri >= 0 && ri < 12) || !m.m || typeof m.m !== "object" || raw.length > 1500) return;
+        this.priv = { ri, m: m.m };
+        this.sendPriv();
+        return;
+      }
       if (m.t === "gres" && typeof m.pid === "string") {
         this.sendTo(a => a.role === "player" && a.pid === m.pid, { t: "gres", r: m.r === "casi" ? "casi" : "no", g: cleanGuess(m.g) });
         return;
@@ -574,7 +596,8 @@ export class Sala extends DurableObject {
         st.roster = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : (st.roster || []);
         st.cr = {
           id: String(c.id || "").slice(0, 32), turn: Number.isInteger(c.turn) ? c.turn : 0, name: cleanName(c.name),
-          face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "end"].includes(c.phase) ? c.phase : "pass",
+          face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "ready", "end"].includes(c.phase) ? c.phase : "pass",
+          remote: !!c.remote, kind: c.kind === "ne" ? "ne" : "cr", sign: typeof c.sign === "string" ? c.sign.slice(0, 90) : "",
           left: Math.max(0, Math.min(600000, +c.left || 0)), draw: !!c.draw, neon: !!c.neon, vowel: String(c.vowel || "").slice(0, 1),
           scores: Array.isArray(c.scores) ? c.scores.slice(0, 12).map(x => Math.max(-99, Math.min(999, Math.floor(+x || 0)))) : [],
           res: c.res && typeof c.res === "object" ? { w: c.res.w == null ? null : cleanName(c.res.w), title: String(c.res.title || "").slice(0, 80) } : null,
@@ -627,7 +650,24 @@ export class Sala extends DurableObject {
       const i = Math.floor(+m.i);
       if (!(i >= 0 && i < (st.roster || []).length)) return;
       st.who[att.pid] = i;
-      await this.save(); this.broadcast(); return;
+      await this.save(); this.broadcast(); this.sendPriv(ws); return;
+    }
+    // Quien representa actúa desde su móvil: sus pulsaciones van a la pantalla principal y sus trazos, a todos
+    if (att.role === "player" && m.t === "act") {
+      if (st.mode !== "cr" || !st.cr || st.who[att.pid] !== st.cr.turn || m.id !== st.cr.id) return;
+      const now = Date.now(), last = this.lastAct.get(att.pid) || 0;
+      if (now - last < 250) return;
+      this.lastAct.set(att.pid, now);
+      this.sendTo(a => a.role === "host", { t: "act", a: String(m.a || "").slice(0, 12), i: Math.max(0, Math.min(9, Math.floor(+m.i) || 0)), id: st.cr.id, ri: st.cr.turn });
+      return;
+    }
+    if (att.role === "player" && m.t === "stroke") {
+      if (st.mode !== "cr" || !st.cr || st.who[att.pid] !== st.cr.turn || m.id !== st.cr.id || !Array.isArray(m.ev) || m.ev.length > 300) return;
+      const ev = m.ev.filter(e => e && typeof e === "object" && ["s", "p", "e", "u", "x"].includes(e.t));
+      if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
+      if (this.strokes.length < 40000) this.strokes.push(...ev);
+      this.sendTo(a => a.role === "host" || (a.role === "player" && a.pid !== att.pid), { t: "stroke", id: m.id, ev });
+      return;
     }
     if (att.role === "player" && m.t === "guess") {
       if (st.mode !== "cr" || !st.cr || st.cr.phase !== "play" || m.id !== st.cr.id) return;

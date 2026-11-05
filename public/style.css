@@ -388,7 +388,7 @@ noscript p{padding:24px;color:var(--texto)}
 .votebar{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:var(--sala-2);border:1px solid var(--linea)}
 .vb-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .vb-count{font-family:var(--f-display);font-weight:800;font-size:20px;text-transform:uppercase}
-.vb-code{font-family:var(--f-osd);font-size:18px;color:var(--osd);letter-spacing:.08em}
+.vb-code{font-family:var(--f-osd);font-size:18px;color:var(--osd);letter-spacing:.08em;min-height:36px;padding:0 10px;border-radius:999px;border:1px solid #a9e4c455}
 .big-input{width:100%;height:64px;border-radius:12px;border:1.5px solid var(--linea);background:var(--sala-2);color:var(--texto);padding:0 16px;font-family:var(--f-osd);font-size:40px;letter-spacing:.3em;text-transform:uppercase;text-align:center}
 .big-input.name{font-family:var(--f-ui);font-size:20px;letter-spacing:0;text-transform:none;text-align:left}
 .join-error{color:var(--ko);font-weight:700;font-size:14px}
@@ -570,9 +570,9 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .side-keys p{color:var(--texto-2);line-height:2}
   .stage-side .votebar{padding:14px 16px}
   .stage-side .vb-top{align-items:center}
+  .stage-side .vb-code{display:none}
   .stage-side .vb-count{white-space:nowrap}
   .stage-side .vb-timer{margin:0;white-space:nowrap}
-  .stage-side .vb-code{display:none}
   .stage-side .vb-count{font-size:26px}
   .stage-side .vb-timer{font-size:34px}
   .stage-side .chip-name{font-size:15px;padding:6px 12px}
@@ -668,7 +668,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   main.is-duel:not(.is-wide) .duel-bar{grid-column:2;grid-row:1;justify-content:flex-start;overflow-y:auto;padding-block:0 8px;gap:8px}
   main.is-duel:not(.is-wide) .land-head{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:20px;line-height:1;text-transform:uppercase}
   main.is-duel:not(.is-wide) .duel-actions{grid-template-columns:1fr 1fr;gap:6px}
-  main.is-duel:not(.is-wide) .duel-count,main.is-duel:not(.is-wide) .votebar .hint,main.is-duel:not(.is-wide) .vb-code{display:none}
+  main.is-duel:not(.is-wide) .duel-count,main.is-duel:not(.is-wide) .votebar .hint{display:none}
   main.is-duel:not(.is-wide) .pill-btn{padding:0 6px;font-size:13px}
   .stage:not(.wide) .slot{width:min(100%,calc(100cqh * 10 / 16.5));height:auto;aspect-ratio:10/16.5;margin-inline:auto;align-self:center}
   .stage:not(.wide) .info-btn{left:8px;bottom:6px;width:30px;height:30px;padding:0;font-size:0;display:grid;place-items:center}
@@ -780,3 +780,12 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 }
 .neon-hint b{font-weight:400;color:var(--texto)}
 @media (prefers-reduced-motion:reduce){.neon-text .ch.on{animation:none}}
+
+/* Código de la sala a mano */
+.code-big{font-family:var(--f-osd);font-size:76px;line-height:1;letter-spacing:.16em;color:var(--osd);text-align:center;margin:6px 0 12px}
+.code-qr{width:200px;height:200px;margin:0 auto}
+.score.code-chip{font-family:var(--f-osd);font-size:16px;letter-spacing:.08em;color:var(--osd);border-color:#a9e4c455;min-height:36px}
+/* Vocales al azar */
+.vowel-reel{display:grid;place-items:center;width:92px;height:92px;margin:4px auto 2px;border-radius:16px;background:linear-gradient(#fbf4e3,#efe2c8);color:var(--tinta);font-family:var(--f-display);font-weight:900;font-size:64px;line-height:1;box-shadow:inset 0 0 0 3px var(--oro),0 8px 18px #0009}
+.vowel-reel.spin{filter:blur(.6px);transform:translateY(-1px)}
+.vowel-reel.done{animation:rtpop .5s ease-out}
