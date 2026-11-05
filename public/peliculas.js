@@ -1,6 +1,6 @@
 // movieRetos · las películas del juego.
 // [serie, nº de carta, título, año, dirección, Óscar ganados (competitivos), temáticas]
-// Series: az = Azul, am = Amarilla, ve = Verde, ro = Rosa, in = Infantil, nu = Estrenos 2020–2026, gr = Grandes que faltan, es = Cine español, im = Imprescindibles (az, am, ve y ro son las de la baraja original)
+// Series: az = Azul, am = Amarilla, ve = Verde, ro = Rosa, in = Infantil, nu = Estrenos 2020–2026, gr = Grandes que faltan, es = Cine español, im = Descubrimientos (az, am, ve y ro son las de la baraja original)
 // Temáticas: fam = para toda la familia, ani = animación, com = comedia, acc = acción y aventura,
 // mie = miedo y suspense, rom = romance, cf = ciencia ficción y fantasía, dra = drama,
 // his = historia y guerra, cri = crimen y mafia, mus = música y baile
@@ -1110,4 +1110,11 @@ const RETIRADAS = [
   "ve038", // Los juegos del hambre: Sinsajo. Parte 2 (2015)
   "ve064", // Jurassic World: El reino caído (2018)
   "ve115" // Star Wars I: La amenaza fantasma (1999)
+];
+
+// Películas muy populares que no están en las series Azul y Rosa. Junto con esas dos series forman el «núcleo»:
+// el 60 % de las películas de cada batalla, del Reto del día y de los mazos de Cartelera y Creativo salen de aquí.
+const NUCLEO_EXTRA = [
+  "gr009", // El Señor de los Anillos: La comunidad del anillo (2001)
+  "am080"  // El Señor de los Anillos: Las dos torres (2002)
 ];
