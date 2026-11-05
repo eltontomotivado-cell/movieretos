@@ -716,3 +716,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 @keyframes nudge{0%,65%,100%{box-shadow:0 0 0 0 #ff3ea500}30%{box-shadow:0 0 0 3px var(--neon),0 0 24px #ff3ea588}}
 @media (prefers-reduced-motion:reduce){.duel.nudge .pick{animation:none}}
 .setup .howto-link{margin:10px 0 6px}
+
+/* Cartel de la ronda: mensaje de salida y «Clasificadas» */
+.round-intro{font-size:19px;line-height:1.4;font-weight:600;text-wrap:balance;color:var(--texto)}
+.round-sub{font-family:var(--f-osd);font-size:20px;letter-spacing:.1em;text-transform:uppercase;color:var(--osd)}

@@ -613,7 +613,7 @@ function startBattle(cfg){
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
   const ids = shuffle(pool).slice(0, size);
-  const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
+  const g = {id:uid(), key:newKey(), at:Date.now(), poolN:pool.length, deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
     const names = su.players.map((p,i) => defName(p,i));
     const holder = {};
@@ -780,14 +780,22 @@ VIEWS.duel = {
 };
 
 function showRound(g){
-  const n = g.round.length;
+  const n = g.round.length, start = !g.duels.length;
   const list = g.round.map(id => `<span class="s-${BY_ID[id].s}">${esc(BY_ID[id].t)}</span>`).join("");
+  const poolN = g.poolN || poolFor({theme:g.theme}).length;
+  const kids = g.theme === "fam";
+  // Al empezar: de dónde salen las películas. En las rondas siguientes: quién se ha clasificado.
+  const body = start
+    ? `<p class="round-intro">${n} películas elegidas al azar entre las ${poolN} ${kids ? "películas infantiles " : "películas "}más populares de todos los tiempos.</p>
+      <p class="round-left">${n/2} ${n/2===1?"duelo":"duelos"}</p>`
+    : `<p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
+      <span class="round-sub">Clasificadas</span>
+      ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}`;
   $("#layer").innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(roundName(n))}">
     <div class="round-card">
-      <span class="round-eyebrow">${g.duels.length ? "Siguiente ronda" : esc(battleName(g))}</span>
+      <span class="round-eyebrow">${start ? esc(battleName(g)) : "Siguiente ronda"}</span>
       <h2 class="round-name">${esc(roundName(n))}</h2>
-      <p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
-      ${n <= 64 ? `<div class="survivors">${list}</div>` : ""}
+      ${body}
       <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : lsGet("mr.coached", false) ? "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura." : "Toca la película que prefieras: pasa a la siguiente ronda y la otra se elimina. Si jugáis varios, votad a mano alzada y tocad la ganadora."}</p>
       <button class="btn primary" data-act="round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
