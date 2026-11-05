@@ -7,9 +7,13 @@ const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
 const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o, g: typeof g === "string" && g ? g.split("+") : []}));
 /* Películas retiradas (ver RETIRADAS en peliculas.js): siguen existiendo para que el ranking y las partidas guardadas no se rompan, pero no juegan */
 const RETIRED = new Set(typeof RETIRADAS !== "undefined" ? RETIRADAS : []);
+/* Núcleo: las películas más populares (series Azul y Rosa y NUCLEO_EXTRA). El 60 % de cada sorteo sale de aquí. */
+const CORE_EXTRA = new Set(typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : []);
+const CORE_SHARE = .6;
+const isCore = id => { const f = BY_ID[id]; return !!f && (f.s === "az" || f.s === "ro" || CORE_EXTRA.has(id)); };
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
-const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español", im:"Colección Imprescindibles"};
+const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español", im:"Colección Descubrimientos"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
 const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
 function normSeries(v){
@@ -617,12 +621,34 @@ VIEWS.btsetup = {
 function savedName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18); }
 function defName(p, i){ return (p||"").trim() || (i === 0 && savedName()) || ("Jugador " + (i+1)); }
 function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
+/* n películas del mazo, con exactamente el 60 % del núcleo (si el núcleo o el resto no dan, se completa con lo que haya) */
+function mixPick(pool, n){
+  const core = shuffle(pool.filter(isCore)), rest = shuffle(pool.filter(id => !isCore(id)));
+  const x = n * CORE_SHARE, base = Math.floor(x);   // con 16: 9 o 10 del núcleo, de modo que de media salga el 60 %
+  let c = Math.min(core.length, base + (rnd(1000) < (x - base) * 1000 ? 1 : 0)), r = n - c;
+  if(r > rest.length){ r = rest.length; c = Math.min(core.length, n - r); }
+  return shuffle(core.slice(0, c).concat(rest.slice(0, r)));
+}
+/* Mazo entero para Cartelera y Creativo (se saca con pop): de cada 10 cartas, 6 del núcleo y 4 del resto */
+function mixDeck(pool){
+  const core = shuffle(pool.filter(isCore)), rest = shuffle(pool.filter(id => !isCore(id))), out = [];
+  while(core.length || rest.length){
+    const chunk = [];
+    for(let i = 0; i < 10; i++){
+      const src = i < 6 ? (core.length ? core : rest) : (rest.length ? rest : core);
+      if(!src.length) break;
+      chunk.push(src.pop());
+    }
+    out.push(...shuffle(chunk));
+  }
+  return out.reverse();
+}
 function startBattle(cfg){
   lsSet("mr.seen", true);
   const su = cfg || S.setup;
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
-  const ids = shuffle(pool).slice(0, size);
+  const ids = mixPick(pool, size);
   const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
   if(su.tickets){
     const names = su.players.map((p,i) => defName(p,i));
@@ -1090,7 +1116,7 @@ function crStart(){
   lsSet("mr.seen", true);
   const su = S.crSetup;
   const names = su.players.map((p,i) => defName(p,i));
-  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:shuffle(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
+  S.cr = {players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
   go("cr");
@@ -1156,7 +1182,7 @@ function crAward(i, typed){
   crNext();
 }
 const CR_SWAPS = 2; // veces por turno que se puede cambiar la carta con «No la conozco»
-function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = shuffle(poolFor(S.crSetup)); c.film = c.deck.pop(); }
+function crDraw(){ const c = S.cr; if(!c.deck.length) c.deck = mixDeck(poolFor(S.crSetup)); c.film = c.deck.pop(); }
 function crSave(){ if(S.cr) lsSet("mr.cr", S.cr); }
 let crTimer = null;
 function crTick(){
@@ -1409,7 +1435,7 @@ function neStart(){
   lsSet("mr.seen", true);
   const su = S.neSetup;
   const names = su.players.map((p,i) => defName(p,i));
-  S.ne = {players:names.map(n => ({n, c:0})), deck:shuffle(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
+  S.ne = {players:names.map(n => ({n, c:0})), deck:mixDeck(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0};
   lsSet("mr.nesetup", su);
   go("ne");
 }
@@ -2448,7 +2474,7 @@ const A = {
   "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); },
   "ne-start"(){ neStart(); },
   "ne-restart"(){ go("nesetup"); },
-  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = shuffle(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
+  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = mixDeck(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.pos = 0; ne.pts = 0; ne.phase = "writing"; render(); },
   "ne-stop"(){ const ne = S.ne; if(ne.phase !== "writing") return; clearInterval(neTimer); const t = [...BY_ID[ne.film].t]; ne.pts = Math.max(1, neLetters(t.slice(ne.pos).join(""))); ne.phase = "check"; vibrate(40); render(); },
   "ne-check"(){ S.ne.phase = "judge"; render(); },
   "ne-award"(el){
