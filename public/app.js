@@ -1286,11 +1286,11 @@ VIEWS.cr = {
       const draw = face.k === "dibujar";
       inner = `<div class="board-top">
           ${c.time ? `<span class="board-timer" id="cr-timer">${c.time}</span>` : ""}
-          ${remote ? `<p class="board-say">${who} ${draw ? "dibuja" : "escribe"} en su móvil</p>` : draw ? `<div class="board-tools">${PEN.map((col,i) => `<button class="pen${i === 0 ? " on" : ""}" data-act="pen" data-i="${i}" style="--pc:${col}" aria-label="Color ${i+1}"></button>`).join("")}
+          ${remote ? `<p class="board-say">${who} ${draw ? "dibuja" : "escribe"} en su móvil${draw ? "" : ": lo ves al revés, como en un espejo"}</p>` : draw ? `<div class="board-tools">${PEN.map((col,i) => `<button class="pen${i === 0 ? " on" : ""}" data-act="pen" data-i="${i}" style="--pc:${col}" aria-label="Color ${i+1}"></button>`).join("")}
             <button class="tool" data-act="pen-erase" aria-pressed="false" aria-label="Goma">${BOARD_ICO.erase}</button><button class="tool" data-act="pen-undo" aria-label="Deshacer">${BOARD_ICO.undo}</button><button class="tool" data-act="pen-clear" aria-label="Borrar todo">${BOARD_ICO.clear}</button></div>`
             : `<p class="board-say">Escribe el título con el dedo, despacio</p>`}
         </div>
-        <div class="board-wrap" id="board"><div class="peek-box board-peek" id="peek-box"></div></div>
+        <div class="board-wrap${remote && face.k === "neon" ? " mirror" : ""}" id="board"><div class="peek-box board-peek" id="peek-box"></div></div>
         ${c.sala ? `<div class="cr-feed" id="cr-feed"></div>` : ""}
         ${remote ? "" : `<button class="peek" id="peek" type="button" style="align-self:center">Mantén pulsado para ver tu carta</button>`}
         <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
@@ -2385,8 +2385,8 @@ function salaCrHTML(st){
   }
   if(cr.phase !== "play") return `${scores}<div class="cr-center"><p class="neon-hint">Le toca a</p><h2 class="cr-big">${esc(cr.name)}</h2><p class="cr-lead">${cr.phase === "card" ? "Está mirando su carta y tirando el dado." : "Preparándose…"}</p>${res}</div>`;
   const face = FACES.find(f => f.k === cr.face);
-  const top = `<div class="board-top"><span class="board-timer" id="sala-timer"></span><p class="board-say">${esc(cr.name)} · ${esc(face ? face.n : "")}${cr.vowel ? " · solo la " + cr.vowel.toUpperCase() : ""}</p></div>`;
-  const stage = cr.draw ? `<div class="board-wrap" id="sala-board"></div>`
+  const top = `<div class="board-top"><span class="board-timer" id="sala-timer"></span><p class="board-say">${esc(cr.name)} · ${esc(face ? face.n : "")}${cr.neon ? " · al revés, como en un espejo" : ""}${cr.vowel ? " · solo la " + cr.vowel.toUpperCase() : ""}</p></div>`;
+  const stage = cr.draw ? `<div class="board-wrap${cr.neon ? " mirror" : ""}" id="sala-board"></div>`
     : `<div class="cr-center"><div class="die">${face ? face.ico : ""}</div><p class="face-name">${esc(face ? face.n : "")}</p><p class="cr-lead">Mira a ${esc(cr.name)} y adivina la película.</p></div>`;
   return `${scores}${top}${stage}
     <form class="guess" id="sala-guess-form"><input id="sala-guess" class="big-input name" maxlength="60" placeholder="¿Qué película es?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Tu respuesta"><button class="btn gold" type="submit">Probar</button></form>
