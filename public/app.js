@@ -1147,7 +1147,7 @@ VIEWS.crsetup = {
       <button class="switch-row" data-act="cr-pen" aria-pressed="${su.penalty}"><span class="switch"></span><span><b>Castigo</b><span>Si nadie la adivina, quien actúa pierde un punto.</span></span></button>
       <div>
         <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
-        <button class="switch-row" data-act="cr-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Jugar con el móvil de cada uno</b><span>Los demás entran con un código y eligen su nombre. Quien representa ve su carta y el dado en su móvil, sin pasarlo, y los demás ven el dibujo y escriben la respuesta: el juego la comprueba solo.</span></span></button>
+        <button class="switch-row" data-act="cr-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Jugar con el móvil de cada uno</b><span>Los demás entran con un código y eligen su nombre. Quien representa ve su carta y el dado en su móvil, sin pasarlo, y los demás ven el dibujo, levantan la mano con ✋ y dicen la respuesta en alto: quien representa la valida.</span></span></button>
         ${salaPanelHTML(!!su.room)}
       </div>
       <button class="btn primary" data-act="cr-start" style="background:var(--amarilla);color:#2a1300;box-shadow:0 6px 24px #f7c94844">Empezar partida</button>
@@ -1179,7 +1179,7 @@ const crMissing = su => { const act = (SALA.state && SALA.state.act) || [], r = 
 function crPublic(c){
   const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
   return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:(play || c.phase === "card") && face ? face.k : "", star:!!c.star, phase:c.phase,
-    left:play && c.time ? Math.max(0, c.end - Date.now()) : 0, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
+    left:play && c.time ? Math.max(0, c.hand ? c.hand.left : c.end - Date.now()) : 0, hand:c.hand && c.players[c.hand.ri] ? {ri:c.hand.ri, n:c.players[c.hand.ri].n} : null, out:c.out || [], paused:!!c.hand, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
     scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0, remote:crRemote(c), hi:c.hi == null ? -1 : c.hi};
 }
 /* Lo privado que solo ve quien representa */
@@ -1206,6 +1206,7 @@ function crAct(m){
   else if(m.a === "face" && c.phase === "card" && face && face.k === "estrella" && m.i >= 0 && m.i < 5) A["cr-face"]({dataset:{i:String(m.i)}});
   else if(m.a === "go" && c.phase === "card" && face && face.k !== "estrella" && !(face.k === "vocales" && !c.vowel)) A["cr-go"]();
   else if(m.a === "fail" && c.phase === "play") A["cr-fail"]();
+  else if((m.a === "ok" || m.a === "no") && c.phase === "play" && c.hand) crJudge(m.a === "ok");
 }
 function crSendState(){ const c = S.cr; if(!c || !c.sala || SALA.role !== "host") return; salaSend({t:"cr", roster:c.players.map(p => p.n), cr:crPublic(c)}); }
 // Antes de empezar: la sala ya conoce los nombres para que cada uno elija el suyo
@@ -1244,6 +1245,31 @@ function crGuess(m){
   }
   salaSend({t:"gres", pid:m.pid, r:res === "ambig" ? "casi" : "no", g:m.g});
 }
+/* Mano alzada: quien lo sabe pulsa ✋, lo dice en alto y quien representa lo valida. Si falla, ya no juega ese turno. */
+function handHostHTML(c){
+  if(!c.hand || !c.players[c.hand.ri]) return "";
+  const judge = !crRemote(c) ? `<div class="btn-row"><button class="btn secondary" data-act="cr-hand-no">Ha fallado</button><button class="btn gold" data-act="cr-hand-ok">¡Correcta!</button></div>`
+    : `<p class="hint">${esc(c.players[c.turn].n)} lo valida en su móvil.</p>`;
+  return `<div class="hand-card" role="status"><span class="hand-ico" aria-hidden="true">✋</span><b>${esc(c.players[c.hand.ri].n)}</b><span>responde en alto</span></div>${judge}`;
+}
+function crHand(m){
+  const c = S.cr; if(!c || !c.sala || c.phase !== "play" || S.view !== "cr" || c.hand) return;
+  const i = m.ri; if(!Number.isInteger(i) || !c.players[i] || i === c.turn || (c.out || []).includes(i)) return;
+  c.hand = {ri:i, left:c.time ? Math.max(0, c.end - Date.now()) : 0};
+  clearInterval(crTimer); sfx("pick"); vibrate([30,40,30]); render(true);
+}
+function crJudge(ok){
+  const c = S.cr; if(!c || c.phase !== "play" || !c.hand) return;
+  const i = c.hand.ri, left = c.hand.left;
+  c.hand = null;
+  if(ok){ crAward(i, false); return; }
+  c.out = (c.out || []).concat(i);
+  if(c.time) c.end = Date.now() + left;
+  sfx("wrong"); vibrate(60); toast(`${c.players[i].n} ha fallado y ya no juega este turno`);
+  const elig = ((SALA.state && SALA.state.act) || []).filter(k => k !== c.turn);
+  if(elig.length === c.players.length - 1 && elig.every(k => c.out.includes(k))){ A["cr-fail"](); return; }
+  render(true);
+}
 function crFeed(txt, res){
   const box = $("#cr-feed"); if(!box) return;
   const el = document.createElement("span"); el.className = "feed-item " + (res === "ok" ? "ok" : "no"); el.textContent = txt;
@@ -1267,10 +1293,10 @@ function crSave(){ if(S.cr) lsSet("mr.cr", S.cr); }
 let crTimer = null;
 function crTick(){
   const c = S.cr; const el = $("#cr-timer"); if(!c || c.phase !== "play" || !el){ clearInterval(crTimer); return; }
-  const left = Math.max(0, Math.ceil((c.end - Date.now())/1000));
+  const left = Math.max(0, Math.ceil((c.hand ? c.hand.left : c.end - Date.now())/1000));
   el.textContent = left;
   el.classList.toggle("low", left <= 10 && left > 0);
-  if(left === 0){ el.classList.add("done"); el.textContent = "¡Tiempo!"; if(el.classList.contains("timer")) el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); sfx("time"); }
+  if(left === 0 && !c.hand){ el.classList.add("done"); el.textContent = "¡Tiempo!"; if(el.classList.contains("timer")) el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); sfx("time"); }
 }
 VIEWS.cr = {
   fixed: true,
@@ -1282,7 +1308,7 @@ VIEWS.cr = {
   },
   body(){
     const c = S.cr;
-    const scores = `<div class="scores">${c.players.map((p,i) => `<span class="score ${i===c.turn?"on":""}">${esc(p.n)} <b>${p.c}</b></span>`).join("")}</div>`;
+    const scores = `<div class="scores">${c.players.map((p,i) => `<span class="score ${i===c.turn?"on":""}${(c.out || []).includes(i) ? " out" : ""}">${esc(p.n)} <b>${p.c}</b></span>`).join("")}</div>`;
     const f = c.film ? BY_ID[c.film] : null;
     const face = c.face != null ? FACES[c.face] : null;
     let inner = "";
@@ -1332,7 +1358,7 @@ VIEWS.cr = {
             : `<p class="board-say">Escribe el título con el dedo, despacio</p>`}
         </div>
         <div class="board-wrap${remote && face.k === "neon" ? " mirror" : ""}" id="board"><div class="peek-box board-peek" id="peek-box"></div></div>
-        ${c.sala ? `<div class="cr-feed" id="cr-feed"></div>` : ""}
+        ${c.sala ? `<div id="hand-box" class="hand-box">${handHostHTML(c)}</div>` : ""}
         ${remote ? "" : `<button class="peek" id="peek" type="button" style="align-self:center">Mantén pulsado para ver tu carta</button>`}
         <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
     }else if(c.phase === "play"){
@@ -1341,7 +1367,7 @@ VIEWS.cr = {
           ${c.time ? `<div class="timer" id="cr-timer">${c.time}</div>` : `<div class="cr-big">¡Adivinad!</div>`}
           ${remote ? `<p class="cr-lead">${who} lo está representando.</p>` : `<button class="peek" id="peek" type="button">Mantén pulsado para ver tu carta</button>
           <div class="peek-box" id="peek-box"></div>`}
-          ${c.sala ? `<div class="cr-feed" id="cr-feed"></div>` : ""}
+          ${c.sala ? `<div id="hand-box" class="hand-box">${handHostHTML(c)}</div>` : ""}
         </div>
         <div class="btn-row"><button class="btn secondary" data-act="cr-fail">Nadie la adivina</button><button class="btn gold" data-act="cr-hit">¡Adivinada!</button></div>`;
     }else if(c.phase === "end"){
@@ -1419,14 +1445,14 @@ function rollDie(){
   };
   setTimeout(step, delay);
 }
-function crNext(){ const c = S.cr; c.tn = (c.tn || 0) + 1; c.local = false; c.swaps = 0; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
+function crNext(){ const c = S.cr; c.tn = (c.tn || 0) + 1; c.local = false; c.hand = null; c.out = []; c.swaps = 0; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
 
 /* ================= Pizarra: dibujar y escribir en neón con el dedo ================= */
 // Los trazos se guardan con coordenadas de 0 a 1 sobre una pizarra de proporción 3:4,
 // así se ven igual en cualquier pantalla (y se pueden mandar a otros móviles por la sala).
 // Eventos: {t:"s", id, c, w, x, y} empieza un trazo · {t:"p", id, p:[[x,y]…]} puntos · {t:"e", id} fin · {t:"u"} deshacer · {t:"x"} borrar todo
 const PEN = ["#ff3ea5", "#39e1ff", "#ffe14d", "#6dff8f", "#ffffff"];
-const NEON_FADE = 1400;
+const NEON_FADE = 900;
 const BOARD_ICO = {
   erase:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4l4 4-10 10H6l-2-2z"/><path d="M11 9l4 4M8 20h12"/></svg>',
   undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>',
@@ -2090,6 +2116,7 @@ function salaConnect(){
     let m; try{ m = JSON.parse(e.data); }catch(x){ return; }
     if(m.t === "state"){ salaNewState(m); salaOnState(); }
     else if(m.t === "stroke" || m.t === "strokes") salaStrokes(m);
+    else if(m.t === "hand"){ crHand(m); }
     else if(m.t === "guess"){ if(S.ne && S.ne.sala && S.view === "ne") neGuess(m); else crGuess(m); }
     else if(m.t === "act") crAct(m);
     else if(m.t === "priv"){ SALA.priv = m.m || null; salaRefresh(); }
@@ -2130,7 +2157,7 @@ function salaApply(){
     if(S.view !== "sala") return;
     // En Creativo no se vuelve a dibujar la pantalla entera si no cambia el turno (así no se borra lo que estás escribiendo)
     const key = salaKey(SALA.state);
-    if(key && key === SALA.renderKey && $("#sala-scores")){ $("#sala-scores").innerHTML = salaScoresHTML(SALA.state); salaNeUpdate(); return; }
+    if(key && key === SALA.renderKey && $("#sala-scores")){ $("#sala-scores").innerHTML = salaScoresHTML(SALA.state); salaNeUpdate(); salaHandUpdate(); return; }
     render(true); return;
   }
   // Pantalla principal
@@ -2271,7 +2298,7 @@ function voteBarHTML(){
 const SALA_STEPS = [
   ["Una persona crea la sala", "En su móvil prepara una <b>Batalla</b>, una <b>Cartelera</b> o un <b>Creativo</b> y activa «Votar cada uno con su móvil», «Ver el título en el móvil de cada uno» o «Jugar con el móvil de cada uno». Le sale un código de 4 letras y un QR, que puede volver a ver durante la partida."],
   ["Los demás entran", "Escanean el QR con la cámara del móvil. O abren <b>movieretos.com</b>, tocan «Jugar con varios móviles» → «Unirme a una sala» y escriben el código y su nombre. Se puede entrar con la partida empezada."],
-  ["A jugar", "En <b>Batalla</b>, cada duelo aparece en todos los móviles y cada uno vota el suyo. En <b>Cartelera</b>, las letras del título se encienden en todos los móviles y gana quien lo escribe primero. En <b>Creativo</b>, quien representa ve su carta, el dado y su pizarra en su propio móvil, sin pasarlo, y los demás ven el dibujo en directo y escriben la respuesta."]
+  ["A jugar", "En <b>Batalla</b>, cada duelo aparece en todos los móviles y cada uno vota el suyo. En <b>Cartelera</b>, las letras del título se encienden en todos los móviles y gana quien lo escribe primero. En <b>Creativo</b>, quien representa ve su carta, el dado y su pizarra en su propio móvil, sin pasarlo, y los demás ven el dibujo en directo. Quien lo sabe pulsa ✋, dice la respuesta en alto y quien representa la valida; si falla, ya no juega ese turno."]
 ];
 function salaHelpHTML(){
   return `<ol class="howto">${SALA_STEPS.map(([t, d], i) => `<li><span class="howto-n">${i+1}</span><span><b>${t}</b><span>${d}</span></span></li>`).join("")}</ol>
@@ -2289,7 +2316,9 @@ function salaNewState(m){
   SALA.state = m;
   SALA.dlEnd = m.open && m.dl ? Date.now() + m.dl : 0;
   if(m.mode === "cr" && m.cr){
-    if(!old || !old.cr || old.cr.id !== m.cr.id || old.cr.phase !== m.cr.phase){ SALA.gmsg = ""; SALA.crEnd = m.cr.left ? Date.now() + m.cr.left : 0; }
+    if(!old || !old.cr || old.cr.id !== m.cr.id || old.cr.phase !== m.cr.phase){ SALA.gmsg = ""; SALA.crEnd = m.cr.left ? Date.now() + m.cr.left : 0; SALA.crFrozen = null; }
+    if(m.cr.paused) SALA.crFrozen = m.cr.left;
+    else if(SALA.crFrozen != null){ SALA.crFrozen = null; SALA.crEnd = m.cr.left ? Date.now() + m.cr.left : 0; }
   }
 }
 function salaKey(st){
@@ -2299,7 +2328,7 @@ function salaKey(st){
 }
 function salaScoresHTML(st){
   const roster = st.roster || [], sc = (st.cr && st.cr.scores) || [], ri = st.you ? st.you.ri : null;
-  return roster.map((n,i) => `<span class="score ${st.cr && i === st.cr.turn ? "on" : ""}">${esc(n)}${i === ri ? " (tú)" : ""} <b>${sc[i] || 0}</b></span>`).join("");
+  return roster.map((n,i) => `<span class="score ${st.cr && i === st.cr.turn ? "on" : ""}${st.cr && (st.cr.out || []).includes(i) ? " out" : ""}">${esc(n)}${i === ri ? " (tú)" : ""} <b>${sc[i] || 0}</b></span>`).join("");
 }
 function salaStrokes(m){
   if(SALA.strokeId !== m.id){ SALA.strokeId = m.id; SALA.strokeLog = []; }
@@ -2385,6 +2414,7 @@ function salaPerformHTML(st, scores){
     : `<div class="cr-center"><div class="die">${face ? face.ico : ""}</div><p class="face-name">${esc(face ? face.n : "")}</p>${face ? `<p class="face-rule">${esc(face.r)}</p>` : ""}${pv.vowel ? `<div class="vowel-reel done">${esc(pv.vowel.toUpperCase())}</div>` : ""}<div class="peek-box" id="peek-box"></div></div>`;
   return `${scores}${top}${stage}
     <button class="peek" id="peek" type="button" style="align-self:center">Mantén pulsado para ver tu carta</button>
+    <div id="hand-box" class="hand-box">${handBoxHTML(st)}</div>
     <div class="btn-row"><button class="btn secondary" data-act="p-act" data-a="fail">Nadie la adivina</button></div>`;
 }
 function salaGuess(){
@@ -2397,6 +2427,21 @@ function salaGuess(){
   const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg"; }
   vibrate(10);
 }
+function handBoxHTML(st){
+  const cr = st.cr, ri = st.you ? st.you.ri : null;
+  if(!cr || cr.kind === "ne" || cr.phase !== "play") return "";
+  const me = ri != null && ri === cr.turn;
+  if(cr.hand){
+    const mine = cr.hand.ri === ri;
+    const head = `<div class="hand-card" role="status"><span class="hand-ico" aria-hidden="true">✋</span><b>${esc(cr.hand.n)}</b><span>responde en alto</span></div>`;
+    if(me) return head + `<p class="hint">Escucha su respuesta y dile si acierta.</p><div class="btn-row"><button class="btn secondary" data-act="p-act" data-a="no">Falla</button><button class="btn gold" data-act="p-act" data-a="ok">¡Correcta!</button></div>`;
+    return head + `<p class="hint">${mine ? "Dilo en alto. Quien representa dirá si es correcto." : "Escuchad su respuesta."}</p>`;
+  }
+  if(me || ri == null) return "";
+  if((cr.out || []).includes(ri)) return `<p class="hint hand-out">Has fallado: ya no juegas este turno.</p>`;
+  return `<button class="btn gold raise-btn" data-act="p-hand">✋ ¡Yo lo sé!</button>`;
+}
+function salaHandUpdate(){ const st = SALA.state, el = $("#hand-box"); if(st && st.cr && el) el.innerHTML = handBoxHTML(st); }
 function salaCrHTML(st){
   const cr = st.cr, ri = st.you ? st.you.ri : null, roster = st.roster || [];
   const scores = roster.length && ri != null ? `<div class="scores" id="sala-scores">${salaScoresHTML(st)}</div>` : "";
@@ -2431,8 +2476,7 @@ function salaCrHTML(st){
   const stage = cr.draw ? `<div class="board-wrap${cr.neon ? " mirror" : ""}" id="sala-board"></div>`
     : `<div class="cr-center"><div class="die">${face ? face.ico : ""}</div><p class="face-name">${esc(face ? face.n : "")}</p><p class="cr-lead">Mira a ${esc(cr.name)} y adivina la película.</p></div>`;
   return `${scores}${top}${stage}
-    <form class="guess" id="sala-guess-form"><input id="sala-guess" class="big-input name" maxlength="60" placeholder="¿Qué película es?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Tu respuesta"><button class="btn gold" type="submit">Probar</button></form>
-    <p class="guess-msg" id="guess-msg" role="status">${esc(SALA.gmsg || "")}</p>`;
+    <div id="hand-box" class="hand-box">${handBoxHTML(st)}</div>`;
 }
 setInterval(() => {
   for(const id of ["vb-timer", "vote-timer"]){
@@ -2446,8 +2490,8 @@ setInterval(() => {
 let salaTimerT = null;
 function salaTimerTick(){
   const el = $("#sala-timer"); if(!el){ clearInterval(salaTimerT); return; }
-  if(!SALA.crEnd){ el.textContent = ""; return; }
-  const left = Math.max(0, Math.ceil((SALA.crEnd - Date.now())/1000));
+  if(!SALA.crEnd && SALA.crFrozen == null){ el.textContent = ""; return; }
+  const left = Math.max(0, Math.ceil((SALA.crFrozen != null ? SALA.crFrozen : SALA.crEnd - Date.now())/1000));
   el.textContent = left ? left : "¡Tiempo!"; el.classList.toggle("low", left <= 10 && left > 0); el.classList.toggle("done", !left);
 }
 
@@ -2764,6 +2808,9 @@ const A = {
   "pen-undo"(){ if(crBoard) crBoard.undo(); },
   "pen-clear"(){ if(crBoard) crBoard.clear(); },
   "cr-goal"(el){ S.crSetup.goal = +el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
+  "cr-hand-ok"(){ crJudge(true); },
+  "cr-hand-no"(){ crJudge(false); },
+  "p-hand"(){ const st = SALA.state; if(!st || !st.cr || st.cr.phase !== "play") return; salaSend({t:"hand", id:st.cr.id}); vibrate(20); },
   "cr-skip"(){ if(S.cr) crNext(); },
   "cr-local"(){ const c = S.cr; if(!c) return; c.local = true; render(true); },
   "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; S.cr.swaps = 0; render(); },
