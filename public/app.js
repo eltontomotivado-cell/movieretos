@@ -515,7 +515,7 @@ const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
 VIEWS.home = {
-  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button>${soundBtn()}`,
+  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button><button class="icon-btn" data-act="share-open" aria-label="Compartir movieRetos">${SHI.more}</button>${soundBtn()}`,
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
@@ -2686,6 +2686,7 @@ const A = {
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
+  "share-open"(){ openSheet(`<h2>Pásaselo a alguien</h2><p class="lead">Es gratis, sin registro y se juega desde el móvil. Manda el enlace por donde quieras.</p>${shareBarHTML("home", false)}<button class="btn secondary" data-act="close-layer" style="margin-top:14px">Cerrar</button>`); },
   async "sh-copy"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.clipboard.writeText(d.text + " " + d.url); toast("Enlace copiado: pégalo donde quieras"); }catch(e){ toast(d.url); } },
   async "sh-more"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.share({title:"movieRetos", text:d.text, url:d.url}); }catch(e){} },
   "share-game"(el){
