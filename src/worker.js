@@ -597,7 +597,7 @@ export class Sala extends DurableObject {
         st.cr = {
           id: String(c.id || "").slice(0, 32), turn: Number.isInteger(c.turn) ? c.turn : 0, name: cleanName(c.name),
           face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "ready", "end"].includes(c.phase) ? c.phase : "pass",
-          remote: !!c.remote, hi: Number.isInteger(c.hi) ? c.hi : -1, local: !!c.local, star: !!c.star, kind: c.kind === "ne" ? "ne" : "cr", sign: typeof c.sign === "string" ? c.sign.slice(0, 90) : "",
+          hand: c.hand && Number.isInteger(c.hand.ri) ? { ri: c.hand.ri, n: cleanName(c.hand.n) } : null, out: Array.isArray(c.out) ? c.out.slice(0, 12).filter(Number.isInteger) : [], paused: !!c.paused, remote: !!c.remote, hi: Number.isInteger(c.hi) ? c.hi : -1, local: !!c.local, star: !!c.star, kind: c.kind === "ne" ? "ne" : "cr", sign: typeof c.sign === "string" ? c.sign.slice(0, 90) : "",
           left: Math.max(0, Math.min(600000, +c.left || 0)), draw: !!c.draw, neon: !!c.neon, vowel: String(c.vowel || "").slice(0, 1),
           scores: Array.isArray(c.scores) ? c.scores.slice(0, 12).map(x => Math.max(-99, Math.min(999, Math.floor(+x || 0)))) : [],
           res: c.res && typeof c.res === "object" ? { w: c.res.w == null ? null : cleanName(c.res.w), title: String(c.res.title || "").slice(0, 80) } : null,
@@ -676,6 +676,16 @@ export class Sala extends DurableObject {
       this.lastGuess.set(att.pid, now);
       const g = cleanGuess(m.g); if (!g) return;
       this.sendTo(a => a.role === "host", { t: "guess", pid: att.pid, ri: st.who[att.pid] ?? null, name: st.names[att.pid] || "", g });
+      return;
+    }
+    // Mano alzada: quien lo sabe avisa y la pantalla principal decide quién habla primero
+    if (att.role === "player" && m.t === "hand") {
+      const ri = st.who[att.pid];
+      if (st.mode !== "cr" || !st.cr || st.cr.kind === "ne" || st.cr.phase !== "play" || m.id !== st.cr.id || !Number.isInteger(ri) || ri === st.cr.turn) return;
+      const now = Date.now(), last = this.lastGuess.get(att.pid) || 0;
+      if (now - last < 400) return;
+      this.lastGuess.set(att.pid, now);
+      this.sendTo(a => a.role === "host", { t: "hand", pid: att.pid, ri, name: st.names[att.pid] || "" });
       return;
     }
     if (att.role === "player" && m.t === "leave") {
