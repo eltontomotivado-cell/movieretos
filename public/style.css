@@ -800,7 +800,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 /* Barra de compartir */
 .sharebar{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .sharebar-label{font-size:13px;font-weight:600;color:var(--texto-2);letter-spacing:.02em}
-.sharebar-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.sharebar-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:232px}
 .sh{width:48px;height:48px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1.5px solid #ff7a4566;background:var(--sala-2);color:var(--texto);cursor:pointer;text-decoration:none;transition:transform .12s,border-color .12s,background .12s}
 .sh svg{width:24px;height:24px}
 .sh:hover{border-color:var(--neon);background:var(--sala-3)}

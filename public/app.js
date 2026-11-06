@@ -945,6 +945,8 @@ async function champImage(g){
 /* Barra de compartir: enlaces directos a WhatsApp, Telegram, X y Facebook (sin scripts ni cookies de fuera), copiar y el menú del móvil */
 const SHI = {
   wa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 0 0-7.5 13.4L3.2 20.8l4.3-1.2A8.8 8.8 0 1 0 12 3.2z"/><path d="M9.2 8.2c-.3 1.3.5 3 1.9 4.4s3.1 2.2 4.4 1.9l.8-1.3-2.1-1.1-.8.7c-.7-.3-1.6-1.1-1.9-1.9l.7-.8-1.1-2.1z" fill="currentColor" stroke="none"/></svg>',
+  ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.9" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  tt:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5.02c1.3-.02 2.6-.01 3.9-.02.1 1.5.6 3.1 1.8 4.2 1.1 1.1 2.7 1.6 4.2 1.8v4c-1.4 0-2.9-.3-4.2-1-.6-.3-1.1-.6-1.6-.9 0 2.9 0 5.8 0 8.7-.1 1.4-.5 2.8-1.4 3.9-1.3 1.9-3.6 3.2-5.9 3.2-1.4.1-2.9-.3-4.1-1-2-1.2-3.4-3.4-3.6-5.7 0-.5 0-1 0-1.5.2-1.9 1.1-3.7 2.6-5 1.7-1.4 4-2.1 6.2-1.7 0 1.5 0 3-.1 4.4-1-.3-2.1-.2-3 .4-.6.4-1.1 1-1.4 1.8-.2.5-.1 1.1-.1 1.6.2 1.6 1.8 3 3.5 2.9 1.1 0 2.2-.7 2.8-1.6.2-.3.4-.7.4-1.1.1-1.8.1-3.6.1-5.4 0-4 0-8.1 0-12.1z"/></svg>',
   tg:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.4 3.6 2.9 10.7c-.9.4-.9 1.1-.2 1.3l4.7 1.5 1.8 5.5c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.9.5 1.5.2 1.7-.8l3-14.3c.3-1.3-.5-1.9-1.6-1.4zM9.3 13.2l8.6-5.4c.4-.3.8-.1.5.2l-7.1 6.4-.3 3.1z"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
   fb:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21.5v-8h2.7l.5-3.2h-3.2V8.2c0-.9.4-1.7 1.8-1.7h1.5V3.7s-1.3-.2-2.5-.2c-2.6 0-4.3 1.6-4.3 4.4v2.4H7.3v3.2h2.8v8z"/></svg>',
@@ -970,6 +972,8 @@ function shareBarHTML(k, label){
   return `<div class="sharebar" role="group" aria-label="Compartir">${label === false ? "" : `<span class="sharebar-label">${esc(label || "Pásaselo a alguien")}</span>`}
     <div class="sharebar-row">
       ${a("wa", "https://wa.me/?text=" + full, "WhatsApp", SHI.wa)}
+      <button class="sh ig" type="button" data-act="sh-app" data-app="ig" data-k="${k}" aria-label="Compartir por Instagram" title="Instagram">${SHI.ig}</button>
+      <button class="sh tt" type="button" data-act="sh-app" data-app="tt" data-k="${k}" aria-label="Compartir por TikTok" title="TikTok">${SHI.tt}</button>
       ${a("tg", "https://t.me/share/url?url=" + u + "&text=" + t, "Telegram", SHI.tg)}
       ${a("x", "https://twitter.com/intent/tweet?text=" + t + "&url=" + u, "X", SHI.x)}
       ${a("fb", "https://www.facebook.com/sharer/sharer.php?u=" + u, "Facebook", SHI.fb)}
@@ -2688,6 +2692,12 @@ const A = {
   share(){ shareChamp(); },
   "share-open"(){ openSheet(`<h2>Pásaselo a alguien</h2><p class="lead">Es gratis, sin registro y se juega desde el móvil. Manda el enlace por donde quieras.</p>${shareBarHTML("home", false)}<button class="btn secondary" data-act="close-layer" style="margin-top:14px">Cerrar</button>`); },
   async "sh-copy"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.clipboard.writeText(d.text + " " + d.url); toast("Enlace copiado: pégalo donde quieras"); }catch(e){ toast(d.url); } },
+  "sh-app"(el){
+    // Instagram y TikTok no dejan escribir el mensaje desde una web: se copia y se abre la app para pegarlo
+    const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k), ig = el.dataset.app === "ig";
+    try{ navigator.clipboard.writeText(d.text + " " + d.url).then(() => toast("Enlace copiado: pégalo en " + (ig ? "Instagram" : "TikTok")), () => toast(d.url)); }catch(e){ toast(d.url); }
+    window.open(ig ? "https://www.instagram.com/direct/inbox/" : "https://www.tiktok.com/", "_blank", "noopener,noreferrer");
+  },
   async "sh-more"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.share({title:"movieRetos", text:d.text, url:d.url}); }catch(e){} },
   "share-game"(el){
     const url = location.origin + "/";
