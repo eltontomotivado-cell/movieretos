@@ -515,7 +515,7 @@ const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
 VIEWS.home = {
-  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button>${soundBtn()}`,
+  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button><button class="icon-btn" data-act="share-open" aria-label="Compartir movieRetos">${SHI.more}</button>${soundBtn()}`,
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
@@ -570,6 +570,7 @@ VIEWS.home = {
       </div>
       ${installHTML()}
       </div></div>
+      ${shareBarHTML("home")}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
       <p class="rewind">Rebobine antes de devolver</p>
@@ -941,6 +942,45 @@ async function champImage(g){
   x.fillStyle = "#a9e4c4"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
   return cv;
 }
+/* Barra de compartir: enlaces directos a WhatsApp, Telegram, X y Facebook (sin scripts ni cookies de fuera), copiar y el menú del móvil */
+const SHI = {
+  wa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 0 0-7.5 13.4L3.2 20.8l4.3-1.2A8.8 8.8 0 1 0 12 3.2z"/><path d="M9.2 8.2c-.3 1.3.5 3 1.9 4.4s3.1 2.2 4.4 1.9l.8-1.3-2.1-1.1-.8.7c-.7-.3-1.6-1.1-1.9-1.9l.7-.8-1.1-2.1z" fill="currentColor" stroke="none"/></svg>',
+  ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.9" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  tt:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5.02c1.3-.02 2.6-.01 3.9-.02.1 1.5.6 3.1 1.8 4.2 1.1 1.1 2.7 1.6 4.2 1.8v4c-1.4 0-2.9-.3-4.2-1-.6-.3-1.1-.6-1.6-.9 0 2.9 0 5.8 0 8.7-.1 1.4-.5 2.8-1.4 3.9-1.3 1.9-3.6 3.2-5.9 3.2-1.4.1-2.9-.3-4.1-1-2-1.2-3.4-3.4-3.6-5.7 0-.5 0-1 0-1.5.2-1.9 1.1-3.7 2.6-5 1.7-1.4 4-2.1 6.2-1.7 0 1.5 0 3-.1 4.4-1-.3-2.1-.2-3 .4-.6.4-1.1 1-1.4 1.8-.2.5-.1 1.1-.1 1.6.2 1.6 1.8 3 3.5 2.9 1.1 0 2.2-.7 2.8-1.6.2-.3.4-.7.4-1.1.1-1.8.1-3.6.1-5.4 0-4 0-8.1 0-12.1z"/></svg>',
+  tg:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.4 3.6 2.9 10.7c-.9.4-.9 1.1-.2 1.3l4.7 1.5 1.8 5.5c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.9.5 1.5.2 1.7-.8l3-14.3c.3-1.3-.5-1.9-1.6-1.4zM9.3 13.2l8.6-5.4c.4-.3.8-.1.5.2l-7.1 6.4-.3 3.1z"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+  fb:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21.5v-8h2.7l.5-3.2h-3.2V8.2c0-.9.4-1.7 1.8-1.7h1.5V3.7s-1.3-.2-2.5-.2c-2.6 0-4.3 1.6-4.3 4.4v2.4H7.3v3.2h2.8v8z"/></svg>',
+  cp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2.2"/><path d="M15.5 5.5v-.3A1.7 1.7 0 0 0 13.8 3.5H6.2a1.7 1.7 0 0 0-1.7 1.7v9.6a1.7 1.7 0 0 0 1.7 1.7h.3"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.8 7.6 12 3.5l4.2 4.1M5 12.5v6.3c0 .9.7 1.7 1.7 1.7h10.6c1 0 1.7-.8 1.7-1.7v-6.3"/></svg>'
+};
+let SHARE_CTX = {};
+function shareData(k){
+  const o = location.origin + "/";
+  if(k === "champ" && S.game && S.game.champion){
+    return {text:`Mi mejor película en movieRetos: ${BY_ID[S.game.champion].t}. Ganó una batalla a votación. ¿Cuál sería la tuya?`, url:o};
+  }
+  if(k === "room" && SALA.state && SALA.state.champ && BY_ID[SALA.state.champ]) return {text:`Hemos votado la mejor película en movieRetos: ${BY_ID[SALA.state.champ].t}. ¿Cuál sería la tuya?`, url:o};
+  if(k === "ne" && S.ne) return {text:`Cartelera en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url:o};
+  if(k === "cr" && S.cr) return {text:`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url:o};
+  if(k === "reto"){ const r = retoState(); if(r && r.done) return {text:retoShareText(r).split("\n").slice(0, -1).join("\n"), url:o + "?reto"}; }
+  return {text:"movieRetos: el juego de películas para jugar en casa, con el móvil de cada uno. Batallas, mímica, adivinar títulos… Gratis y sin registro.", url:o};
+}
+function shareBarHTML(k, label){
+  const d = shareData(k); SHARE_CTX[k] = d;
+  const t = encodeURIComponent(d.text), u = encodeURIComponent(d.url), full = encodeURIComponent(d.text + " " + d.url);
+  const a = (cls, href, name, ico) => `<a class="sh ${cls}" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="Compartir por ${name}" title="${name}">${ico}</a>`;
+  return `<div class="sharebar" role="group" aria-label="Compartir">${label === false ? "" : `<span class="sharebar-label">${esc(label || "Pásaselo a alguien")}</span>`}
+    <div class="sharebar-row">
+      ${a("wa", "https://wa.me/?text=" + full, "WhatsApp", SHI.wa)}
+      <button class="sh ig" type="button" data-act="sh-app" data-app="ig" data-k="${k}" aria-label="Compartir por Instagram" title="Instagram">${SHI.ig}</button>
+      <button class="sh tt" type="button" data-act="sh-app" data-app="tt" data-k="${k}" aria-label="Compartir por TikTok" title="TikTok">${SHI.tt}</button>
+      ${a("tg", "https://t.me/share/url?url=" + u + "&text=" + t, "Telegram", SHI.tg)}
+      ${a("x", "https://twitter.com/intent/tweet?text=" + t + "&url=" + u, "X", SHI.x)}
+      ${a("fb", "https://www.facebook.com/sharer/sharer.php?u=" + u, "Facebook", SHI.fb)}
+      <button class="sh cp" type="button" data-act="sh-copy" data-k="${k}" aria-label="Copiar el enlace" title="Copiar">${SHI.cp}</button>
+      ${navigator.share ? `<button class="sh more" type="button" data-act="sh-more" data-k="${k}" aria-label="Más opciones para compartir" title="Más">${SHI.more}</button>` : ""}
+    </div></div>`;
+}
 /* Compartir en cualquier juego: menú del móvil o, si no hay, copiar */
 async function shareOut(text, url){
   try{ if(navigator.share){ await navigator.share({title:"movieRetos", text, url}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
@@ -994,6 +1034,7 @@ VIEWS.champ = {
         <ol class="path">${path.map((id,i) => `<li><span class="rd">${esc(rounds[i])}</span><span class="who">eliminó a <b>${esc(BY_ID[id].t)}</b></span><span class="dot ${BY_ID[id].s}"></span></li>`).join("")}</ol></div>
       <p class="saved" id="saved-line">${esc(savedLine())}</p>
       <button class="btn gold" data-act="share">Compartir mi campeona</button>
+      ${shareBarHTML("champ", "O mándala directamente")}
       <div class="btn-row"><button class="btn secondary" data-act="go" data-to="ranking">Clasificación</button><button class="btn primary" data-act="bt-again">Otra batalla</button></div>
       <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
     </section>`;
@@ -1307,7 +1348,7 @@ VIEWS.cr = {
       const sorted = c.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="round-eyebrow" style="color:var(--amarilla)">Final de la partida</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
           <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
-        <button class="btn gold" data-act="share-game" data-g="cr">Compartir el resultado</button>
+        ${shareBarHTML("cr", "Compartir el resultado")}
         <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn secondary" data-act="cr-restart">Otra partida</button></div>`;
     }
     return `<section class="cr">${c.phase === "end" ? "" : scores}${inner}</section>`;
@@ -1647,7 +1688,7 @@ VIEWS.ne = {
       const sorted = ne.players.slice().sort((a,b) => b.c - a.c);
       inner = `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Fin de la emisión</p><h2 class="cr-big">${sorted[0].c > (sorted[1]||{c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>
           <ol class="stand">${sorted.map((p,i) => `<li><span class="pos">${i+1}</span><b>${esc(p.n)}</b><span>${p.c}</span></li>`).join("")}</ol></div>
-        <button class="btn neonb" data-act="share-game" data-g="ne">Compartir el resultado</button>
+        ${shareBarHTML("ne", "Compartir el resultado")}
         <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn secondary" data-act="ne-restart">Otra partida</button></div>`;
     }
     return `<section class="cr">${ne.phase === "end" ? "" : scores}${inner}</section>`;
@@ -1926,6 +1967,7 @@ function retoDoneHTML(r){
       <div><b>${played}</b><span>${played === 1 ? "reto jugado" : "retos jugados"}</span></div>
     </div>
     <button class="btn gold" data-act="rt-share">Compartir mi resultado</button>
+    ${shareBarHTML("reto", "O mándalo por")}
     <div class="panel reto-duel">
       <div class="panel-head"><h2>Duelo del día</h2>${r.vote != null && dTotal ? `<span class="hint">${dTotal} ${dTotal === 1 ? "voto" : "votos"}</span>` : ""}</div>
       <p class="hint" style="margin-bottom:12px">${r.vote == null ? "¿Con cuál te quedas? Toca una para votar y verás qué ha elegido el resto." : v.live ? "Así va la votación de hoy." : "Tu voto está guardado. Los porcentajes salen cuando haya conexión."}</p>
@@ -2448,7 +2490,7 @@ VIEWS.sala = {
       inner = salaCrHTML(st);
     }else if(st.champ && BY_ID[st.champ]){
       const c = BY_ID[st.champ];
-      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p><button class="btn gold" data-act="share-champ-room">Compartir</button></div>`;
+      inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p>${shareBarHTML("room", "Compartir")}</div>`;
     }else if(st.duel && BY_ID[st.duel.a] && BY_ID[st.duel.b]){
       const d = st.duel, mine = st.you ? st.you.vote : null;
       const fa = BY_ID[d.a], fb = BY_ID[d.b];
@@ -2648,6 +2690,15 @@ const A = {
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
+  "share-open"(){ openSheet(`<h2>Pásaselo a alguien</h2><p class="lead">Es gratis, sin registro y se juega desde el móvil. Manda el enlace por donde quieras.</p>${shareBarHTML("home", false)}<button class="btn secondary" data-act="close-layer" style="margin-top:14px">Cerrar</button>`); },
+  async "sh-copy"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.clipboard.writeText(d.text + " " + d.url); toast("Enlace copiado: pégalo donde quieras"); }catch(e){ toast(d.url); } },
+  "sh-app"(el){
+    // Instagram y TikTok no dejan escribir el mensaje desde una web: se copia y se abre la app para pegarlo
+    const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k), ig = el.dataset.app === "ig";
+    try{ navigator.clipboard.writeText(d.text + " " + d.url).then(() => toast("Enlace copiado: pégalo en " + (ig ? "Instagram" : "TikTok")), () => toast(d.url)); }catch(e){ toast(d.url); }
+    window.open(ig ? "https://www.instagram.com/direct/inbox/" : "https://www.tiktok.com/", "_blank", "noopener,noreferrer");
+  },
+  async "sh-more"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.share({title:"movieRetos", text:d.text, url:d.url}); }catch(e){} },
   "share-game"(el){
     const url = location.origin + "/";
     if(el.dataset.g === "ne" && S.ne){
