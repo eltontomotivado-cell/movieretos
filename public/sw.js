@@ -1,7 +1,7 @@
 // movieRetos · modo sin conexión.
 // Sirve la web desde la memoria del móvil y la actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v56";
+const CACHE = "movieretos-v57";
 const CORE = [
   "/",
   "/app.js",
