@@ -69,6 +69,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 
 ## Hecho además
 
+- **Barra de compartir** (`shareBarHTML(k)`, `shareData`, `SHI`): cinco botones redondos (WhatsApp, Telegram, X, Facebook y copiar enlace) más «Más» con el menú del móvil si existe (`navigator.share`). Son enlaces normales (`wa.me`, `t.me`, `twitter.com/intent`, `facebook.com/sharer`): no cargan scripts de fuera, no guardan nada y no tocan la CSP. Salen en el pie del inicio («Pásaselo a alguien»), al final de la Batalla (`champ`, debajo del botón de la imagen), de Creativo (`cr`), de Cartelera (`ne`), del Reto del día (`reto`, sin destripar) y en el móvil de quien vota en sala (`room`). El texto de cada uno sale de `shareData`.
 - Imagen para compartir la campeona: carátula dibujada en canvas a 1080×1350, compartida con Web Share como archivo, o mostrada para guardarla si el móvil no lo permite.
 - Sonido opcional sintetizado con Web Audio (sin archivos), con botón en el inicio y activado por defecto.
 - Estantería del inicio en una sola balda.

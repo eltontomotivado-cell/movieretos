@@ -796,3 +796,16 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .top-code small{font-size:11px;letter-spacing:.16em;opacity:.85;margin-bottom:1px}
 .land-head .top-code{margin-left:auto}
 .vb-code{white-space:nowrap}
+
+/* Barra de compartir */
+.sharebar{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.sharebar-label{font-size:13px;font-weight:600;color:var(--texto-2);letter-spacing:.02em}
+.sharebar-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.sh{width:48px;height:48px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1.5px solid #ff7a4566;background:var(--sala-2);color:var(--texto);cursor:pointer;text-decoration:none;transition:transform .12s,border-color .12s,background .12s}
+.sh svg{width:24px;height:24px}
+.sh:hover{border-color:var(--neon);background:var(--sala-3)}
+.sh:active{transform:scale(.93)}
+.sh:focus-visible{outline:2px solid var(--oro);outline-offset:3px}
+.sh.wa{color:#6fe3a0}
+.sh.more{border-color:var(--neon);color:var(--neon)}
+.cr-center .sharebar,.champ .sharebar{margin:6px 0}
