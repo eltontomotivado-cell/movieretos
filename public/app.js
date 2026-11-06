@@ -13,7 +13,7 @@ const CORE_SHARE = .6;
 const isCore = id => { const f = BY_ID[id]; return !!f && (f.s === "az" || f.s === "ro" || CORE_EXTRA.has(id)); };
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
-const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español", im:"Colección Descubrimientos"};
+const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español", im:"Colección Descubrimientos", ex:"Colección Estrenos II"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
 const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
 function normSeries(v){

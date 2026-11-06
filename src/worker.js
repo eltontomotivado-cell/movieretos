@@ -6,7 +6,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const FILM_RE = /^(az|am|ve|ro|in|nu|gr|es|im)(\d{3})$/; // series de la baraja + Infantil, Estrenos, Grandes, Cine español e Imprescindibles
+const FILM_RE = /^(az|am|ve|ro|in|nu|gr|es|im|ex)(\d{3})$/; // series de la baraja + Infantil, Estrenos, Grandes, Cine español e Imprescindibles
 const SIZES = new Set([8, 16, 32, 64, 128, 256, 512]);
 const TORNEO_RE = /^t[a-z0-9]{8,32}$/;
 const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;

@@ -1,6 +1,6 @@
 // movieRetos · las películas del juego.
 // [serie, nº de carta, título, año, dirección, Óscar ganados (competitivos), temáticas]
-// Series: az = Azul, am = Amarilla, ve = Verde, ro = Rosa, in = Infantil, nu = Estrenos 2020–2026, gr = Grandes que faltan, es = Cine español, im = Descubrimientos (az, am, ve y ro son las de la baraja original)
+// Series: az = Azul, am = Amarilla, ve = Verde, ro = Rosa, in = Infantil, nu = Estrenos 2020–2026, gr = Grandes que faltan, es = Cine español, im = Descubrimientos, ex = Estrenos II (az, am, ve y ro son las de la baraja original)
 // Temáticas: fam = para toda la familia, ani = animación, com = comedia, acc = acción y aventura,
 // mie = miedo y suspense, rom = romance, cf = ciencia ficción y fantasía, dra = drama,
 // his = historia y guerra, cri = crimen y mafia, mus = música y baile
@@ -1040,7 +1040,10 @@ const PELICULAS = [
 ["im",9,"Ex Machina",2014,"Alex Garland",1,"cf+dra"],
 ["im",10,"Rocketman",2019,"Dexter Fletcher",1,"mus+dra"],
 ["im",11,"El final de Oak Street",2026,"David Robert Mitchell",0,"cf+acc"],
-["im",12,"Las brujas",1990,"Nicolas Roeg",0,"cf+com+mie"]
+["im",12,"Las brujas",1990,"Nicolas Roeg",0,"cf+com+mie"],
+["ex",1,"Hoppers",2026,"Daniel Chong",0,"fam+ani+com"],
+["ex",2,"El botín",2026,"Joe Carnahan",0,"cri+acc"],
+["ex",3,"Máquina de guerra",2026,"Patrick Hughes",0,"acc+cf"]
 ];
 
 // Películas retiradas del juego (secuelas de sagas que ya tienen su primera película). Siguen en PELICULAS para que
