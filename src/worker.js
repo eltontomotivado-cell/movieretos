@@ -28,6 +28,8 @@ const isFilm = id => {
 const PJ_RE = /^p[sacthi](\d{3})$/;
 const isPj = id => { const m = PJ_RE.exec(String(id)); return !!m && +m[1] >= 1; };
 const isCard = id => isFilm(id) || isPj(id);
+// Matar, besar o casar: nunca personajes infantiles (categoría i). Los menores de otras categorías los filtra la lista del móvil.
+const isMbcPj = id => isPj(id) && String(id)[1] !== "i";
 const PJ_SIZES = new Set([8, 16, 32, 64, 128, 256]);
 const PJ_KINDS = new Set(["g", "p"]); // g: ¿quién te gusta más? · p: ¿quién ganaría una pelea?
 const MBC_RID_RE = /^m[a-z0-9]{8,40}$/;
@@ -438,7 +440,7 @@ export class RankingStore extends DurableObject {
     try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
     const rid = String((b && b.rid) || ""), v = b && b.v;
     if (!MBC_RID_RE.test(rid)) return json({ error: "Identificador no válido" }, 400);
-    if (!Array.isArray(v) || v.length !== 3 || !v.every(isPj) || new Set(v).size !== 3) return json({ error: "Ronda no válida" }, 422);
+    if (!Array.isArray(v) || v.length !== 3 || !v.every(isMbcPj) || new Set(v).size !== 3) return json({ error: "Ronda no válida" }, 422);
     const dup = [...this.sql.exec("SELECT rid FROM pj_mbc_rid WHERE rid = ?", rid)][0];
     if (!dup) {
       this.sql.exec("INSERT INTO pj_mbc_rid (rid, at) VALUES (?, ?)", rid, Date.now());
@@ -757,7 +759,7 @@ export class Sala extends DurableObject {
         if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
         await this.save(); this.broadcast(); return;
       }
-      if (m.t === "mbc" && Array.isArray(m.trio) && m.trio.length === 3 && m.trio.every(isPj) && new Set(m.trio).size === 3 && typeof m.id === "string" && m.id.length <= 64) {
+      if (m.t === "mbc" && Array.isArray(m.trio) && m.trio.length === 3 && m.trio.every(isMbcPj) && new Set(m.trio).size === 3 && typeof m.id === "string" && m.id.length <= 64) {
         if (st.mode === "mbc" && st.mbc && st.mbc.id === m.id) return; // la misma ronda otra vez: no se reinician votos ni reloj
         st.mode = "mbc"; st.cr = null; st.duel = null; st.result = null; st.champ = null; st.idle = ""; st.mres = null;
         const secs = Math.max(0, Math.min(120, Math.floor(+m.secs || 0)));

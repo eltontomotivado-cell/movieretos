@@ -2678,13 +2678,16 @@ function ensurePJ(){
       PJ.list.forEach(p => { PJ.by[p.id] = p; });
       done();
     };
-    sc.onerror = () => { PJ.loading = null; done(); };
+    sc.onerror = () => { PJ.loading = null; PJ.err = true; sc.remove(); done(); };
     document.head.appendChild(sc);
   });
   return PJ.loading;
 }
-function pjNeed(){ if(PJ.list) return true; ensurePJ().then(() => render(true)); return false; }
-const pjLoadingHTML = () => `<section class="cr"><div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div></section>`;
+function pjNeed(){ if(PJ.list) return true; if(!PJ.err) ensurePJ().then(() => render(true)); return false; }
+/* Si no se han podido cargar (sin conexión la primera vez), se avisa y se reintenta solo al tocar: nada de reintentos en bucle */
+const pjErrInner = () => `<p class="neon-hint">No se han podido cargar los personajes</p><p class="cr-lead">Comprueba la conexión y vuelve a intentarlo.</p><button class="btn secondary" data-act="pj-retry">Reintentar</button>`;
+const pjLoadingHTML = () => `<section class="cr"><div class="cr-center">${PJ.err ? pjErrInner() : `<p class="neon-hint">Cargando personajes…</p>`}</div></section>`;
+function pjSalaWait(){ if(!PJ.err) ensurePJ().then(salaRefresh); return `<div class="cr-center">${PJ.err ? pjErrInner() : `<p class="neon-hint">Cargando personajes…</p>`}</div>`; }
 function pjInitials(n){
   const w = n.replace(/[«»"().]/g, " ").split(/\s+/).filter(x => x && /^[\p{Lu}\d]/u.test(x));
   return (w.length ? w.slice(0, 2).map(x => x[0]).join("") : n.slice(0, 2)).toUpperCase();
@@ -2731,7 +2734,7 @@ function pjMbcRow(id){
 }
 function pjMbcList(role, cat){
   const rows = PJ.rk && Array.isArray(PJ.rk.m) ? PJ.rk.m : [];
-  return rows.filter(r => Array.isArray(r) && PJ.by[r[0]] && (cat === "all" || PJ.by[r[0]].cat === cat)).map(r => {
+  return rows.filter(r => Array.isArray(r) && PJ.by[r[0]] && PJ.by[r[0]].mbc && (cat === "all" || PJ.by[r[0]].cat === cat)).map(r => {
     const c = [+r[1] || 0, +r[2] || 0, +r[3] || 0], n = c[0] + c[1] + c[2];
     return {id:r[0], n, c, pct:n ? Math.round(100 * c[role] / n) : 0};
   }).filter(x => x.n > 0).sort((a, b) => b.pct - a.pct || b.n - a.n);
@@ -3199,7 +3202,7 @@ function mbcEndHTML(m){
 /* Jugador en la sala: elige en su móvil, en secreto */
 function salaMbcHTML(st){
   const mb = st.mbc;
-  if(!PJ.list){ ensurePJ().then(salaRefresh); return `<div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div>`; }
+  if(!PJ.list) return pjSalaWait();
   if(!mb.trio.every(id => PJ.by[id])) return `<div class="cr-center"><p class="neon-hint">Actualiza la página</p></div>`;
   if(!SALA.mbcPick || SALA.mbcPick.id !== mb.id) SALA.mbcPick = {id:mb.id, pick:{}};
   const P = SALA.mbcPick;
@@ -3217,7 +3220,7 @@ function salaMbcHTML(st){
     <button class="btn primary" data-act="mbc-ok" data-ctx="p" ${full ? "" : "disabled"} style="flex:none">${full ? "Elegir" : "Elige una casilla para cada uno"}</button>`;
 }
 function salaPjDuelHTML(st){
-  if(!PJ.list){ ensurePJ().then(salaRefresh); return `<div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div>`; }
+  if(!PJ.list) return pjSalaWait();
   const d = st.duel, pa = PJ.by[d.a], pb = PJ.by[d.b];
   if(!pa || !pb) return `<div class="cr-center"><p class="neon-hint">Actualiza la página</p></div>`;
   const mine = st.you ? st.you.vote : null, res = st.result;
@@ -3234,7 +3237,7 @@ function salaPjDuelHTML(st){
     <p class="vote-status">${status}</p>`;
 }
 function salaPjChampHTML(st){
-  if(!PJ.list){ ensurePJ().then(salaRefresh); return `<div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div>`; }
+  if(!PJ.list) return pjSalaWait();
   const c = PJ.by[st.champ]; if(!c) return "";
   return `<div class="cr-center"><p class="champ-eyebrow">Campeón de la batalla</p><h2 class="cr-big">${esc(c.n)}</h2><div class="pj-champ-card small">${pjCardHTML(c)}</div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p></div>`;
 }
@@ -3242,6 +3245,7 @@ function salaPjChampHTML(st){
 /* ---------- Acciones de Personajes ---------- */
 const PJA = {
   "pj-back"(){ closeSheet(); go("pj"); },
+  "pj-retry"(){ PJ.err = false; if(S.view === "sala") salaRefresh(); else render(true); },
   "pj-setup"(el){ S.pjSetup.kind = el.dataset.k === "p" ? "p" : "g"; go("pjsetup"); },
   "pj-kind"(el){ S.pjSetup.kind = el.dataset.v === "p" ? "p" : "g"; render(true); },
   "pj-cat"(el){ S.pjSetup.cat = el.dataset.v; render(true); },
