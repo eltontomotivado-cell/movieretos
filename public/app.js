@@ -338,6 +338,7 @@ async function flush(){
       }catch(e){ NET.offline = true; refreshStatus(); break; }
       NET.offline = false;
       if(res.status === 429){ await sleep(6000); continue; }
+      if(res.status >= 500) break; // el servidor falla (por ejemplo, mientras se publica): se queda pendiente y se reintenta
       if(pending[id] === doc){ delete pending[id]; lsSet("mr.pending", pending); }
       if(res.ok){
         const r = await res.json().catch(() => null);
@@ -368,7 +369,7 @@ async function fetchRanking(){
 }
 let refreshT = null;
 function refreshRankingSoon(){ clearTimeout(refreshT); refreshT = setTimeout(fetchRanking, 1200); }
-setInterval(() => { if(!document.hidden && (S.view === "home" || S.view === "ranking")) fetchRanking(); }, 30000);
+setInterval(() => { if(!document.hidden && (S.view === "home" || S.view === "ranking")) fetchRanking(); }, 60000);
 
 function validDoc(d){
   if(!d || typeof d !== "object") return null;
@@ -494,9 +495,11 @@ function go(view){
   S.view = view;
   navSync(view);
   if(view === "home" && UPD.ready){ UPD.ready = false; location.reload(); return; }
-  keepAwake(view === "duel" || view === "cr" || view === "ne" || view === "pjduel" || view === "mbc");
+  keepAwake(AWAKE.has(view));
   render();
 }
+/* Pantallas en las que no se apaga la pantalla del móvil (también la de quien juega en una sala: 90 s de mímica sin tocarlo) */
+const AWAKE = new Set(["duel", "cr", "ne", "pjduel", "mbc", "sala"]);
 const QUIT_ON_BACK = {duel:"bt-quit", cr:"cr-quit", ne:"ne-quit", sala:"sala-ask", pjduel:"pj-quit", mbc:"mbc-quit"};
 window.addEventListener("popstate", () => {
   const v = S.view, stay = () => { try{ history.pushState({mr:1, v}, "", navUrl(v)); }catch(e){} };
@@ -758,7 +761,7 @@ function tapPick(side){
   const g = S.game; if(!g || S.busy || g.champion) return;
   if(!g.sala) return pick(side);
   const st = SALA.state;
-  if(!st || !st.open || !st.duel || st.duel.id !== duelKey(g)){ toast("Espera: se está mandando el duelo"); return; }
+  if(!st || !st.open || !st.duel || st.duel.id !== duelKey(g)){ salaSendDuel(); toast("Espera: se está mandando el duelo"); return; }
   salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
 }
 function undo(){
@@ -905,7 +908,8 @@ function tieCoin(){
   openSheet(`<h2>A cara o cruz</h2><p class="lead">Cara: ${esc(fa.t)}. Cruz: ${esc(fb.t)}.</p>
     <div class="coin-stage"><div class="coin ${res===0?"spin-a":"spin-b"}"><div class="coin-face">${esc(fa.t)}</div><div class="coin-face back">${esc(fb.t)}</div></div></div>`);
   sfx("coin");
-  setTimeout(() => { closeSheet(); pick(res); }, reduceMotion() ? 600 : 2100);
+  const key = duelKey(g);
+  setTimeout(() => { if(S.game !== g || duelKey(g) !== key || !document.querySelector("#layer .coin")) return; closeSheet(); pick(res); }, reduceMotion() ? 600 : 2100);
 }
 
 /* ---------- Campeona ---------- */
@@ -1210,7 +1214,7 @@ function crStart(){
   go("cr");
 }
 /* Creativo en el móvil de cada uno: si quien representa tiene su móvil en la sala (y ha elegido su nombre), su carta, su dado y su pizarra van en su móvil */
-const crRemote = c => !!c && !!c.sala && SALA.role === "host" && !c.local && !!SALA.state && Array.isArray(SALA.state.act) && SALA.state.act.includes(c.turn);
+const crRemote = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.turn !== c.hi && !!SALA.state && Array.isArray(SALA.state.act) && SALA.state.act.includes(c.turn);
 /* Con sala, el principal no se pasa: si a quien le toca no tiene su móvil dentro, se espera */
 /* Con sala, el anfitrión juega también (en el móvil principal): se apunta solo si su nombre no está ya en la lista */
 function crRosterFor(su){
@@ -2161,11 +2165,12 @@ function salaConnect(){
   catch(e){ SALA.timer = setTimeout(salaConnect, 3000); return; }
   SALA.ws = ws;
   ws.onopen = () => {
-    SALA.retry = 0; SALA.err = null;
+    SALA.retry = 0; SALA.err = null; SALA.last = Date.now();
     ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key, name:hostName()} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
     salaRefresh();
   };
   ws.onmessage = e => {
+    SALA.last = Date.now();
     let m; try{ m = JSON.parse(e.data); }catch(x){ return; }
     if(m.t === "state"){ salaNewState(m); salaOnState(); }
     else if(m.t === "stroke" || m.t === "strokes") salaStrokes(m);
@@ -2174,6 +2179,7 @@ function salaConnect(){
     else if(m.t === "act") crAct(m);
     else if(m.t === "priv"){ SALA.priv = m.m || null; salaRefresh(); }
     else if(m.t === "gres"){ SALA.gmsg = m.r === "casi" ? "Casi: escribe el título completo." : `No es «${m.g}». Prueba otra.`; const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg no"; } vibrate(30); }
+    else if(m.t === "error" && m.e === "cogido"){ toast("Ese nombre ya lo tiene otro móvil. Elige el tuyo."); }
     else if(m.t === "error"){
       if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); if(S.game && S.game.sala) S.game.sala.code = SALA.code; return; }
       SALA.err = m.e; salaRefresh();
@@ -2198,8 +2204,14 @@ function salaStop(){
   const ws = SALA.ws; SALA.ws = null; SALA.code = null; SALA.state = null;
   if(ws) try{ ws.close(); }catch(e){}
 }
-setInterval(() => salaSend({t:"ping"}), 25000);
-document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && SALA.code && !SALA.ws) salaConnect(); });
+/* Ping cada 25 s; el servidor contesta «pong». Si en 60 s no ha llegado nada, la conexión está muerta aunque parezca abierta
+   (pasa al volver del bloqueo o al cambiar de wifi a datos): se cierra y se vuelve a conectar sola. */
+function salaStale(ms){ const ws = SALA.ws; if(ws && ws.readyState === 1 && Date.now() - (SALA.last || 0) > ms){ try{ ws.close(); }catch(e){} return true; } return false; }
+setInterval(() => { if(!salaStale(60000)) salaSend({t:"ping"}); }, 25000);
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState !== "visible" || !SALA.code) return;
+  if(!SALA.ws) salaConnect(); else if(!salaStale(40000)) salaSend({t:"ping"});
+});
 
 /* Qué hacer cuando cambia la sala */
 let salaRT = null;
@@ -2228,8 +2240,14 @@ function salaApply(){
     else box.outerHTML = salaPanelHTML();
     return;
   }
-  if(S.view === "crsetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(!!S.crSetup.room); crSendSetup(); return; }
-  if(S.view === "nesetup"){ const box = $("#sala-panel"); if(box) box.outerHTML = salaPanelHTML(!!S.neSetup.room); crSendSetup(S.neSetup); return; }
+  if(S.view === "crsetup" || S.view === "nesetup"){
+    const su = S.view === "crsetup" ? S.crSetup : S.neSetup, box = $("#sala-panel");
+    if(box){
+      if(document.activeElement && document.activeElement.id === "sala-name"){ const l = $("#sala-list"); if(l) l.innerHTML = salaListHTML(); }
+      else box.outerHTML = salaPanelHTML(!!su.room);
+    }
+    crSendSetup(su); return;
+  }
   if(S.view === "ne" && S.ne && S.ne.sala){
     // Si la sala se ha reconectado o va por detrás, se le vuelve a mandar la ronda
     const st = SALA.state, pub = nePublic(S.ne);
@@ -2465,13 +2483,13 @@ function salaPerformHTML(st, scores){
           : star ? `<p class="face-rule">Eres la estrella: elige tú la prueba.</p><div class="faces-grid">${FACES.slice(0,5).map((fc,i) => `<button class="face-opt" data-act="p-act" data-a="face" data-i="${i}">${fc.ico}${esc(fc.n)}</button>`).join("")}</div>`
           : `<p class="face-rule">${esc(face.r)}</p>${pv.face === "vocales" ? `<div class="vowel-reel${pv.vowel ? " done" : ""}">${pv.vowel ? esc(pv.vowel.toUpperCase()) : "?"}</div>` : ""}`}
       </div>
-      <div class="btn-row"><button class="btn secondary swap" data-act="p-act" data-a="other" ${pv.swaps && face ? "" : "disabled"}>${pv.swaps ? `No la conozco<small>${pv.swaps === 1 ? "queda 1 cambio" : "quedan " + pv.swaps + " cambios"}</small>` : "Sin más cambios"}</button><button class="btn gold" data-act="p-act" data-a="go" ${go ? "" : "disabled"}>¡Acción!</button></div>`;
+      <div class="btn-row"><button class="btn secondary swap" data-act="p-act" data-a="other" ${pv.swaps && face ? "" : "disabled"}>${pv.swaps ? `No la conozco<small>${pv.swaps === 1 ? "queda 1 cambio" : "quedan " + esc(String(pv.swaps)) + " cambios"}</small>` : "Sin más cambios"}</button><button class="btn gold" data-act="p-act" data-a="go" ${go ? "" : "disabled"}>¡Acción!</button></div>`;
   }
   // pv.k === "play"
   const draw = pv.face === "dibujar" || pv.face === "neon", isDraw = pv.face === "dibujar";
   const top = `<div class="board-top"><span class="board-timer" id="sala-timer"></span>${draw ? (isDraw ? `<div class="board-tools">${PEN.map((col,i) => `<button class="pen${i === 0 ? " on" : ""}" data-act="pen" data-i="${i}" style="--pc:${col}" aria-label="Color ${i+1}"></button>`).join("")}
       <button class="tool" data-act="pen-erase" aria-pressed="false" aria-label="Goma">${BOARD_ICO.erase}</button><button class="tool" data-act="pen-undo" aria-label="Deshacer">${BOARD_ICO.undo}</button><button class="tool" data-act="pen-clear" aria-label="Borrar todo">${BOARD_ICO.clear}</button></div>`
-      : `<p class="board-say">Escribe el título con el dedo, despacio</p>`) : `<p class="board-say">${esc(face ? face.n : "")}${pv.vowel ? " · solo la " + pv.vowel.toUpperCase() : ""}</p>`}</div>`;
+      : `<p class="board-say">Escribe el título con el dedo, despacio</p>`) : `<p class="board-say">${esc(face ? face.n : "")}${pv.vowel ? " · solo la " + esc(pv.vowel.toUpperCase()) : ""}</p>`}</div>`;
   const stage = draw ? `<div class="board-wrap" id="perform-board"><div class="peek-box board-peek" id="peek-box"></div></div>`
     : `<div class="cr-center"><div class="die">${face ? face.ico : ""}</div><p class="face-name">${esc(face ? face.n : "")}</p>${face ? `<p class="face-rule">${esc(face.r)}</p>` : ""}${pv.vowel ? `<div class="vowel-reel done">${esc(pv.vowel.toUpperCase())}</div>` : ""}<div class="peek-box" id="peek-box"></div></div>`;
   return `${scores}${top}${stage}
@@ -2511,7 +2529,7 @@ function salaCrHTML(st){
     const me = roster.findIndex(n => String(n).trim().toLowerCase() === String(SALA.name || "").trim().toLowerCase());
     if(me >= 0 && !SALA.autoWho){ SALA.autoWho = true; setTimeout(() => salaSend({t:"who", i:me}), 0); }
     return `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">${cr.kind === "ne" ? "Cartelera" : "Creativo"}</p><h2 class="cr-big" style="font-size:44px">¿Quién eres?</h2><p class="cr-lead">Toca tu nombre para que los puntos vayan a ti.</p>
-      <div class="players">${roster.map((n,i) => i === cr.hi ? "" : `<button class="opt" data-act="sala-who" data-i="${i}"><span><b>${esc(n)}</b></span>${I.chev}</button>`).join("")}</div></div>`;
+      <div class="players">${roster.map((n,i) => i === cr.hi ? "" : (st.act || []).includes(i) ? `<button class="opt" disabled><span><b>${esc(n)}</b><small>Ya está en otro móvil</small></span></button>` : `<button class="opt" data-act="sala-who" data-i="${i}"><span><b>${esc(n)}</b></span>${I.chev}</button>`).join("")}</div></div>`;
   }
   const res = cr.res ? `<p class="cr-lead">${cr.res.w ? `${esc(cr.res.w)} acertó «${esc(cr.res.title)}»` : `Nadie acertó «${esc(cr.res.title)}»`}</p>` : "";
   if(cr.kind === "ne" && cr.phase !== "wait" && cr.phase !== "end") return salaNeHTML(st, scores, res);
@@ -2774,6 +2792,7 @@ async function pjFlush(){
       let res;
       try{ res = await fetch(it.url, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(it.body)}); }catch(e){ break; }
       if(res.status === 429){ await sleep(6000); continue; }
+      if(res.status >= 500) break;
       if(PJQ[k] === it){ delete PJQ[k]; lsSet("mr.pjq", PJQ); }
       if(res.ok){ const d = await res.json().catch(() => null); if(d && Array.isArray(d.m)) pjMbcGot(d.m); PJ.rkAt = 0; }
     }
@@ -2962,7 +2981,7 @@ function pjTap(side){
   const g = S.pjg; if(!g || S.busy || g.champion) return;
   if(!g.sala) return pjPick(side);
   const st = SALA.state;
-  if(!st || !st.open || !st.duel || st.duel.id !== pjKey(g)){ toast("Espera: se está mandando el duelo"); return; }
+  if(!st || !st.open || !st.duel || st.duel.id !== pjKey(g)){ pjSendDuel(); toast("Espera: se está mandando el duelo"); return; }
   salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
 }
 function pjUndo(){
@@ -2979,7 +2998,8 @@ function pjCoin(){
   openSheet(`<h2>A cara o cruz</h2><p class="lead">Cara: ${esc(PJ.by[a].n)}. Cruz: ${esc(PJ.by[b].n)}.</p>
     <div class="coin-stage"><div class="coin ${res === 0 ? "spin-a" : "spin-b"}"><div class="coin-face">${esc(PJ.by[a].n)}</div><div class="coin-face back">${esc(PJ.by[b].n)}</div></div></div>`);
   sfx("coin");
-  setTimeout(() => { closeSheet(); pjPick(res); }, reduceMotion() ? 600 : 2100);
+  const key = pjKey(g);
+  setTimeout(() => { if(S.pjg !== g || pjKey(g) !== key || !document.querySelector("#layer .coin")) return; closeSheet(); pjPick(res); }, reduceMotion() ? 600 : 2100);
 }
 /* Barra de votos de la sala en la pantalla principal (duelo de personajes y Matar, besar o casar) */
 function pjVoteBarHTML(liveId, kind){
@@ -3394,9 +3414,16 @@ window.addEventListener("appinstalled", () => { S.install = null; toast("movieRe
 
 /* ================= Hojas y avisos ================= */
 function openSheet(html){
+  // En el inicio recién abierto no hay ninguna entrada en el historial encima de la portada: se pone una para que «atrás» cierre la hoja
+  if(S.view === "home" && !(history.state && history.state.mr)){ try{ history.pushState({mr:1, v:"home"}, "", navUrl("home")); }catch(e){} }
   $("#layer").innerHTML = `<div class="sheet-wrap" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
 }
-function closeSheet(){ $("#layer").innerHTML = ""; }
+function closeSheet(){
+  const round = !!document.querySelector("#layer .round-card");
+  $("#layer").innerHTML = "";
+  // El cartel de la ronda se puede cerrar con «atrás» o Esc: el duelo tiene que llegar igual a los móviles
+  if(round){ if(S.view === "duel" && S.game && S.game.sala) salaSendDuel(); else if(S.view === "pjduel" && S.pjg && S.pjg.sala) pjSendDuel(); }
+}
 let toastT = null;
 function toast(msg, html){
   const old = document.querySelector(".toast"); if(old) old.remove();
@@ -3414,7 +3441,7 @@ async function keepAwake(on){
     else if(!on && wake){ const w = wake; wake = null; await w.release(); }
   }catch(e){}
 }
-document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && (S.view === "duel" || S.view === "cr" || S.view === "ne")) keepAwake(true); });
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && AWAKE.has(S.view)) keepAwake(true); });
 
 /* ================= Acciones ================= */
 const A = {
@@ -3540,7 +3567,7 @@ const A = {
   "cr-time"(el){ S.crSetup.time = +el.dataset.v; render(true); },
   "cr-pen"(){ S.crSetup.penalty = !S.crSetup.penalty; render(true); },
   "cr-addp"(){ S.crSetup.players.push(""); render(true); const i = $("#cr-p" + (S.crSetup.players.length-1)); if(i) i.focus(); },
-  "cr-delp"(el){ if(S.crSetup.players.length <= (S.crSetup.room ? 1 : 2)) return; S.crSetup.players.splice(+el.dataset.i, 1); render(true); },
+  "cr-delp"(el){ if(S.crSetup.players.length <= (S.crSetup.room ? 1 : 2)) return; S.crSetup.players.splice(+el.dataset.i, 1); render(true); crSendSetup(); },
   "cr-start"(){
     const su = S.crSetup, miss = su.room && SALA.role === "host" && SALA.code ? crMissing(su) : [];
     if(miss.length && !su.force){ su.force = true; toast("Faltan por entrar: " + miss.join(", ") + ". Toca otra vez para empezar igualmente."); setTimeout(() => { su.force = false; }, 6000); return; }
@@ -3616,7 +3643,7 @@ const A = {
   "ne-rounds"(el){ S.neSetup.rounds = +el.dataset.v; render(true); },
   "ne-speed"(el){ S.neSetup.speed = +el.dataset.v; render(true); },
   "ne-addp"(){ S.neSetup.players.push(""); render(true); const i = $("#ne-p" + (S.neSetup.players.length-1)); if(i) i.focus(); },
-  "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); },
+  "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); crSendSetup(S.neSetup); },
   "ne-start"(){ neStart(); },
   "ne-restart"(){ go("nesetup"); },
   "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = mixDeck(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.order = neNewOrder(neCount(BY_ID[ne.film].t)); ne.pos = 0; ne.pts = 0; ne.res = null; ne.tn = (ne.tn || 0) + 1; ne.phase = "writing"; render(); },

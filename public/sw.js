@@ -2,7 +2,7 @@
 // La portada y el código (HTML, JS, CSS, JSON) se piden primero a la red, con 3 s de margen: así una versión nueva se ve a la primera.
 // Sin conexión (o si la red tarda), sale lo guardado. Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v64";
+const CACHE = "movieretos-v65";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -38,8 +38,12 @@ self.addEventListener("fetch", event => {
   const key = nav && url.pathname === "/" ? "/" : req;
   if (nav || FRESH.test(url.pathname)) {
     event.respondWith(caches.open(CACHE).then(async cache => {
+      // Si el servidor responde con un error (5xx, por ejemplo si se agota el cupo gratuito), se usa lo guardado
+      let got = null;
       const net = fetch(req).then(res => {
+        got = res;
         if (res.ok && !res.redirected) cache.put(key, res.clone());
+        if (res.status >= 500) throw new Error("servidor");
         return res;
       });
       try {
@@ -47,7 +51,8 @@ self.addEventListener("fetch", event => {
       } catch (e) {
         const hit = await cache.match(key, { ignoreSearch: true });
         if (hit) { event.waitUntil(net.catch(() => null)); return hit; }
-        return net.catch(() => Response.error());
+        if (got) return got;
+        return net.catch(() => got || Response.error());
       }
     }));
     return;
