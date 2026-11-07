@@ -510,18 +510,33 @@ function salaPjNow(){
   if(!st || !st.host || (st.mode === "cr" && st.cr)) return false;
   return !!((st.mode === "mbc" && st.mbc) || (st.champ && isPjId(st.champ)) || (st.duel && isPjId(st.duel.a)));
 }
+/* Un fondo para cada juego (elegidos por Diego): Batalla rojo cine, Cartelera azul noche de neón, Creativo ocre del dado,
+   Reto azul marquesina y Personajes «neón turquesa». Solo cambian los tonos oscuros (--sala…, en style.css con data-mode / data-pj);
+   textos, naranja y carátulas son los de siempre. En la sala, el móvil de cada jugador lleva el fondo del juego que se está jugando. */
+const MODE_OF = {btsetup:"bt", duel:"bt", champ:"bt", nesetup:"ne", ne:"ne", crsetup:"cr", cr:"cr", reto:"rt"};
+const MODE_C = {bt:"#1c0809", ne:"#0d0b14", cr:"#17130a", rt:"#0a0f1c", pj:"#0a1416"};
+function salaMode(){
+  const st = typeof SALA !== "undefined" && SALA.state;
+  if(!st || !st.host) return "";
+  if(salaPjNow()) return "pj";
+  if(st.mode === "cr" && st.cr) return st.cr.kind === "ne" ? "ne" : "cr";
+  if(st.duel || st.champ) return "bt";
+  return "";
+}
 let THEME_C = "";
-function pjTheme(on){
+function appTheme(){
+  const m = isPjView(S.view) ? "pj" : S.view === "sala" ? salaMode() : (MODE_OF[S.view] || "");
   const r = document.documentElement;
-  if(on) r.dataset.pj = "1"; else delete r.dataset.pj;
-  const c = on ? "#0a1416" : "#170b12";
-  if(c !== THEME_C){ THEME_C = c; const m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", c); }
+  if(m === "pj") r.dataset.pj = "1"; else delete r.dataset.pj;
+  if(m && m !== "pj") r.dataset.mode = m; else delete r.dataset.mode;
+  const c = MODE_C[m] || "#170b12";
+  if(c !== THEME_C){ THEME_C = c; const t = document.querySelector('meta[name="theme-color"]'); if(t) t.setAttribute("content", c); }
 }
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
   if(S.view !== "home") needFichas();
   document.body.dataset.view = S.view;
-  pjTheme(isPjView(S.view) || (S.view === "sala" && salaPjNow()));
+  appTheme();
   document.body.dataset.wide = isWide() ? "1" : "0";
   const main = $("#view");
   const scroll = soft ? main.scrollTop : 0;
@@ -2239,7 +2254,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* Qué hacer cuando cambia la sala */
 let salaRT = null;
-function salaRefresh(){ clearTimeout(salaRT); salaRT = setTimeout(salaApply, 30); }
+function salaRefresh(){ clearTimeout(salaRT); salaRT = setTimeout(() => { if(S.view === "sala") appTheme(); salaApply(); }, 30); }
 function salaApply(){
   if(SALA.role === "player"){
     if(S.view === "join"){ render(true); return; }
@@ -2557,7 +2572,7 @@ function salaCrHTML(st){
   }
   const res = cr.res ? `<p class="cr-lead">${cr.res.w ? `${esc(cr.res.w)} acertó «${esc(cr.res.title)}»` : `Nadie acertó «${esc(cr.res.title)}»`}</p>` : "";
   if(cr.kind === "ne" && cr.phase !== "wait" && cr.phase !== "end") return salaNeHTML(st, scores, res);
-  if(cr.phase === "wait") return `${scores}<div class="cr-center"><p class="neon-hint">Estás dentro</p><h2 class="cr-big">Esperando a que empiece la partida</h2><p class="cr-lead">${cr.kind === "ne" ? "Cuando se encienda el rótulo, lo verás aquí y podrás escribir el título." : "Cuando alguien dibuje, lo verás aquí y podrás escribir la respuesta."}</p></div>`;
+  if(cr.phase === "wait") return `${scores}<div class="cr-center"><p class="neon-hint">Estás dentro</p><h2 class="cr-big">Esperando a que empiece la partida</h2><p class="cr-lead">${cr.kind === "ne" ? "Cuando se encienda el rótulo, lo verás aquí y podrás escribir el título." : "Cuando alguien represente, lo verás aquí. Si sabes la película, pulsa ✋ y dila en alto."}</p></div>`;
   if(cr.phase === "end"){
     const sorted = roster.map((n,i) => ({n, c:(cr.scores || [])[i] || 0})).sort((a,b) => b.c - a.c);
     return `<div class="cr-center" style="justify-content:flex-start;overflow-y:auto"><p class="neon-hint">Final de la partida</p><h2 class="cr-big">${sorted[0] && sorted[0].c > (sorted[1] || {c:-1}).c ? "Gana " + esc(sorted[0].n) : "¡Empate!"}</h2>

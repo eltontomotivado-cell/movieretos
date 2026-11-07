@@ -1075,3 +1075,23 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
 .chip-x::after,.pen::after,.tool::after,.hand-btn::after,.info-btn::after{content:"";position:absolute;inset:-7px}
 .chip-x::after{inset:-12px}
 .tool::after,.hand-btn::after{inset:-4px}
+
+/* Un fondo para cada juego (elegidos por Diego). Lo pone appTheme() con <html data-mode>: Batalla (bt), Cartelera (ne),
+   Creativo (cr) y Reto (rt); Personajes sigue con data-pj. Solo cambian los tonos oscuros: textos, naranja y carátulas no.
+   Contraste comprobado: --texto-3 sobre --sala-3, 4,9:1 o más en los cuatro. */
+:root[data-mode="bt"]{--sala:#1c0809;--sala-2:#2d0f12;--sala-3:#3e171b;--linea:#5e2a2e}
+:root[data-mode="bt"] body{background:radial-gradient(120% 60% at 50% -10%,#661a20 0%,transparent 60%),var(--sala)}
+:root[data-mode="bt"] .overlay{background:#0d0405e6}
+:root[data-mode="bt"] .sheet-wrap{background:#070203cc}
+:root[data-mode="ne"]{--sala:#0d0b14;--sala-2:#171424;--sala-3:#221e33;--linea:#3a3452}
+:root[data-mode="ne"] body{background:radial-gradient(120% 60% at 50% -10%,#2a1f45 0%,transparent 60%),var(--sala)}
+:root[data-mode="ne"] .overlay{background:#07060ce6}
+:root[data-mode="ne"] .sheet-wrap{background:#040306cc}
+:root[data-mode="cr"]{--sala:#17130a;--sala-2:#241d0f;--sala-3:#332914;--linea:#54452a}
+:root[data-mode="cr"] body{background:radial-gradient(120% 60% at 50% -10%,#3f2f0e 0%,transparent 60%),var(--sala)}
+:root[data-mode="cr"] .overlay{background:#0c0a05e6}
+:root[data-mode="cr"] .sheet-wrap{background:#060503cc}
+:root[data-mode="rt"]{--sala:#0a0f1c;--sala-2:#121a2c;--sala-3:#1b253b;--linea:#2f3d5c}
+:root[data-mode="rt"] body{background:radial-gradient(120% 60% at 50% -10%,#16294a 0%,transparent 60%),var(--sala)}
+:root[data-mode="rt"] .overlay{background:#05080fe6}
+:root[data-mode="rt"] .sheet-wrap{background:#030509cc}
