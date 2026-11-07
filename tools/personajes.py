@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Personajes (beta): del Excel de Diego a la web.
+
+Uso:
+  python3 tools/personajes.py MovieRetos_personajes_categorizados.xlsx [--dibujos "D:/MOVIERETOS/02 PERSONAJES/DIBUJOS"]
+
+- Lee la hoja «Personajes» del Excel (la lista maestra) y escribe public/personajes.js.
+- Con --dibujos, convierte cada PNG de esa carpeta que empiece por su ID (pa122_maximo.png)
+  en public/pj/<id>.webp (480×640, ligera para el móvil). Las carpetas que empiezan por «_»
+  (_ALTERNATIVAS, _SIN IDENTIFICAR) se ignoran.
+- Un personaje sale con dibujo solo si existe public/pj/<id>.webp; si no, la web pinta su ficha.
+Después: sube CACHE en public/sw.js.
+"""
+import json, os, re, sys
+
+from openpyxl import load_workbook
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT_JS = os.path.join(ROOT, "public", "personajes.js")
+OUT_IMG = os.path.join(ROOT, "public", "pj")
+ID_RE = re.compile(r"^p[sacthi]\d{3}$")
+
+# Nombre que se ve en la carta cuando el del Excel lleva «A / B» y conviene otro orden o no enseñar la segunda parte
+SHOW = {
+    "pi210": ("Peter Pan", "Peter Banning"),
+    "pt025": ("Regan poseída", ""),
+    "pt030": ("La Monja", "Valak"),
+    "pt120": ("Esther", ""),
+    "ps179": ("Yokai", ""),
+    "ps176": ("Screenslaver", ""),
+    "pc057": ("Tom Stall", ""),
+    "pt020": ("El Hombre Lobo", "Larry Talbot"),
+    "pt052": ("La Mosca", "Seth Brundle"),
+    "pt023": ("El Hombre Invisible", "Jack Griffin"),
+    "pt022": ("El Hombre Anfibio", ""),
+    "pt024": ("Dr. Jekyll y Mr. Hyde", ""),
+    "pt078": ("Alessa", ""),
+    "pt040": ("La Mujer de Negro", "Jennet Humfrye"),
+    "pt033": ("Bughuul", ""),
+    "pc036": ("Donnie Brasco", "Joe Pistone"),
+}
+BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
+SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
+NOTO = {"Alta": 3, "Media": 2, "Baja": 1}
+
+
+def split_name(pid, name, spoiler):
+    if pid in SHOW:
+        return SHOW[pid]
+    m = re.match(r"^(.*?)\s*\((.*)\)\s*$", name)
+    if m:
+        main, sub = m.group(1).strip(), m.group(2).strip()
+    elif " / " in name:
+        main, sub = [x.strip() for x in name.split(" / ", 1)]
+    else:
+        main, sub = name.strip(), ""
+    return main, ("" if spoiler else sub)
+
+
+def convert_images(folder):
+    from PIL import Image
+    os.makedirs(OUT_IMG, exist_ok=True)
+    n = 0
+    for dirpath, dirnames, files in os.walk(folder):
+        dirnames[:] = [d for d in dirnames if not d.startswith("_")]
+        for f in files:
+            pid = f[:5]
+            if not f.lower().endswith(".png") or not ID_RE.match(pid):
+                continue
+            im = Image.open(os.path.join(dirpath, f)).convert("RGB")
+            w, h = im.size
+            t = round(w * 4 / 3)
+            if h > t:
+                im = im.crop((0, 0, w, t))
+            im = im.resize((480, 640), Image.LANCZOS)
+            im.save(os.path.join(OUT_IMG, pid + ".webp"), "WEBP", quality=80, method=6)
+            n += 1
+    print(f"{n} dibujos convertidos a {OUT_IMG}")
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        print(__doc__)
+        sys.exit(1)
+    xlsx = args[0]
+    if "--dibujos" in args:
+        convert_images(args[args.index("--dibujos") + 1])
+    ws = load_workbook(xlsx, data_only=True)["Personajes"]
+    rows = list(ws.iter_rows(values_only=True))
+    head = [str(h or "").strip() for h in rows[0]]
+    col = {h: i for i, h in enumerate(head)}
+    need = ["ID", "Personaje", "Película", "Año", "Bando", "Notoriedad", "Arranque", "Spoiler", "Sexo", "Sale en Matar, besar o casar"]
+    miss = [h for h in need if h not in col]
+    if miss:
+        sys.exit("Faltan columnas en la hoja Personajes: " + ", ".join(miss))
+    out, seen = [], set()
+    for r in rows[1:]:
+        pid = str(r[col["ID"]] or "").strip()
+        if not ID_RE.match(pid):
+            continue
+        if pid in seen:
+            sys.exit("ID repetido: " + pid)
+        seen.add(pid)
+        g = lambda h: r[col[h]]
+        spoiler = str(g("Spoiler") or "").strip() == "Sí"
+        n, sub = split_name(pid, str(g("Personaje") or ""), spoiler)
+        img = 1 if os.path.exists(os.path.join(OUT_IMG, pid + ".webp")) else 0
+        out.append([pid, n, sub, str(g("Película") or ""), int(g("Año") or 0), BANDO.get(str(g("Bando") or ""), "r"),
+                    SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" else 0,
+                    img, 1 if str(g("Arranque") or "") == "Sí" else 0, NOTO.get(str(g("Notoriedad") or ""), 2)])
+    out.sort(key=lambda x: x[0])
+    with open(OUT_JS, "w", encoding="utf-8") as fh:
+        fh.write("/* Personajes de cine (beta). Lo genera tools/personajes.py a partir del Excel de Diego: no lo edites a mano.\n")
+        fh.write("   [id, nombre, segunda línea, película, año, bando (b bueno · m malo · r rival), sexo (h · m · x sin género),\n")
+        fh.write("    sale en Matar, besar o casar (1/0), tiene dibujo (1/0), arranque (1/0), notoriedad (3 alta · 2 media · 1 baja)]\n")
+        fh.write("   Categoría = segunda letra del id: s Superhéroes · a Acción y aventura · c Crimen y suspense · t Terror · h Comedia · i Infantil. */\n")
+        fh.write("const PERSONAJES = [\n")
+        fh.write(",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in out))
+        fh.write("\n];\n")
+    print(f"{len(out)} personajes en {OUT_JS} · con dibujo: {sum(x[8] for x in out)} · en Matar, besar o casar: {sum(x[7] for x in out)}")
+
+
+if __name__ == "__main__":
+    main()

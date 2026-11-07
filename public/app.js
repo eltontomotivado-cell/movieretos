@@ -469,7 +469,7 @@ function refreshStatus(){
 const VIEWS = {};
 /* Historial: la portada queda debajo y cualquier otra pantalla va encima, así el botón
    «atrás» del móvil vuelve al inicio (o pregunta antes de salir de una partida) en vez de cerrar la web. */
-const navUrl = view => location.pathname + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
+const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
 function navSync(view){
   try{
     const st = history.state, url = navUrl(view);
@@ -482,15 +482,16 @@ function go(view){
   const cf = document.getElementById("confetti"); if(cf) cf.remove();
   S.view = view;
   navSync(view);
-  keepAwake(view === "duel" || view === "cr" || view === "ne");
+  keepAwake(view === "duel" || view === "cr" || view === "ne" || view === "pjduel" || view === "mbc");
   render();
 }
-const QUIT_ON_BACK = {duel:"bt-quit", cr:"cr-quit", ne:"ne-quit", sala:"sala-ask"};
+const QUIT_ON_BACK = {duel:"bt-quit", cr:"cr-quit", ne:"ne-quit", sala:"sala-ask", pjduel:"pj-quit", mbc:"mbc-quit"};
 window.addEventListener("popstate", () => {
   const v = S.view, stay = () => { try{ history.pushState({mr:1, v}, "", navUrl(v)); }catch(e){} };
   if($("#layer").innerHTML){ closeSheet(); if(v !== "home") stay(); return; }
-  const ended = (v === "cr" && S.cr && S.cr.phase === "end") || (v === "ne" && S.ne && S.ne.phase === "end");
+  const ended = (v === "cr" && S.cr && S.cr.phase === "end") || (v === "ne" && S.ne && S.ne.phase === "end") || (v === "mbc" && S.mbc && S.mbc.phase === "end");
   if(QUIT_ON_BACK[v] && !ended && A[QUIT_ON_BACK[v]]){ stay(); A[QUIT_ON_BACK[v]](); return; }
+  if(/^(pj|mbc)/.test(v) && v !== "pj"){ stay(); go("pj"); return; }
   if(v !== "home"){ clearInterval(crTimer); clearInterval(neTimer); go("home"); }
 });
 function render(soft){
@@ -2166,6 +2167,14 @@ function salaApply(){
     render(true); return;
   }
   // Pantalla principal
+  if(S.view === "pjsetup" || S.view === "mbcsetup"){
+    const box = $("#sala-panel"); if(!box) return;
+    if(document.activeElement && document.activeElement.id === "sala-name"){ const l = $("#sala-list"); if(l) l.innerHTML = salaListHTML(); }
+    else box.outerHTML = salaPanelHTML(true);
+    return;
+  }
+  if(S.view === "pjduel"){ pjSalaApply(); return; }
+  if(S.view === "mbc"){ mbcSalaApply(); return; }
   if(S.view === "btsetup"){
     const box = $("#sala-panel"); if(!box) return;
     if(document.activeElement && document.activeElement.id === "sala-name"){ const l = $("#sala-list"); if(l) l.innerHTML = salaListHTML(); }
@@ -2198,6 +2207,7 @@ function salaApply(){
 }
 function salaOnState(){
   salaRefresh();
+  if(SALA.role === "host" && S.view === "pjduel") pjOnState();
   if(SALA.role !== "host" || S.view !== "duel" || !S.game || S.busy) return;
   const st = SALA.state, g = S.game;
   if(!st || !st.result || st.result.final || !st.duel || st.duel.id !== duelKey(g)) return;
@@ -2537,6 +2547,12 @@ VIEWS.sala = {
       inner = `<div class="cr-center"><p class="neon-hint">En pausa</p><h2 class="cr-big">Esperando a la pantalla principal</h2><p class="cr-lead">En cuanto vuelva, seguís votando.</p></div>`;
     }else if(st.mode === "cr" && st.cr){
       inner = salaCrHTML(st);
+    }else if(st.mode === "mbc" && st.mbc){
+      inner = salaMbcHTML(st);
+    }else if(st.champ && isPjId(st.champ)){
+      inner = salaPjChampHTML(st);
+    }else if(st.duel && isPjId(st.duel.a)){
+      inner = salaPjDuelHTML(st);
     }else if(st.champ && BY_ID[st.champ]){
       const c = BY_ID[st.champ];
       inner = `<div class="cr-center"><p class="champ-eyebrow">Mejor película</p><h2 class="cr-big">${esc(c.t)}</h2><div class="cr-card" style="flex:none;height:44vh"><div class="cr-cover">${cardHTML(c)}</div></div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p>${shareBarHTML("room", "Compartir")}</div>`;
@@ -2592,6 +2608,685 @@ VIEWS.sala = {
     }
     clearInterval(salaTimerT);
     if($("#sala-timer")){ salaTimerTick(); salaTimerT = setInterval(salaTimerTick, 250); }
+  }
+};
+
+/* ================= Personajes (beta, en /?personajes) =================
+   Batalla de personajes con dos modalidades (¿Quién te gusta más? y ¿Quién ganaría una pelea?),
+   Matar, besar o casar y sus clasificaciones. Los datos (personajes.js, 60 KB) se cargan solo al entrar.
+   Los retratos están en /pj/<id>.webp; quien no tiene retrato sale con su ficha (iniciales). */
+const PJ = { list:null, by:Object.create(null), loading:null, rk:lsGet("mr.pjrk", null), rkAt:0 };
+const PJ_CATS = {s:"Superhéroes", a:"Acción y aventura", c:"Crimen y suspense", t:"Terror", h:"Comedia", i:"Infantil"};
+const PJ_KIND = {
+  g:{q:"¿Quién te gusta más?", short:"Te gusta más", win:"Me lo quedo", lose:"Fuera", champ:"El que más te gusta", rank:"Más querido", beat:"eliminó a"},
+  p:{q:"¿Quién ganaría una pelea?", short:"Pelea", win:"¡Gana!", lose:"K.O.", champ:"El más duro", rank:"Más duro", beat:"tumbó a"}
+};
+const PJ_SIZES = [8, 16, 32, 64];
+const MBC_R = [{k:"k", v:"Matar", n:"Muerte"}, {k:"b", v:"Besar", n:"Beso"}, {k:"c", v:"Casarme", n:"Boda"}];
+const MBC_N = {k:"Muerte", b:"Beso", c:"Boda"};
+const PJI = {
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.2a4.3 4.3 0 017.5 2.6C19.5 15.4 12 20 12 20z"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2.5L4.5 14h6.5l-1 7.5L19.5 10H13z"/></svg>',
+  trio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="8" r="2.4"/><circle cx="12" cy="6.5" r="2.4"/><circle cx="18.5" cy="8" r="2.4"/><path d="M1.8 17c.4-2.6 1.8-4.3 3.7-4.3s3.3 1.7 3.7 4.3M8.3 15.5c.4-2.6 1.8-4.3 3.7-4.3s3.3 1.7 3.7 4.3M14.8 17c.4-2.6 1.8-4.3 3.7-4.3s3.3 1.7 3.7 4.3"/></svg>',
+  k:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a7 7 0 00-7 7c0 2.4 1.1 4 2.6 5.1V18h8.8v-2.9C17.9 14 19 12.4 19 10a7 7 0 00-7-7z"/><circle cx="9.3" cy="10.6" r="1.5" fill="currentColor"/><circle cx="14.7" cy="10.6" r="1.5" fill="currentColor"/><path d="M10.2 18v3M13.8 18v3M12 13.2l-.9 1.8h1.8z"/></svg>',
+  b:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12c2.3-3.4 4.7-5 7-5 1 0 1.8.4 2.5 1.1.7-.7 1.5-1.1 2.5-1.1 2.3 0 4.7 1.6 7 5-2.3 3.4-5.5 5.2-9.5 5.2S4.8 15.4 2.5 12z"/><path d="M4.5 12h15"/></svg>',
+  c:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14.6" r="6.2"/><path d="M9.2 3.5h5.6L16.6 6 12 9.2 7.4 6z"/></svg>'
+};
+const isPjId = id => /^p[sacthi]\d{3}$/.test(String(id || ""));
+const isPjView = v => /^(pj|mbc)/.test(v || "");
+function ensurePJ(){
+  if(PJ.list) return Promise.resolve();
+  if(PJ.loading) return PJ.loading;
+  PJ.loading = new Promise(done => {
+    const sc = document.createElement("script"); sc.src = "/personajes.js";
+    sc.onload = () => {
+      try{
+        PJ.list = (typeof PERSONAJES !== "undefined" ? PERSONAJES : []).map(r => ({id:r[0], n:r[1], sub:r[2], f:r[3], y:r[4], b:r[5], sx:r[6], mbc:!!r[7], img:!!r[8], arr:!!r[9], noto:r[10] || 2, cat:r[0][1]}));
+      }catch(e){ PJ.list = []; }
+      PJ.list.forEach(p => { PJ.by[p.id] = p; });
+      done();
+    };
+    sc.onerror = () => { PJ.loading = null; done(); };
+    document.head.appendChild(sc);
+  });
+  return PJ.loading;
+}
+function pjNeed(){ if(PJ.list) return true; ensurePJ().then(() => render(true)); return false; }
+const pjLoadingHTML = () => `<section class="cr"><div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div></section>`;
+function pjInitials(n){
+  const w = n.replace(/[«»"().]/g, " ").split(/\s+/).filter(x => x && /^[\p{Lu}\d]/u.test(x));
+  return (w.length ? w.slice(0, 2).map(x => x[0]).join("") : n.slice(0, 2)).toUpperCase();
+}
+/* Cromo del personaje: retrato 3:4 con marco crema, pegatina Nº con el color de su categoría y el nombre abajo */
+function pjCardHTML(p, o){
+  o = o || {};
+  const art = p.img
+    ? `<img class="pjc-img${o.mirror ? " mirror" : ""}" src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async" draggable="false">`
+    : `<span class="pjc-fb" aria-hidden="true"><b>${esc(pjInitials(p.n))}</b><small>Retrato en camino</small></span>`;
+  return `<span class="pjc c-${p.cat}">${art}<span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
+    <span class="pjc-plate"><b class="pjc-n">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} · ${p.y}</span></span></span>`;
+}
+function pjThumb(p){
+  return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
+}
+const pjPool = cat => PJ.list.filter(p => cat === "all" || p.cat === cat);
+/* n personajes del mazo: primero los que tienen retrato, luego los del arranque y luego por notoriedad */
+function pjDraw(pool, n){
+  const a = shuffle(pool.filter(p => p.img)), b = shuffle(pool.filter(p => !p.img && p.arr));
+  const c = shuffle(pool.filter(p => !p.img && !p.arr)).sort((x, y) => y.noto - x.noto);
+  return shuffle(a.concat(b, c).slice(0, n).map(p => p.id));
+}
+
+/* ---------- Clasificación de personajes (servidor) ---------- */
+async function pjFetchRank(force){
+  if(!force && Date.now() - PJ.rkAt < 10000) return;
+  PJ.rkAt = Date.now();
+  try{
+    const r = await fetch("/api/pj"); if(!r.ok) return;
+    const d = await r.json();
+    if(d && Array.isArray(d.g)){ PJ.rk = d; lsSet("mr.pjrk", d); if(S.view === "pj" || S.view === "pjrank") render(true); }
+  }catch(e){}
+}
+function pjRankList(kind, cat){
+  const rows = PJ.rk && Array.isArray(PJ.rk[kind]) ? PJ.rk[kind] : [];
+  return rows.filter(r => Array.isArray(r) && PJ.by[r[0]] && (cat === "all" || PJ.by[r[0]].cat === cat))
+    .map(r => ({id:r[0], elo:+r[1] || 1500, w:+r[2] || 0, l:+r[3] || 0, t:+r[4] || 0})).sort((a, b) => b.elo - a.elo || b.w - a.w);
+}
+function pjMbcRow(id){
+  const rows = PJ.rk && Array.isArray(PJ.rk.m) ? PJ.rk.m : [];
+  const r = rows.find(x => Array.isArray(x) && x[0] === id);
+  return r ? [+r[1] || 0, +r[2] || 0, +r[3] || 0] : [0, 0, 0];
+}
+function pjMbcList(role, cat){
+  const rows = PJ.rk && Array.isArray(PJ.rk.m) ? PJ.rk.m : [];
+  return rows.filter(r => Array.isArray(r) && PJ.by[r[0]] && (cat === "all" || PJ.by[r[0]].cat === cat)).map(r => {
+    const c = [+r[1] || 0, +r[2] || 0, +r[3] || 0], n = c[0] + c[1] + c[2];
+    return {id:r[0], n, c, pct:n ? Math.round(100 * c[role] / n) : 0};
+  }).filter(x => x.n > 0).sort((a, b) => b.pct - a.pct || b.n - a.n);
+}
+function pjMbcGot(m){
+  if(!PJ.rk || typeof PJ.rk !== "object") PJ.rk = {g:[], p:[], m:[]};
+  if(!Array.isArray(PJ.rk.m)) PJ.rk.m = [];
+  m.forEach(r => { if(!Array.isArray(r)) return; const i = PJ.rk.m.findIndex(x => x[0] === r[0]); if(i >= 0) PJ.rk.m[i] = r; else PJ.rk.m.push(r); });
+  lsSet("mr.pjrk", PJ.rk);
+  if(S.view === "mbc" && S.mbc && S.mbc.phase === "reveal") render(true);
+}
+/* Cola de envíos (torneos y rondas de Matar, besar o casar): si no hay conexión, se suben al volver */
+let PJQ = lsGet("mr.pjq", {}); if(!PJQ || typeof PJQ !== "object" || Array.isArray(PJQ)) PJQ = {};
+let pjWriting = false;
+function pjQueue(key, url, body){ PJQ[key] = {url, body}; lsSet("mr.pjq", PJQ); pjFlush(); }
+async function pjFlush(){
+  if(pjWriting) return; pjWriting = true;
+  try{
+    for(let tries = 0; tries < 30; tries++){
+      const ks = Object.keys(PJQ); if(!ks.length) break;
+      const k = ks[0], it = PJQ[k];
+      let res;
+      try{ res = await fetch(it.url, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(it.body)}); }catch(e){ break; }
+      if(res.status === 429){ await sleep(6000); continue; }
+      if(PJQ[k] === it){ delete PJQ[k]; lsSet("mr.pjq", PJQ); }
+      if(res.ok){ const d = await res.json().catch(() => null); if(d && Array.isArray(d.m)) pjMbcGot(d.m); PJ.rkAt = 0; }
+    }
+  }finally{ pjWriting = false; }
+}
+window.addEventListener("online", () => pjFlush());
+
+/* ---------- Portada de Personajes ---------- */
+S.pjSetup = Object.assign({kind:"g", cat:"all", size:16}, lsGet("mr.pjsetup", {}), {room:false});
+S.mbcSetup = Object.assign({who:"t", cat:"all", rounds:10}, lsGet("mr.mbcsetup", {}), {room:false});
+S.pjRank = {tab:"g", cat:"all", role:2};
+function pjTop3(kind){
+  const r = pjRankList(kind, "all").slice(0, 3);
+  return r.length ? `<div class="t3">${r.map((s, i) => `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-title">${esc(PJ.by[s.id].n)}</span><span class="t3-pts">${Math.round(s.elo)}</span></span>`).join("")}</div>` : `<p class="empty">Todavía sin votos.</p>`;
+}
+VIEWS.pj = {
+  top: () => `<button class="icon-btn" data-act="home" aria-label="Volver a movieRetos">${I.back}</button><h1 class="tb-title"><span class="tb-sub">movieRetos · edición de pruebas</span>Personajes</h1>`,
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const g = lsGet("mr.pjcur", null), resumable = g && g.round && !g.champion && Array.isArray(g.duels);
+    const n = PJ.list.filter(p => p.img).length;
+    return `<section class="pj-home">
+      <div class="pj-hero"><span class="beta-tag">Beta</span><h2 class="pj-title">Personajes de cine</h2>
+        <p class="tagline">Héroes, villanos y secundarios de culto. Elige a tu favorito, haz que se peleen o decide su destino.</p></div>
+      ${resumable ? `<button class="resume" data-act="pj-resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(PJ_KIND[g.kind] ? PJ_KIND[g.kind].q : "")} · ${g.duels.length} de ${g.size-1} duelos</span></span>${I.chev}</button>` : ""}
+      <div class="pj-modes">
+        <button class="pj-mode m-g" data-act="pj-setup" data-k="g"><span class="pj-mode-ico">${PJI.heart}</span><span><b>¿Quién te gusta más?</b><small>Duelos hasta coronar a tu favorito</small></span></button>
+        <button class="pj-mode m-p" data-act="pj-setup" data-k="p"><span class="pj-mode-ico">${PJI.bolt}</span><span><b>¿Quién ganaría una pelea?</b><small>Dos personajes, solo uno queda en pie</small></span></button>
+        <button class="pj-mode m-mbc" data-act="go" data-to="mbcsetup"><span class="pj-mode-ico">${PJI.trio}</span><span><b>Matar, besar o casar</b><small>Tres personajes, tres destinos</small></span></button>
+      </div>
+      <div class="pj-cols">
+        <div class="multi">
+          <span class="multi-ico" aria-hidden="true">${I.phones}</span>
+          <span class="multi-txt"><b>Varios móviles</b><span>Cada uno vota desde el suyo</span><button class="link" data-act="sala-help">¿Cómo funciona?</button></span>
+          <button class="btn secondary" data-act="go" data-to="join">Unirme</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="pjrank">Ver entera</button></div>
+          <div class="pj-top2"><div><span class="field-label">${PJ_KIND.g.rank}</span>${pjTop3("g")}</div><div><span class="field-label">${PJ_KIND.p.rank}</span>${pjTop3("p")}</div></div>
+        </div>
+      </div>
+      <p class="hint pj-note">Edición de pruebas: ${n} personajes ya tienen retrato y el resto sale con su ficha. Los votos van a una clasificación aparte de la de películas y puede reiniciarse.</p>
+      <button class="link" data-act="home" style="margin:0 auto">Volver a las películas</button>
+    </section>`;
+  },
+  mount(){ pjFetchRank(); pjFlush(); }
+};
+
+/* ---------- Batalla de personajes: preparar ---------- */
+VIEWS.pjsetup = {
+  top: () => topBack("Batalla de personajes", "Personajes · beta", "pj-back"),
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const su = S.pjSetup, pool = pjPool(su.cat), max = pool.length, drawn = pool.filter(p => p.img).length;
+    while(su.size > max && su.size > 8) su.size /= 2;
+    const cats = [["all", "Todos"]].concat(Object.entries(PJ_CATS));
+    return `<section class="setup">
+      <div><span class="field-label">Modalidad</span><div class="mode-pick">
+        <button data-act="pj-kind" data-v="g" aria-pressed="${su.kind === "g"}"><b>¿Quién te gusta más?</b><span>Votáis a vuestro favorito. Pasa de ronda el que más guste.</span></button>
+        <button data-act="pj-kind" data-v="p" aria-pressed="${su.kind === "p"}"><b>¿Quién ganaría una pelea?</b><span>Votáis quién quedaría en pie. Pasa de ronda el más duro.</span></button>
+      </div></div>
+      <div><span class="field-label">Categoría</span>
+        <div class="chips">${cats.map(([k, n]) => `<button class="chip" data-act="pj-cat" data-v="${k}" aria-pressed="${su.cat === k}">${esc(n)}</button>`).join("")}</div>
+        <p class="hint" style="margin-top:8px">${max} personajes, ${drawn} con retrato. Salen primero los que tienen retrato; el resto, con su ficha.</p></div>
+      <div><span class="field-label">Personajes en el torneo</span>
+        <div class="chips">${PJ_SIZES.map(n => `<button class="chip" data-act="pj-size" data-v="${n}" aria-pressed="${su.size === n}" ${n > max ? "disabled" : ""}>${n}<small>${minutes(n)}</small></button>`).join("")}</div></div>
+      <div><span class="field-label">¿Cómo vais a votar?</span>
+        <div class="mode-pick">
+          <button data-act="pj-vote" data-v="hand" aria-pressed="${!su.room}"><b>A mano alzada</b><span>Una sola pantalla. Votáis levantando la mano y tocáis al que gane.</span></button>
+          <button data-act="pj-vote" data-v="phones" aria-pressed="${!!su.room}"><b>Cada uno con su móvil</b><span>Código de sala y QR. Todos votáis desde vuestro teléfono.</span></button>
+        </div>
+        ${salaPanelHTML(!!su.room)}</div>
+      <button class="btn primary" data-act="pj-start">Empezar · ${su.size} personajes · ${minutes(su.size)}</button>
+    </section>`;
+  }
+};
+function pjStart(){
+  const su = S.pjSetup, pool = pjPool(su.cat);
+  if(pool.length < 8){ toast("No hay personajes suficientes en esta categoría"); return; }
+  let size = su.size; while(size > pool.length && size > 8) size /= 2;
+  const g = {id:uid(), key:newKey(), at:Date.now(), kind:su.kind === "p" ? "p" : "g", cat:su.cat, size, round:pjDraw(pool, size), next:[], idx:0, duels:[], stack:[], champion:null, showRound:true};
+  if(su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key};
+  lsSet("mr.pjsetup", {kind:su.kind, cat:su.cat, size:su.size});
+  S.pjg = g; pjSave(); go("pjduel");
+}
+function pjSave(){ if(S.pjg) lsSet("mr.pjcur", S.pjg); }
+function pjPersist(){
+  const g = S.pjg; if(!g) return;
+  if(g.duels.length || g.sent){ g.sent = true; pjQueue(g.id, "/api/pj/torneo", {id:g.id, key:g.key, at:g.at, kind:g.kind, size:g.size, duels:g.duels.slice()}); }
+}
+const pjPair = g => [g.round[g.idx*2], g.round[g.idx*2+1]];
+const pjKey = g => g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.vtry : "") : "";
+
+/* ---------- Batalla de personajes: duelo ---------- */
+VIEWS.pjduel = {
+  fixed: true,
+  top(){
+    const g = S.pjg; if(!g) return "";
+    const n = g.round.length;
+    return `<button class="icon-btn" data-act="pj-quit" aria-label="Salir de la batalla">${I.x}</button>
+      <h1 class="tb-title"><span class="tb-sub osd">▶ ${esc(PJ_KIND[g.kind].short)} · duelo ${g.idx+1}/${n/2}</span>${esc(roundName(n))}</h1>
+      ${salaChip(g.sala)}
+      <button class="icon-btn fs-btn" data-act="fullscreen" aria-label="Pantalla completa">${I.fs}</button>`;
+  },
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const g = S.pjg;
+    if(!g){ setTimeout(() => go("pj"), 0); return ""; }
+    const [a, b] = pjPair(g), pa = PJ.by[a], pb = PJ.by[b];
+    if(!pa || !pb){ setTimeout(() => go("pj"), 0); return ""; }
+    const st = SALA.state;
+    const mine = g.sala && st && st.open && st.duel && st.duel.id === pjKey(g) && st.you ? st.you.vote : null;
+    const pct = Math.round(g.duels.length / (g.size - 1) * 100);
+    return `<div class="pj-stage">
+      <p class="pj-q">${esc(PJ_KIND[g.kind].q)}</p>
+      <section class="pj-duel">
+        <button class="pj-pick ${mine === 0 ? "mine" : ""}" data-act="pj-pick" data-side="0" aria-label="Elegir a ${esc(pa.n)}">${pjCardHTML(pa)}<span class="stamp" aria-hidden="true"></span></button>
+        <div class="vs" aria-hidden="true">VS</div>
+        <button class="pj-pick ${mine === 1 ? "mine" : ""}" data-act="pj-pick" data-side="1" aria-label="Elegir a ${esc(pb.n)}">${pjCardHTML(pb, {mirror:true})}<span class="stamp" aria-hidden="true"></span></button>
+      </section>
+    </div>
+    <footer class="duel-bar pj-bar">
+      ${g.sala ? pjVoteBarHTML(pjKey(g), "duel") : `<p class="neon-hint" style="font-size:16px">◀ Toca ${g.kind === "p" ? "al que gane" : "al que más te guste"} ▶</p>`}
+      <div class="duel-actions">
+        <button class="pill-btn" data-act="pj-undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
+        <span class="duel-count">${g.duels.length}/${g.size-1}</span>
+        <button class="pill-btn" data-act="pj-tie">${I.coin}Moneda</button>
+      </div>
+      <div class="progress" aria-label="Progreso del torneo"><i style="width:${pct}%"></i></div>
+    </footer>`;
+  },
+  mount(){
+    const g = S.pjg; if(!g || !PJ.list) return;
+    if(g.sala){
+      if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
+      if(!g.showRound) pjSendDuel();
+    }
+    if(g.showRound){ g.showRound = false; pjSave(); pjShowRound(g); }
+  }
+};
+function pjShowRound(g){
+  const n = g.round.length, start = !g.duels.length;
+  const from = g.cat === "all" ? "de todas las categorías" : "de " + PJ_CATS[g.cat];
+  const body = start
+    ? `<p class="round-intro">${n} personajes ${esc(from)}, elegidos al azar.</p><p class="round-left">${n/2} ${n/2 === 1 ? "duelo" : "duelos"}</p>`
+    : `<p class="round-left">Quedan ${n} · ${n/2} ${n/2 === 1 ? "duelo" : "duelos"}</p><span class="round-sub">${g.kind === "p" ? "Siguen en pie" : "Clasificados"}</span>
+       ${n <= 64 ? `<div class="survivors">${g.round.map(id => `<span class="pjs c-${id[1]}">${esc(PJ.by[id].n)}</span>`).join("")}</div>` : ""}`;
+  $("#layer").innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(roundName(n))}"><div class="round-card">
+    <span class="round-eyebrow">${start ? esc(PJ_KIND[g.kind].q) : "Siguiente ronda"}</span>
+    <h2 class="round-name">${esc(roundName(n))}</h2>
+    ${body}
+    <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos." : g.kind === "p" ? "Votad a mano alzada quién ganaría y tocad al ganador. El otro queda K.O." : "Votad a mano alzada y tocad al que más os guste. El otro queda fuera."}</p>
+    <button class="btn primary" data-act="pj-round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
+  </div></div>`;
+}
+function pjSendDuel(){
+  const g = S.pjg; if(!g || !g.sala || SALA.role !== "host" || g.champion) return;
+  const [a, b] = pjPair(g);
+  salaSend({t:"duel", id:pjKey(g), a, b, label:(g.kind === "p" ? "¿Quién ganaría? · " : "¿Quién te gusta más? · ") + roundShort(g.round.length), idx:g.idx+1, total:g.round.length/2, mixed:false, secs:0});
+}
+function pjPick(side){
+  const g = S.pjg; if(!g || S.busy || g.champion) return;
+  const [a, b] = pjPair(g);
+  const w = side === 0 ? a : b, l = side === 0 ? b : a;
+  S.busy = true;
+  if(g.sala && SALA.role === "host") salaSend({t:"result", id:pjKey(g), w});
+  const els = document.querySelectorAll(".pj-pick");
+  if(els.length === 2){
+    els[side].classList.add("win"); els[1-side].classList.add("lose");
+    els[side].querySelector(".stamp").textContent = PJ_KIND[g.kind].win;
+    els[1-side].querySelector(".stamp").textContent = PJ_KIND[g.kind].lose;
+  }
+  vibrate(18); sfx("pick");
+  g.vtry = 0; clearInterval(resT);
+  g.stack.push(JSON.stringify({round:g.round, next:g.next, idx:g.idx, n:g.duels.length, champion:g.champion}));
+  if(g.stack.length > 25) g.stack.shift();
+  g.duels.push(w + ">" + l); g.next.push(w); g.idx++;
+  if(g.idx*2 >= g.round.length){
+    if(g.next.length === 1) g.champion = g.next[0];
+    else { g.round = shuffle(g.next); g.next = []; g.idx = 0; g.showRound = true; }
+  }
+  pjSave(); pjPersist();
+  setTimeout(() => { S.busy = false; if(g.champion) go("pjchamp"); else render(); }, reduceMotion() ? 250 : 720);
+}
+function pjTap(side){
+  const g = S.pjg; if(!g || S.busy || g.champion) return;
+  if(!g.sala) return pjPick(side);
+  const st = SALA.state;
+  if(!st || !st.open || !st.duel || st.duel.id !== pjKey(g)){ toast("Espera: se está mandando el duelo"); return; }
+  salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
+}
+function pjUndo(){
+  const g = S.pjg; if(!g || !g.stack.length || S.busy) return;
+  const prev = JSON.parse(g.stack.pop());
+  g.round = prev.round; g.next = prev.next; g.idx = prev.idx; g.champion = prev.champion || null;
+  g.duels = g.duels.slice(0, prev.n); g.showRound = false;
+  pjSave(); pjPersist();
+  if(S.view !== "pjduel") go("pjduel"); else render();
+}
+function pjCoin(){
+  const g = S.pjg; if(!g) return;
+  const [a, b] = pjPair(g), res = rnd(2);
+  openSheet(`<h2>A cara o cruz</h2><p class="lead">Cara: ${esc(PJ.by[a].n)}. Cruz: ${esc(PJ.by[b].n)}.</p>
+    <div class="coin-stage"><div class="coin ${res === 0 ? "spin-a" : "spin-b"}"><div class="coin-face">${esc(PJ.by[a].n)}</div><div class="coin-face back">${esc(PJ.by[b].n)}</div></div></div>`);
+  sfx("coin");
+  setTimeout(() => { closeSheet(); pjPick(res); }, reduceMotion() ? 600 : 2100);
+}
+/* Barra de votos de la sala en la pantalla principal (duelo de personajes y Matar, besar o casar) */
+function pjVoteBarHTML(liveId, kind){
+  const st = SALA.state;
+  if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span></div>`;
+  const players = st.players || [];
+  const live = kind === "mbc" ? !!(st.mbc && st.mbc.id === liveId) : !!(st.duel && st.duel.id === liveId);
+  const voted = players.filter(p => p.voted).length;
+  const count = !live ? "Mandando…" : `Han ${kind === "mbc" ? "elegido" : "votado"} ${voted} de ${players.length}`;
+  const row = p => `<span class="chip-name ${live && p.voted ? "on" : ""} ${p.on ? "" : "off"}">${live ? (p.voted ? "✓ " : "… ") : ""}${esc(p.name)}${p.on ? "" : " · sin conexión"}${!p.host && !p.on ? `<button class="chip-x" data-act="sala-kick" data-pid="${esc(p.pid)}" aria-label="Sacar a ${esc(p.name)} de la sala">×</button>` : ""}</span>`;
+  return `<div id="votebar" class="votebar"><div class="vb-top"><span class="vb-count">${count}</span></div>
+    <div class="sala-players">${players.map(row).join("")}</div>
+    ${live && st.open && voted > 0 && voted < players.length ? `<button class="btn secondary" data-act="sala-close" style="height:44px">Cerrar ya</button>` : ""}</div>`;
+}
+function pjOnState(){
+  const g = S.pjg, st = SALA.state;
+  if(!g || !g.sala || S.busy || g.champion || !st || !st.result || st.result.final || !st.duel || st.duel.id !== pjKey(g)) return;
+  const [a, b] = pjPair(g); if(st.duel.a !== a || st.duel.b !== b) return;
+  if(S.pjResShown === st.duel.id) return;
+  S.pjResShown = st.duel.id;
+  const res = st.result, names = res.names || [[], []];
+  const row = (i, id) => `<div class="res-row ${res.w === id ? "win" : ""}"><b>${esc(PJ.by[id].n)}<em>${res.votes[i]} ${res.votes[i] === 1 ? "voto" : "votos"}</em></b><span>${names[i].length ? names[i].map(esc).join(", ") : "Nadie"}</span></div>`;
+  const rows = row(0, a) + row(1, b) + (res.missed && res.missed.length ? `<p class="hint">Sin votar a tiempo: ${res.missed.map(esc).join(", ")}</p>` : "");
+  if(!res.w){
+    openSheet(`<h2>${res.votes[0] + res.votes[1] ? "Empate a " + res.votes[0] : "Nadie ha votado"}</h2>${rows}
+      <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="pj-revote">Repetir la votación</button><button class="btn primary" data-act="pj-tie">Lanzar una moneda</button></div>`);
+    return;
+  }
+  const side = res.w === a ? 0 : 1;
+  sfx("point");
+  openSheet(`<h2>${g.kind === "p" ? "Gana" : "Se queda"} ${esc(PJ.by[res.w].n)}</h2><p class="lead">${Math.max(...res.votes)} a ${Math.min(...res.votes)}. Así ha votado cada uno:</p>
+    ${rows}
+    <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="res-wait">Esperad, que hay debate</button><button class="btn primary" data-act="pj-res-next" data-side="${side}" id="res-next">Siguiente duelo</button></div>`);
+  let n = 8;
+  const tick = () => { const btn = $("#res-next"); if(!btn){ clearInterval(resT); return; } if(n <= 0){ clearInterval(resT); PJA["pj-res-next"](btn); return; } btn.textContent = `Siguiente duelo · ${n}`; n--; };
+  clearInterval(resT); tick(); resT = setInterval(tick, 1000);
+}
+function pjSalaApply(){
+  const g = S.pjg, st = SALA.state; if(!g || !g.sala) return;
+  const bar = $("#votebar"); if(bar) bar.outerHTML = pjVoteBarHTML(pjKey(g), "duel");
+  if(st && (!st.duel || st.duel.id !== pjKey(g)) && !$(".overlay") && !S.busy && !g.champion) pjSendDuel();
+  const mine = st && st.open && st.duel && st.duel.id === pjKey(g) && st.you ? st.you.vote : null;
+  document.querySelectorAll(".pj-pick").forEach((el, i) => el.classList.toggle("mine", mine === i));
+}
+
+/* ---------- Batalla de personajes: campeón ---------- */
+VIEWS.pjchamp = {
+  top: () => `<button class="icon-btn" data-act="pj-back" aria-label="Volver">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${S.pjg ? esc(PJ_KIND[S.pjg.kind].q) + " · " + S.pjg.size + " personajes" : ""}</span>Fin de la batalla</h1>`,
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const g = S.pjg; if(!g || !g.champion){ setTimeout(() => go("pj"), 0); return ""; }
+    const c = PJ.by[g.champion];
+    const path = g.duels.filter(d => d.startsWith(g.champion + ">")).map(d => d.split(">")[1]);
+    let n = g.size; const rounds = path.map(() => { const r = roundShort(n); n /= 2; return r; });
+    return `<section class="champ">
+      <span class="champ-eyebrow">${esc(PJ_KIND[g.kind].champ)}</span>
+      <h1>${esc(c.n)}</h1>
+      <div class="pj-champ-card">${pjCardHTML(c)}</div>
+      <div><span class="field-label" style="text-align:left">Su camino</span>
+        <ol class="path">${path.map((id, i) => `<li><span class="rd">${esc(rounds[i])}</span><span class="who">${PJ_KIND[g.kind].beat} <b>${esc(PJ.by[id].n)}</b></span></li>`).join("")}</ol></div>
+      <button class="btn gold" data-act="pj-share">Compartir</button>
+      <div class="btn-row"><button class="btn secondary" data-act="go" data-to="pjrank">Clasificación</button><button class="btn primary" data-act="pj-again">Otra batalla</button></div>
+      <button class="link" data-act="pj-undo" style="margin:0 auto">Deshacer el último duelo</button>
+    </section>`;
+  },
+  mount(){ if(!S.pjg || !S.pjg.champion) return; confetti(); sfx("win"); lsDel("mr.pjcur"); if(S.pjg.sala && SALA.role === "host") salaSend({t:"champ", id:S.pjg.champion}); }
+};
+
+/* ---------- Clasificación de personajes ---------- */
+VIEWS.pjrank = {
+  top: () => topBack("Clasificación", "Personajes · beta", "pj-back"),
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const R = S.pjRank;
+    if(R.tab === "m" && R.cat === "i") R.cat = "all";
+    const tabs = [["g", PJ_KIND.g.rank], ["p", PJ_KIND.p.rank], ["m", "Matar, besar o casar"]];
+    const cats = [["all", "Todos"]].concat(Object.entries(PJ_CATS).filter(([k]) => R.tab !== "m" || k !== "i"));
+    const row = (i, id, val, unit) => { const p = PJ.by[id]; return `<li><div class="row pj-row"><span class="pos">${i+1}</span>${pjThumb(p)}<span class="row-main"><span class="row-title">${esc(p.n)}</span><span class="row-sub">${esc(p.f)} · ${p.y}</span></span><span class="row-val">${val}<small>${unit}</small></span></div></li>`; };
+    let list, note;
+    if(R.tab === "m"){
+      const L = pjMbcList(R.role, R.cat).slice(0, 60);
+      note = ["Los que más veces acaban muertos.", "Los que más besos se llevan.", "Con los que más gente se casa."][R.role] + " Porcentaje sobre las veces que han salido.";
+      list = L.map((s, i) => row(i, s.id, s.pct + "%", s.n + (s.n === 1 ? " vez" : " veces"))).join("");
+    }else{
+      const L = pjRankList(R.tab, R.cat).slice(0, 100);
+      note = R.tab === "p" ? "Puntuación de «¿Quién ganaría una pelea?»: sube al ganar duelos, más si el rival era fuerte." : "Puntuación de «¿Quién te gusta más?»: sube al ganar duelos, más si el rival era muy querido.";
+      list = L.map((s, i) => row(i, s.id, Math.round(s.elo), s.w + "–" + s.l)).join("");
+    }
+    return `<section class="rank">
+      <div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" data-act="pj-tab" data-v="${k}" aria-selected="${R.tab === k}">${esc(n)}</button>`).join("")}</div>
+      ${R.tab === "m" ? `<span class="seg-mini" role="group" aria-label="Qué lista">${MBC_R.map((o, i) => `<button data-act="pj-role" data-v="${i}" aria-pressed="${R.role === i}">${["Muertes", "Besos", "Bodas"][i]}</button>`).join("")}</span>` : ""}
+      <div class="chips">${cats.map(([k, n]) => `<button class="chip" data-act="pj-rcat" data-v="${k}" aria-pressed="${R.cat === k}">${esc(n)}</button>`).join("")}</div>
+      <p class="tab-note">${esc(note)}</p>
+      ${list ? `<ol class="rows">${list}</ol>` : `<p class="empty">Todavía no hay votos aquí. Juega una partida y estrena la clasificación.</p>`}
+    </section>`;
+  },
+  mount(){ pjFetchRank(); }
+};
+
+/* ---------- Matar, besar o casar ---------- */
+const mbcPool = su => PJ.list.filter(p => p.mbc && (su.cat === "all" || p.cat === su.cat) && (su.who === "t" || p.sx === su.who));
+VIEWS.mbcsetup = {
+  top: () => topBack("Matar, besar o casar", "Personajes · beta", "pj-back"),
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const su = S.mbcSetup, pool = mbcPool(su), drawn = pool.filter(p => p.img).length;
+    const cats = [["all", "Todas"]].concat(Object.entries(PJ_CATS).filter(([k]) => k !== "i"));
+    return `<section class="setup">
+      <p class="hint" style="font-size:15px">Salen tres personajes y decides a cuál matas, a cuál besas y con cuál te casas. Uno de cada, sin repetir.</p>
+      <div><span class="field-label">¿Con quién?</span>
+        <span class="seg-mini seg-wide" role="group" aria-label="Con quién">${[["h", "Chicos"], ["m", "Chicas"], ["t", "Todos"]].map(([k, n]) => `<button data-act="mbc-who" data-v="${k}" aria-pressed="${su.who === k}">${n}</button>`).join("")}</span></div>
+      <div><span class="field-label">Categoría</span>
+        <div class="chips">${cats.map(([k, n]) => `<button class="chip" data-act="mbc-cat" data-v="${k}" aria-pressed="${su.cat === k}">${esc(n)}</button>`).join("")}</div>
+        <p class="hint" style="margin-top:8px">${pool.length} personajes${drawn ? `, ${drawn} con retrato` : ""}. Nunca salen personajes infantiles ni menores de edad.${su.who === "t" ? " Con «Todos» también salen monstruos y criaturas." : ""}</p></div>
+      <div><span class="field-label">Rondas</span>
+        <div class="chips">${[5, 10, 15].map(n => `<button class="chip" data-act="mbc-rounds" data-v="${n}" aria-pressed="${su.rounds === n}" ${n*3 > pool.length ? "disabled" : ""}>${n}</button>`).join("")}</div></div>
+      <div><span class="field-label">¿Cómo jugáis?</span>
+        <div class="mode-pick">
+          <button data-act="mbc-vote" data-v="solo" aria-pressed="${!su.room}"><b>En esta pantalla</b><span>Decidís juntos o cada uno en su turno.</span></button>
+          <button data-act="mbc-vote" data-v="phones" aria-pressed="${!!su.room}"><b>Cada uno con su móvil</b><span>Cada uno elige en secreto. Después se ve qué ha hecho cada cual.</span></button>
+        </div>
+        ${salaPanelHTML(!!su.room)}</div>
+      <button class="btn primary" data-act="mbc-start" ${pool.length >= 3 ? "" : "disabled"}>Empezar · ${su.rounds} rondas</button>
+    </section>`;
+  }
+};
+function mbcStart(){
+  const su = S.mbcSetup, pool = mbcPool(su);
+  if(pool.length < 3){ toast("No hay personajes suficientes"); return; }
+  const rounds = Math.max(1, Math.min(su.rounds, Math.floor(pool.length / 3)));
+  const drawn = shuffle(pool.filter(p => p.img)), rest = shuffle(pool.filter(p => !p.img)).sort((a, b) => b.noto - a.noto);
+  const deck = shuffle(drawn.concat(rest).slice(0, rounds * 3).map(p => p.id));
+  const m = {id:"m" + uid().slice(1), who:su.who, cat:su.cat, rounds, deck, r:0, trio:deck.slice(0, 3), pick:{}, phase:"pick", hist:[]};
+  if(su.room && SALA.role === "host" && SALA.code) m.sala = {code:SALA.code, key:SALA.key};
+  lsSet("mr.mbcsetup", {who:su.who, cat:su.cat, rounds:su.rounds});
+  S.mbc = m; go("mbc");
+}
+const mbcKey = m => m.id + "x" + m.r;
+const mbcVec = (trio, pick) => ["k", "b", "c"].map(r => trio.find(id => pick[id] === r));
+/* Elegir: cada personaje se queda con una casilla y cada casilla con un personaje. Si eliges dos, la tercera se pone sola. */
+function mbcAssign(pick, trio, id, r){
+  const prev = pick[id];
+  for(const o of trio) if(o !== id && pick[o] === r){ if(prev) pick[o] = prev; else delete pick[o]; }
+  pick[id] = r;
+  const free = trio.filter(o => !pick[o]);
+  if(free.length === 1){ const used = new Set(trio.map(o => pick[o]).filter(Boolean)); const left = ["k", "b", "c"].find(x => !used.has(x)); if(left) pick[free[0]] = left; }
+}
+function mbcPickHTML(trio, pick, ctx, locked){
+  return `<div class="mbc-trio">${trio.map(id => {
+    const p = PJ.by[id], r = pick[id];
+    return `<div class="mbc-item ${r ? "has-" + r : ""}">
+      <div class="mbc-card">${pjCardHTML(p)}${r ? `<span class="mbc-badge r-${r}">${PJI[r]}${MBC_N[r]}</span>` : ""}</div>
+      <div class="mbc-roles" role="group" aria-label="Qué haces con ${esc(p.n)}">${MBC_R.map(o => `<button class="mbc-role r-${o.k}" data-act="mbc-role" data-ctx="${ctx}" data-id="${id}" data-r="${o.k}" aria-pressed="${r === o.k}" ${locked ? "disabled" : ""}>${PJI[o.k]}<span>${o.v}</span></button>`).join("")}</div>
+    </div>`;
+  }).join("")}</div>`;
+}
+/* Resultado de una ronda: en sala, cuántos han elegido cada cosa y quiénes; sin sala, tu elección y lo que ha elegido la gente */
+function mbcResultHTML(trio, res, mine, bare){
+  return `<div class="mbc-trio res">${trio.map(id => {
+    const p = PJ.by[id];
+    let lines = "";
+    if(bare){}
+    else if(res){
+      const c = res.n && res.n[id] ? res.n[id] : [0, 0, 0], by = res.by || [];
+      lines = MBC_R.map((o, i) => { const who = by.filter(x => x.v && x.v[i] === id).map(x => esc(x.name)); return `<div class="mbc-line r-${o.k}">${PJI[o.k]}<b>${o.n} · ${c[i]}</b><span>${who.join(", ")}</span></div>`; }).join("");
+    }else{
+      const c = pjMbcRow(id), n = c[0] + c[1] + c[2];
+      lines = n ? MBC_R.map((o, i) => `<div class="mbc-line r-${o.k}">${PJI[o.k]}<b>${o.n}</b><span class="mbc-bar"><i style="width:${Math.round(100 * c[i] / n)}%"></i></span><em>${Math.round(100 * c[i] / n)}%</em></div>`).join("") + `<p class="hint">Lo que ha elegido la gente (${n} ${n === 1 ? "vez" : "veces"})</p>` : `<p class="hint">Todavía nadie más lo ha tenido delante.</p>`;
+    }
+    const r = mine ? ["k", "b", "c"][mine.indexOf(id)] : null;
+    return `<div class="mbc-item">
+      <div class="mbc-card">${pjCardHTML(p)}${r ? `<span class="mbc-badge r-${r}">${PJI[r]}${MBC_N[r]}</span>` : ""}</div>
+      <div class="mbc-lines">${lines}</div></div>`;
+  }).join("")}</div>`;
+}
+VIEWS.mbc = {
+  top(){
+    const m = S.mbc; if(!m) return "";
+    return `<button class="icon-btn" data-act="mbc-quit" aria-label="Salir">${I.x}</button>
+      <h1 class="tb-title"><span class="tb-sub osd">▶ ${m.phase === "end" ? "Fin" : "Ronda " + (m.r + 1) + " de " + m.rounds}</span>Matar, besar o casar</h1>${salaChip(m.sala)}`;
+  },
+  body(){
+    if(!pjNeed()) return pjLoadingHTML();
+    const m = S.mbc; if(!m){ setTimeout(() => go("pj"), 0); return ""; }
+    if(m.phase === "end") return mbcEndHTML(m);
+    const st = SALA.state, key = mbcKey(m);
+    const res = m.sala && st && st.mres && st.mres.id === key ? st.mres : null;
+    const sent = m.sent === key;
+    const full = m.trio.every(id => m.pick[id]);
+    const last = m.r + 1 >= m.rounds;
+    let main, foot;
+    if(res || m.phase === "reveal"){
+      main = mbcResultHTML(m.trio, res, sent ? mbcVec(m.trio, m.pick) : null);
+      foot = `<button class="btn primary" data-act="mbc-next">${last ? "Ver el resumen" : "Siguiente ronda"}</button>`;
+    }else{
+      main = mbcPickHTML(m.trio, m.pick, "h", m.sala && sent);
+      foot = m.sala
+        ? `${pjVoteBarHTML(key, "mbc")}${sent ? `<p class="hint" style="text-align:center">Elegido. Cuando elijan todos, se ve qué ha hecho cada uno.</p>` : `<button class="btn primary" data-act="mbc-ok" data-ctx="h" ${full ? "" : "disabled"}>${full ? "Elegir" : "Elige una casilla para cada uno"}</button>`}`
+        : `<button class="btn primary" data-act="mbc-ok" data-ctx="h" ${full ? "" : "disabled"}>${full ? "Elegir" : "Elige una casilla para cada uno"}</button>`;
+    }
+    return `<section class="mbc">
+      <p class="pj-q mbc-q">¿A quién matas, a quién besas y con quién te casas?</p>
+      ${main}
+      <div class="mbc-foot">${foot}</div>
+    </section>`;
+  },
+  mount(){
+    const m = S.mbc; if(!m || !m.sala || m.phase === "end") return;
+    if(SALA.role !== "host" || SALA.code !== m.sala.code) salaStart("host", m.sala.code, {key:m.sala.key});
+    mbcSend();
+  }
+};
+function mbcSend(){
+  const m = S.mbc; if(!m || !m.sala || SALA.role !== "host" || m.phase === "end") return;
+  const st = SALA.state;
+  if(st && st.mbc && st.mbc.id === mbcKey(m)) return;
+  salaSend({t:"mbc", id:mbcKey(m), trio:m.trio, idx:m.r + 1, total:m.rounds, who:m.who, secs:0});
+}
+function mbcSalaApply(){
+  const m = S.mbc; if(!m || !m.sala || m.phase === "end") return;
+  const st = SALA.state;
+  if(st && (!st.mbc || st.mbc.id !== mbcKey(m))) mbcSend();
+  render(true);
+}
+function mbcEndHTML(m){
+  const rows = m.hist.map((h, i) => `<li class="mbc-sum"><span class="rd">Ronda ${i + 1}</span>${MBC_R.map((o, j) => `<span class="mbc-chip r-${o.k}">${PJI[o.k]}${esc(PJ.by[h.v[j]] ? PJ.by[h.v[j]].n : "")}</span>`).join("")}</li>`).join("");
+  return `<section class="champ mbc-end">
+    <span class="champ-eyebrow">Fin de la partida</span>
+    <h1>Tus decisiones</h1>
+    ${rows ? `<ol class="path">${rows}</ol>` : `<p class="empty">No has elegido en ninguna ronda.</p>`}
+    <button class="btn gold" data-act="mbc-share">Compartir</button>
+    <div class="btn-row"><button class="btn secondary" data-act="pj-rank-m">Clasificación</button><button class="btn primary" data-act="go" data-to="mbcsetup">Otra partida</button></div>
+  </section>`;
+}
+/* Jugador en la sala: elige en su móvil, en secreto */
+function salaMbcHTML(st){
+  const mb = st.mbc;
+  if(!PJ.list){ ensurePJ().then(salaRefresh); return `<div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div>`; }
+  if(!mb.trio.every(id => PJ.by[id])) return `<div class="cr-center"><p class="neon-hint">Actualiza la página</p></div>`;
+  if(!SALA.mbcPick || SALA.mbcPick.id !== mb.id) SALA.mbcPick = {id:mb.id, pick:{}};
+  const P = SALA.mbcPick;
+  const mine = st.you && Array.isArray(st.you.vote) ? st.you.vote : null;
+  const res = st.mres && st.mres.id === mb.id && !st.open ? st.mres : null;
+  const head = `<div class="vote-head"><p class="neon-hint">Matar, besar o casar · ronda ${mb.idx} de ${mb.total}</p></div>`;
+  if(res) return `${head}<div class="mbc-scroll">${mbcResultHTML(mb.trio, res, mine)}</div><p class="vote-status">Mira la pantalla principal para seguir</p>`;
+  if(mine){
+    const left = Math.max(0, (st.players || []).length - (st.nvotes || 0));
+    return `${head}<div class="mbc-scroll">${mbcResultHTML(mb.trio, null, mine, true)}</div><p class="vote-status">Elegido. ${left === 1 ? "Falta 1" : `Faltan ${left}`} por elegir</p>`;
+  }
+  if(!st.open) return `${head}<div class="cr-center"><h2 class="cr-big" style="font-size:34px">Ronda cerrada</h2><p class="cr-lead">Mira la pantalla principal.</p></div>`;
+  const full = mb.trio.every(id => P.pick[id]);
+  return `${head}<div class="mbc-scroll">${mbcPickHTML(mb.trio, P.pick, "p", false)}</div>
+    <button class="btn primary" data-act="mbc-ok" data-ctx="p" ${full ? "" : "disabled"} style="flex:none">${full ? "Elegir" : "Elige una casilla para cada uno"}</button>`;
+}
+function salaPjDuelHTML(st){
+  if(!PJ.list){ ensurePJ().then(salaRefresh); return `<div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div>`; }
+  const d = st.duel, pa = PJ.by[d.a], pb = PJ.by[d.b];
+  if(!pa || !pb) return `<div class="cr-center"><p class="neon-hint">Actualiza la página</p></div>`;
+  const mine = st.you ? st.you.vote : null, res = st.result;
+  const btn = (p, c) => `<button class="pj-vote ${mine === c ? "on" : ""} ${res && res.w === p.id ? "won" : ""} ${res && res.w && res.w !== p.id ? "lost" : ""}" data-act="sala-vote" data-c="${c}" ${st.open && mine == null && !st.pclosed ? "" : "disabled"}>
+    <span class="pj-vote-card">${pjCardHTML(p, {mirror:c === 1})}${mine === c ? `<em class="pj-vote-tag">Tu voto</em>` : ""}${res && res.names ? `<span class="voters">${res.names[c].length ? res.names[c].map(esc).join(", ") : "Nadie"}</span>` : ""}</span></button>`;
+  const left = Math.max(0, st.players.length - st.nvotes);
+  let status;
+  if(st.open) status = mine == null ? "Toca tu elección. Solo tienes un voto" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
+  else if(res && res.w) status = `${esc(PJ.by[res.w].n)} · ${res.votes[0]} a ${res.votes[1]}`;
+  else if(res) status = `Empate a ${res.votes[0]}. Desempata la pantalla principal`;
+  else status = "Votación cerrada";
+  return `<div class="vote-head"><p class="neon-hint">${esc(d.label)} · duelo ${d.idx} de ${d.total}</p></div>
+    <div class="pj-vote-list">${btn(pa, 0)}<div class="vs" aria-hidden="true">VS</div>${btn(pb, 1)}</div>
+    <p class="vote-status">${status}</p>`;
+}
+function salaPjChampHTML(st){
+  if(!PJ.list){ ensurePJ().then(salaRefresh); return `<div class="cr-center"><p class="neon-hint">Cargando personajes…</p></div>`; }
+  const c = PJ.by[st.champ]; if(!c) return "";
+  return `<div class="cr-center"><p class="champ-eyebrow">Campeón de la batalla</p><h2 class="cr-big">${esc(c.n)}</h2><div class="pj-champ-card small">${pjCardHTML(c)}</div><p class="cr-lead">Gracias por votar. Mira la pantalla principal.</p></div>`;
+}
+
+/* ---------- Acciones de Personajes ---------- */
+const PJA = {
+  "pj-back"(){ closeSheet(); go("pj"); },
+  "pj-setup"(el){ S.pjSetup.kind = el.dataset.k === "p" ? "p" : "g"; go("pjsetup"); },
+  "pj-kind"(el){ S.pjSetup.kind = el.dataset.v === "p" ? "p" : "g"; render(true); },
+  "pj-cat"(el){ S.pjSetup.cat = el.dataset.v; render(true); },
+  "pj-size"(el){ S.pjSetup.size = +el.dataset.v; render(true); },
+  "pj-vote"(el){ const want = el.dataset.v === "phones", su = S.pjSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else if(SALA.role === "host") salaStop(); render(true); },
+  "pj-start"(){ pjStart(); },
+  "pj-resume"(){ const g = lsGet("mr.pjcur", null); if(!g || !g.round) return; S.pjg = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; if(g.sala && !(SALA.role === "host" && SALA.code === g.sala.code)) salaStart("host", g.sala.code, {key:g.sala.key}); go("pjduel"); },
+  "pj-round-go"(){ closeSheet(); if(S.pjg && S.pjg.sala) pjSendDuel(); },
+  "pj-pick"(el){ pjTap(+el.dataset.side); },
+  "pj-undo"(){ pjUndo(); },
+  "pj-tie"(){ closeSheet(); pjCoin(); },
+  "pj-revote"(){ const g = S.pjg; if(!g || !g.sala) return; g.vtry = (g.vtry || 0) + 1; closeSheet(); pjSendDuel(); toast("Otra vez: ¡a votar!"); },
+  "pj-res-next"(el){ clearInterval(resT); closeSheet(); pjPick(+el.dataset.side); },
+  "pj-quit"(){
+    const g = S.pjg; if(!g){ go("pj"); return; }
+    openSheet(`<h2>¿Salir de la batalla?</h2><p class="lead">Los ${g.duels.length} duelos jugados ya cuentan en la clasificación. Puedes continuarla más tarde desde Personajes.</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir jugando</button><button class="btn primary" data-act="pj-leave">Salir</button></div>
+      <button class="link" data-act="pj-abandon" style="display:block;margin:14px auto 0">Abandonar del todo</button>`);
+  },
+  "pj-leave"(){ closeSheet(); if(S.pjg && S.pjg.sala) salaSend({t:"idle", m:"La batalla está en pausa"}); go("pj"); },
+  "pj-abandon"(){ lsDel("mr.pjcur"); if(S.pjg && S.pjg.sala) salaSend({t:"idle", m:"La batalla ha terminado"}); S.pjg = null; closeSheet(); go("pj"); },
+  "pj-again"(){ go("pjsetup"); },
+  "pj-share"(){ const g = S.pjg; if(!g || !g.champion) return; shareOut(`${PJ_KIND[g.kind].q} En movieRetos ha ganado ${PJ.by[g.champion].n} en una batalla de ${g.size} personajes. ¿Y el tuyo?`, location.origin + "/?personajes"); },
+  "pj-tab"(el){ S.pjRank.tab = el.dataset.v; render(true); },
+  "pj-rcat"(el){ S.pjRank.cat = el.dataset.v; render(true); },
+  "pj-role"(el){ S.pjRank.role = +el.dataset.v; render(true); },
+  "pj-rank-m"(){ S.pjRank.tab = "m"; go("pjrank"); },
+  "mbc-who"(el){ S.mbcSetup.who = el.dataset.v; render(true); },
+  "mbc-cat"(el){ S.mbcSetup.cat = el.dataset.v; render(true); },
+  "mbc-rounds"(el){ S.mbcSetup.rounds = +el.dataset.v; render(true); },
+  "mbc-vote"(el){ const want = el.dataset.v === "phones", su = S.mbcSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else if(SALA.role === "host") salaStop(); render(true); },
+  "mbc-start"(){ mbcStart(); },
+  "mbc-role"(el){
+    const id = el.dataset.id, r = el.dataset.r;
+    if(el.dataset.ctx === "p"){
+      const st = SALA.state; if(!st || !st.mbc || !SALA.mbcPick || SALA.mbcPick.id !== st.mbc.id) return;
+      mbcAssign(SALA.mbcPick.pick, st.mbc.trio, id, r);
+    }else{
+      const m = S.mbc; if(!m || m.phase !== "pick" || (m.sala && m.sent === mbcKey(m))) return;
+      mbcAssign(m.pick, m.trio, id, r);
+    }
+    vibrate(8); sfx("letter"); render(true);
+  },
+  "mbc-ok"(el){
+    if(el.dataset.ctx === "p"){
+      const st = SALA.state, P = SALA.mbcPick; if(!st || !st.mbc || !P || P.id !== st.mbc.id) return;
+      const v = mbcVec(st.mbc.trio, P.pick); if(v.some(x => !x)) return;
+      salaSend({t:"mbcvote", id:st.mbc.id, v});
+      const rid = ("m" + st.mbc.id + (SALA.pid || "")).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 41);
+      pjQueue(rid, "/api/pj/mbc", {rid, v});
+      vibrate(15); sfx("pick"); return;
+    }
+    const m = S.mbc; if(!m || m.phase !== "pick") return;
+    const v = mbcVec(m.trio, m.pick); if(v.some(x => !x)) return;
+    const rid = (m.id + "x" + m.r).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 41);
+    pjQueue(rid, "/api/pj/mbc", {rid, v});
+    m.hist.push({trio:m.trio.slice(), v});
+    sfx("pick"); vibrate(15);
+    if(m.sala){ m.sent = mbcKey(m); salaSend({t:"hostmbc", id:mbcKey(m), v}); render(true); }
+    else { m.phase = "reveal"; render(true); }
+  },
+  "mbc-next"(){
+    const m = S.mbc; if(!m) return;
+    if(m.r + 1 >= m.rounds){ m.phase = "end"; if(m.sala) salaSend({t:"idle", m:"Fin de Matar, besar o casar"}); keepAwake(false); render(); return; }
+    m.r++; m.trio = m.deck.slice(m.r * 3, m.r * 3 + 3); m.pick = {}; m.phase = "pick"; m.sent = null;
+    render(); if(m.sala) mbcSend();
+  },
+  "mbc-quit"(){
+    if(!S.mbc || S.mbc.phase === "end"){ go("pj"); return; }
+    openSheet(`<h2>¿Terminar la partida?</h2><p class="lead">Se enseña el resumen con lo que has elegido hasta ahora.</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn primary" data-act="mbc-end">Terminar</button></div>`);
+  },
+  "mbc-end"(){ closeSheet(); const m = S.mbc; if(!m) return; m.phase = "end"; if(m.sala) salaSend({t:"idle", m:"Fin de Matar, besar o casar"}); keepAwake(false); render(); },
+  "mbc-share"(){
+    const m = S.mbc; if(!m) return;
+    const bodas = m.hist.map(h => PJ.by[h.v[2]] && PJ.by[h.v[2]].n).filter(Boolean);
+    shareOut(`Matar, besar o casar en movieRetos: ${bodas.length ? "me he casado con " + bodas.slice(0, 3).join(", ") + (bodas.length > 3 ? "…" : "") : "lo he matado todo"}. ¿Y tú qué harías?`, location.origin + "/?personajes");
   }
 };
 
@@ -2932,6 +3627,7 @@ const A = {
     catch(e){ openSheet(`<h2>Tu resultado</h2><p class="lead">Cópialo y pégalo donde quieras.</p><pre class="share-pre">${esc(shareText)}</pre><button class="btn secondary" data-act="close-layer">Cerrar</button>`); }
   }
 };
+Object.assign(A, PJA);
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if(!el) return;
   if(el.disabled) return;
@@ -2970,6 +3666,7 @@ function start(){
   const sc = (qs.get("sala") || "").toUpperCase().replace(/[^A-Z]/g, "");
   if(sc.length === 4){ S.joinCode = sc; S.view = "join"; history.replaceState(null, "", "/"); }
   else if(qs.has("reto")){ S.view = "reto"; history.replaceState(null, "", "/"); }
+  else if(qs.has("personajes")){ S.view = "pj"; history.replaceState(null, "", "/"); }
   else if(location.hash === "#ranking") S.view = "ranking";
   else if(location.hash === "#reglas") S.view = "reglas";
   // Si se entra directo a una pantalla, la portada queda debajo para que «atrás» lleve al inicio
@@ -2977,6 +3674,7 @@ function start(){
   render();
   connectGlobal();
   retoFlush();
+  if(Object.keys(PJQ).length) pjFlush();
   if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 start();

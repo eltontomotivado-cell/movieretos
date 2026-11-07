@@ -24,6 +24,13 @@ const isFilm = id => {
   const m = FILM_RE.exec(id);
   return !!m && +m[2] >= 1 && +m[2] <= 128;
 };
+// Personajes (beta): p + categoría (s Superhéroes, a Acción, c Crimen, t Terror, h Comedia, i Infantil) + número
+const PJ_RE = /^p[sacthi](\d{3})$/;
+const isPj = id => { const m = PJ_RE.exec(String(id)); return !!m && +m[1] >= 1; };
+const isCard = id => isFilm(id) || isPj(id);
+const PJ_SIZES = new Set([8, 16, 32, 64, 128, 256]);
+const PJ_KINDS = new Set(["g", "p"]); // g: ¿quién te gusta más? · p: ¿quién ganaría una pelea?
+const MBC_RID_RE = /^m[a-z0-9]{8,40}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WHO_RE = /^[a-z0-9]{8,24}$/;
@@ -129,6 +136,27 @@ async function route(request, env, ctx) {
       if (res.ok && DAY_RE.test(day)) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/reto/" + day, { method: "GET" })));
       return res;
     }
+    // Personajes (beta): clasificaciones de las dos batallas y de Matar, besar o casar
+    if (request.method === "GET" && url.pathname === "/api/pj") {
+      const cache = caches.default;
+      const key = new Request(url.origin + "/api/pj", { method: "GET" });
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = await stub.fetch("https://do/pj");
+      const out = new Response(res.body, res);
+      out.headers.set("cache-control", "public, max-age=15");
+      ctx.waitUntil(cache.put(key, out.clone()));
+      return out;
+    }
+    if (request.method === "POST" && (url.pathname === "/api/pj/torneo" || url.pathname === "/api/pj/mbc")) {
+      const body = await request.text();
+      if (body.length > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
+      const ip = request.headers.get("cf-connecting-ip") || "0";
+      const ipHash = await sha256(ip + "|movieretos");
+      const res = await stub.fetch("https://do" + url.pathname.slice(4), { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
+      if (res.ok) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/pj", { method: "GET" })));
+      return res;
+    }
     if (request.method === "POST" && url.pathname === "/api/torneo") {
       const len = +(request.headers.get("content-length") || 0);
       if (len > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
@@ -151,14 +179,14 @@ async function sha256(text) {
 }
 
 /* ---------- Validación: el torneo tiene que ser un cuadro de eliminatorias real ---------- */
-function checkBracket(size, duels) {
-  if (!SIZES.has(size)) return "Tamaño no válido";
+function checkBracket(size, duels, valid = isFilm, sizes = SIZES) {
+  if (!sizes.has(size)) return "Tamaño no válido";
   if (!Array.isArray(duels) || duels.length > size - 1) return "Demasiados duelos";
   const parsed = [];
   for (const d of duels) {
     if (typeof d !== "string") return "Duelo no válido";
     const p = d.split(">");
-    if (p.length !== 2 || !isFilm(p[0]) || !isFilm(p[1]) || p[0] === p[1]) return "Duelo no válido";
+    if (p.length !== 2 || !valid(p[0]) || !valid(p[1]) || p[0] === p[1]) return "Duelo no válido";
     parsed.push(p);
   }
   // Ronda a ronda: cada película juega una sola vez por ronda, y en las rondas
@@ -201,7 +229,17 @@ export class RankingStore extends DurableObject {
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS reto (day TEXT NOT NULL, kind TEXT NOT NULL, val INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, val));
       CREATE TABLE IF NOT EXISTS reto_who (day TEXT NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, val INTEGER NOT NULL, PRIMARY KEY (day, kind, who));
+      CREATE TABLE IF NOT EXISTS pj_torneos (id TEXT PRIMARY KEY, kind TEXT NOT NULL, keyhash TEXT NOT NULL, at INTEGER, upd INTEGER,
+        size INTEGER, n INTEGER DEFAULT 0, champ TEXT, done INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS pj_duelos (torneo TEXT NOT NULL, idx INTEGER NOT NULL, w TEXT NOT NULL, l TEXT NOT NULL, k REAL NOT NULL, PRIMARY KEY (torneo, idx));
+      CREATE TABLE IF NOT EXISTS pj_stats (kind TEXT NOT NULL, id TEXT NOT NULL, elo REAL, w INTEGER, l INTEGER, titles INTEGER, PRIMARY KEY (kind, id));
+      CREATE TABLE IF NOT EXISTS pj_mbc (id TEXT PRIMARY KEY, k INTEGER NOT NULL, b INTEGER NOT NULL, c INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS pj_mbc_rid (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
+    this.pjs = { g: new Map(), p: new Map() };
+    for (const r of this.sql.exec("SELECT kind, id, elo, w, l, titles FROM pj_stats")) if (this.pjs[r.kind]) this.pjs[r.kind].set(r.id, { id: r.id, elo: r.elo, w: r.w, l: r.l, titles: r.titles });
+    this.pjm = new Map();
+    for (const r of this.sql.exec("SELECT id, k, b, c FROM pj_mbc")) this.pjm.set(r.id, [r.k, r.b, r.c]);
     this.stats = new Map();
     for (const r of this.sql.exec("SELECT id, elo, w, l, titles, finals FROM stats")) this.stats.set(r.id, { ...r });
     const m = {};
@@ -241,6 +279,7 @@ export class RankingStore extends DurableObject {
     this.setMeta("snap", JSON.stringify(this.snap));
     // Quién ha jugado cada reto solo hace falta unos días (para no contar dos veces)
     this.sql.exec("DELETE FROM reto_who WHERE day < ?", madridDay(-4));
+    this.sql.exec("DELETE FROM pj_mbc_rid WHERE at < ?", Date.now() - 3 * 864e5);
   }
   eloPos(id) {
     const arr = [...this.stats.values()].filter(s => s.w + s.l > 0).sort((a, b) => b.elo - a.elo || b.w - a.w);
@@ -263,6 +302,9 @@ export class RankingStore extends DurableObject {
     if (url.pathname === "/torneo") return this.postTorneo(request);
     if (url.pathname === "/reto" && request.method === "POST") return this.postReto(request);
     if (url.pathname === "/reto") return this.getReto(url.searchParams.get("day"));
+    if (url.pathname === "/pj" && request.method === "GET") return this.getPj();
+    if (url.pathname === "/pj/torneo" && request.method === "POST") return this.postPjTorneo(request);
+    if (url.pathname === "/pj/mbc" && request.method === "POST") return this.postPjMbc(request);
     return json({ error: "No encontrado" }, 404);
   }
 
@@ -320,6 +362,94 @@ export class RankingStore extends DurableObject {
       this.sql.exec("INSERT INTO reto (day, kind, val, n) VALUES (?,?,?,1) ON CONFLICT(day, kind, val) DO UPDATE SET n = n + 1", day, kind, val);
     }
     return json({ ok: true, dup: !!dup, ...this.retoData(day) });
+  }
+
+  /* ---------- Personajes (beta) ---------- */
+  pjS(kind, id) {
+    const m = this.pjs[kind];
+    let s = m.get(id);
+    if (!s) { s = { id, elo: BASE, w: 0, l: 0, titles: 0 }; m.set(id, s); }
+    return s;
+  }
+  pjArr(kind) {
+    const out = [];
+    for (const s of this.pjs[kind].values()) if (s.w + s.l > 0) out.push([s.id, Math.round(s.elo * 10) / 10, s.w, s.l, s.titles]);
+    return out;
+  }
+  getPj() {
+    return json({ v: 1, g: this.pjArr("g"), p: this.pjArr("p"), m: [...this.pjm.entries()].map(([id, v]) => [id, ...v]) });
+  }
+  // Batalla de personajes: el mismo cuadro de eliminatorias que el de películas, con su propia clasificación por modalidad
+  async postPjTorneo(request) {
+    const ip = request.headers.get("x-ip") || "0";
+    if (this.rateLimited(ip)) return json({ error: "Demasiados votos seguidos. Respira y sigue en un minuto." }, 429);
+    let b;
+    try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    if (!b || typeof b !== "object") return json({ error: "Datos no válidos" }, 400);
+    const id = String(b.id || ""), key = String(b.key || ""), kind = String(b.kind || "");
+    if (!TORNEO_RE.test(id) || !KEY_RE.test(key) || !PJ_KINDS.has(kind)) return json({ error: "Identificador no válido" }, 400);
+    const size = +b.size;
+    const duels = Array.isArray(b.duels) ? b.duels : [];
+    const err = checkBracket(size, duels, isPj, PJ_SIZES);
+    if (err) return json({ error: err }, 422);
+    const now = Date.now();
+    const at = Math.min(+b.at || now, now);
+    const keyhash = await sha256(key);
+    const row = [...this.sql.exec("SELECT kind, keyhash, size, champ, done FROM pj_torneos WHERE id = ?", id)][0];
+    if (row && row.keyhash !== keyhash) return json({ error: "Este torneo es de otra persona" }, 403);
+    if (row && (row.size !== size || row.kind !== kind)) return json({ error: "No se puede cambiar el torneo" }, 422);
+    const old = [...this.sql.exec("SELECT idx, w, l, k FROM pj_duelos WHERE torneo = ? ORDER BY idx", id)];
+    let common = 0;
+    while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
+    const touched = new Map();
+    const touch = s => touched.set(s.id, s);
+    if (row && row.done && row.champ) { const c = this.pjS(kind, row.champ); c.titles--; touch(c); }
+    for (let i = old.length - 1; i >= common; i--) {
+      const d = old[i];
+      const W = this.pjS(kind, d.w), L = this.pjS(kind, d.l);
+      W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
+      this.sql.exec("DELETE FROM pj_duelos WHERE torneo = ? AND idx = ?", id, d.idx);
+    }
+    for (let i = common; i < duels.length; i++) {
+      const [w, l] = duels[i].split(">");
+      const W = this.pjS(kind, w), L = this.pjS(kind, l);
+      const ew = 1 / (1 + Math.pow(10, (L.elo - W.elo) / 400));
+      const k = K * (1 - ew);
+      W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
+      this.sql.exec("INSERT INTO pj_duelos (torneo, idx, w, l, k) VALUES (?,?,?,?,?)", id, i, w, l, k);
+    }
+    const done = duels.length === size - 1 && duels.length > 0;
+    const champ = done ? duels[duels.length - 1].split(">")[0] : null;
+    if (champ) { const c = this.pjS(kind, champ); c.titles++; touch(c); }
+    this.sql.exec(`INSERT INTO pj_torneos (id, kind, keyhash, at, upd, size, n, champ, done) VALUES (?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET upd=excluded.upd, n=excluded.n, champ=excluded.champ, done=excluded.done`,
+      id, kind, keyhash, at, now, size, duels.length, champ, done ? 1 : 0);
+    for (const s of touched.values()) {
+      this.sql.exec("INSERT INTO pj_stats (kind, id, elo, w, l, titles) VALUES (?,?,?,?,?,?) ON CONFLICT(kind, id) DO UPDATE SET elo=excluded.elo, w=excluded.w, l=excluded.l, titles=excluded.titles",
+        kind, s.id, s.elo, s.w, s.l, s.titles);
+    }
+    return json({ ok: true, n: duels.length });
+  }
+  // Matar, besar o casar: una ronda = tres personajes distintos, en ese orden (a quién matas, a quién besas, con quién te casas)
+  async postPjMbc(request) {
+    const ip = request.headers.get("x-ip") || "0";
+    if (this.rateLimited(ip)) return json({ error: "Demasiadas peticiones seguidas" }, 429);
+    let b;
+    try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    const rid = String((b && b.rid) || ""), v = b && b.v;
+    if (!MBC_RID_RE.test(rid)) return json({ error: "Identificador no válido" }, 400);
+    if (!Array.isArray(v) || v.length !== 3 || !v.every(isPj) || new Set(v).size !== 3) return json({ error: "Ronda no válida" }, 422);
+    const dup = [...this.sql.exec("SELECT rid FROM pj_mbc_rid WHERE rid = ?", rid)][0];
+    if (!dup) {
+      this.sql.exec("INSERT INTO pj_mbc_rid (rid, at) VALUES (?, ?)", rid, Date.now());
+      v.forEach((id, r) => {
+        const c = this.pjm.get(id) || [0, 0, 0];
+        c[r]++;
+        this.pjm.set(id, c);
+        this.sql.exec("INSERT INTO pj_mbc (id, k, b, c) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET k=excluded.k, b=excluded.b, c=excluded.c", id, c[0], c[1], c[2]);
+      });
+    }
+    return json({ ok: true, dup: !!dup, m: v.map(id => [id, ...(this.pjm.get(id) || [0, 0, 0])]) });
   }
 
   async postTorneo(request) {
@@ -448,7 +578,7 @@ export class Sala extends DurableObject {
     const st = this.st;
     if (st.open && st.deadline && Date.now() >= st.deadline - 250) {
       // Se acabó el tiempo: quien no ha votado pierde el voto. Con votos a mano, cierra la pantalla principal.
-      if (st.duel && st.duel.mixed) { st.phoneClosed = true; st.deadline = 0; } else this.closeVoting();
+      if (st.mode === "mbc") this.closeMbc(); else if (st.duel && st.duel.mixed) { st.phoneClosed = true; st.deadline = 0; } else this.closeVoting();
       await this.save(); this.broadcast(); return;
     }
     if (this.ctx.getWebSockets().length) { await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL); return; }
@@ -486,7 +616,7 @@ export class Sala extends DurableObject {
     const players = this.roster();
     const host = socks.some(s => s.att.role === "host");
     const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: players.filter(p => p.voted).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
-      mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [],
+      mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [], mbc: st.mode === "mbc" ? st.mbc || null : null, mres: st.mode === "mbc" ? st.mres || null : null,
       act: [...new Set(this.connectedPlayers().map(pid => st.who[pid]).filter(i => Number.isInteger(i)))],
       dl: st.open && st.deadline ? Math.max(0, st.deadline - Date.now()) : 0, pclosed: !!st.phoneClosed };
     for (const { ws, att } of socks) {
@@ -504,10 +634,31 @@ export class Sala extends DurableObject {
     // Votos de los móviles + votos a mano alzada que apunta la pantalla principal
     const v = [st.hand[0] || 0, st.hand[1] || 0];
     const names = [[], []];
-    for (const [pid, c] of Object.entries(st.votes)) { v[c]++; names[c].push(st.names[pid] || "Jugador"); }
+    for (const [pid, c] of Object.entries(st.votes)) { v[c]++; names[c].push(pid === "host" ? (st.hostName || "Anfitrión") : (st.names[pid] || "Jugador")); }
     // Quién ha votado qué (para comentarlo después) y quién se ha quedado sin votar
     const missed = this.connectedPlayers().filter(pid => !(pid in st.votes)).map(pid => st.names[pid] || "Jugador");
     st.result = { id: st.duel.id, votes: v, w: v[0] > v[1] ? st.duel.a : v[1] > v[0] ? st.duel.b : null, final: false, names, missed };
+  }
+
+  // Matar, besar o casar: al cerrar, cuántas veces ha caído cada personaje en cada casilla y qué ha elegido cada uno
+  closeMbc() {
+    const st = this.st;
+    if (!st.open || !st.mbc) return;
+    st.open = false; st.deadline = 0;
+    const n = {};
+    st.mbc.trio.forEach(id => { n[id] = [0, 0, 0]; });
+    const by = [];
+    for (const [pid, v] of Object.entries(st.votes)) {
+      if (!Array.isArray(v)) continue;
+      v.forEach((id, r) => { if (n[id]) n[id][r]++; });
+      by.push({ name: pid === "host" ? (st.hostName || "Anfitrión") : (st.names[pid] || "Jugador"), v });
+    }
+    const missed = this.connectedPlayers().filter(pid => !(pid in st.votes)).map(pid => st.names[pid] || "Jugador");
+    st.mres = { id: st.mbc.id, n, by, missed };
+  }
+  validMbc(v) {
+    const t = this.st.mbc && this.st.mbc.trio;
+    return !!t && Array.isArray(v) && v.length === 3 && new Set(v).size === 3 && v.every(id => t.includes(id));
   }
 
   // Mensaje privado para quien representa (su carta y su dado). Solo en memoria.
@@ -592,7 +743,7 @@ export class Sala extends DurableObject {
       }
       if (m.t === "cr" && m.cr && typeof m.cr === "object") {
         const c = m.cr;
-        st.mode = "cr"; st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = "";
+        st.mode = "cr"; st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = ""; st.mbc = null; st.mres = null;
         st.roster = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : (st.roster || []);
         st.cr = {
           id: String(c.id || "").slice(0, 32), turn: Number.isInteger(c.turn) ? c.turn : 0, name: cleanName(c.name),
@@ -606,9 +757,22 @@ export class Sala extends DurableObject {
         if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
         await this.save(); this.broadcast(); return;
       }
-      if (m.t === "duel" && isFilm(m.a) && isFilm(m.b) && m.a !== m.b && typeof m.id === "string" && m.id.length <= 64) {
-        if (st.duel && st.duel.id === m.id && st.mode !== "cr") return; // el mismo duelo otra vez: no se reinician votos ni reloj
-        st.mode = "bt"; st.cr = null;
+      if (m.t === "mbc" && Array.isArray(m.trio) && m.trio.length === 3 && m.trio.every(isPj) && new Set(m.trio).size === 3 && typeof m.id === "string" && m.id.length <= 64) {
+        if (st.mode === "mbc" && st.mbc && st.mbc.id === m.id) return; // la misma ronda otra vez: no se reinician votos ni reloj
+        st.mode = "mbc"; st.cr = null; st.duel = null; st.result = null; st.champ = null; st.idle = ""; st.mres = null;
+        const secs = Math.max(0, Math.min(120, Math.floor(+m.secs || 0)));
+        st.deadline = secs ? Date.now() + secs * 1000 : 0; st.phoneClosed = false;
+        st.mbc = { id: m.id, trio: m.trio.slice(), idx: +m.idx || 0, total: +m.total || 0, who: ["h", "m", "t"].includes(m.who) ? m.who : "t" };
+        st.open = true; st.votes = {}; st.hand = [0, 0];
+      } else if (m.t === "hostmbc") {
+        if (st.mode !== "mbc" || !st.open || !st.mbc || m.id !== st.mbc.id || !this.validMbc(m.v)) return;
+        if ("host" in st.votes) return;
+        st.votes.host = m.v.slice();
+        if (this.allVoted()) this.closeMbc();
+        await this.save(true); this.broadcast(); return;
+      } else if (m.t === "duel" && isCard(m.a) && isCard(m.b) && m.a !== m.b && typeof m.id === "string" && m.id.length <= 64) {
+        if (st.duel && st.duel.id === m.id && st.mode !== "cr" && st.mode !== "mbc") return; // el mismo duelo otra vez: no se reinician votos ni reloj
+        st.mode = "bt"; st.cr = null; st.mbc = null; st.mres = null;
         const secs = Math.max(0, Math.min(120, Math.floor(+m.secs || 0)));
         st.deadline = secs ? Date.now() + secs * 1000 : 0; st.phoneClosed = false;
         st.duel = { id: m.id, a: m.a, b: m.b, label: String(m.label || "").slice(0, 40), idx: +m.idx || 0, total: +m.total || 0, mixed: !!m.mixed };
@@ -631,16 +795,18 @@ export class Sala extends DurableObject {
         delete st.names[pid]; delete st.votes[pid]; delete st.who[pid];
         for (const s2 of this.sockets()) if (s2.att.role === "player" && s2.att.pid === pid) { try { s2.ws.send('{"t":"error","e":"fuera"}'); s2.ws.close(4000, "fuera"); } catch (e) {} }
         if (st.open && st.duel && !st.duel.mixed && this.allVoted()) this.closeVoting();
+        if (st.open && st.mode === "mbc" && this.allVoted()) this.closeMbc();
       } else if (m.t === "close") {
-        this.closeVoting();
+        if (st.mode === "mbc") this.closeMbc(); else this.closeVoting();
       } else if (m.t === "result" && st.duel && m.id === st.duel.id && (m.w === st.duel.a || m.w === st.duel.b)) {
         if (st.open) this.closeVoting();
         st.result = { ...(st.result || { id: st.duel.id, votes: [0, 0] }), w: m.w, final: true };
-      } else if (m.t === "champ" && isFilm(m.id)) {
-        st.champ = m.id; st.duel = null; st.open = false; st.result = null; st.idle = "";
+      } else if (m.t === "champ" && isCard(m.id)) {
+        st.champ = m.id; st.duel = null; st.open = false; st.result = null; st.idle = ""; st.mbc = null; st.mres = null;
+        if (st.mode === "mbc") st.mode = "bt";
       } else if (m.t === "idle") {
         st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = String(m.m || "").slice(0, 80);
-        st.mode = "bt"; st.cr = null;
+        st.mode = "bt"; st.cr = null; st.mbc = null; st.mres = null;
       } else return;
       await this.save(); this.broadcast(); return;
     }
@@ -688,9 +854,19 @@ export class Sala extends DurableObject {
       this.sendTo(a => a.role === "host", { t: "hand", pid: att.pid, ri, name: st.names[att.pid] || "" });
       return;
     }
+    if (att.role === "player" && m.t === "mbcvote") {
+      if (!(att.pid in st.names)) return;
+      if (st.mode !== "mbc" || !st.open || !st.mbc || m.id !== st.mbc.id || !this.validMbc(m.v)) return;
+      if (att.pid in st.votes) return; // una elección por persona y ronda, y no se cambia
+      if (st.deadline && Date.now() > st.deadline + 300) return;
+      st.votes[att.pid] = m.v.slice();
+      if (this.allVoted()) this.closeMbc();
+      await this.save(true); this.broadcast(); return;
+    }
     if (att.role === "player" && m.t === "leave") {
       delete st.names[att.pid]; delete st.votes[att.pid]; delete st.who[att.pid];
       if (st.open && st.duel && !st.duel.mixed && this.allVoted()) this.closeVoting();
+      if (st.open && st.mode === "mbc" && this.allVoted()) this.closeMbc();
       await this.save(); this.broadcast(); return;
     }
 
