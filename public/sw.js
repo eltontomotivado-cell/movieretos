@@ -2,13 +2,12 @@
 // La portada y el código (HTML, JS, CSS, JSON) se piden primero a la red, con 3 s de margen: así una versión nueva se ve a la primera.
 // Sin conexión (o si la red tarda), sale lo guardado. Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v63";
+const CACHE = "movieretos-v64";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
   "/app.js",
   "/peliculas.js",
-  "/fichas.json",
   "/reto.json",
   "/style.css",
   "/fonts/fonts.css",
@@ -17,8 +16,9 @@ const CORE = [
 ];
 
 self.addEventListener("install", event => {
-  // «reload»: la versión nueva se baja de la red, nunca de la caché del navegador
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+  // «no-cache»: se pregunta siempre al servidor si hay versión nueva, pero si el móvil ya tiene ese mismo archivo
+  // (lo acaba de bajar la página) la respuesta es un «no ha cambiado» sin datos: no se baja dos veces
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(u => new Request(u, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
