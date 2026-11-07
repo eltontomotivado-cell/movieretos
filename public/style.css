@@ -59,6 +59,9 @@ ul,ol{margin:0;padding:0;list-style:none}
 .topbar .tb-sub{display:block;font-family:var(--f-ui);font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--texto-2);text-transform:uppercase}
 .icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sala-2);border:1px solid var(--linea);flex:none}
 .icon-btn svg{width:20px;height:20px}
+.tb-logo,.nav-l,.hero-h{display:none}
+.icon-btn.nav-rank{display:none}
+.hero,.hero-main,.hero-side,.home-low{display:contents}
 main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:20px;-webkit-overflow-scrolling:touch}
 main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 
@@ -419,6 +422,8 @@ noscript p{padding:24px;color:var(--texto)}
 .reto-card{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:var(--r);text-align:left;background:linear-gradient(135deg,#3a1a12,#1a0c0c);border:1.5px solid var(--neon);box-shadow:0 0 22px #ff7a452e,inset 0 0 18px #ff7a4514}
 .reto-card:active{transform:scale(.99)}
 .reto-card .chev{color:var(--neon)}
+.reto-in{display:contents}
+.reto-go{display:none}
 .reto-card.done{border-style:dashed;box-shadow:none;background:var(--sala-2)}
 .reto-ico{width:56px;height:56px;border-radius:12px;display:grid;place-items:center;background:#0c0508;border:2px solid var(--neon);font-family:var(--f-tube);font-size:30px;line-height:1;color:#ffe9d6;text-shadow:0 0 6px var(--neon),0 0 14px var(--neon);box-shadow:inset 0 0 10px #ff7a4566}
 .reto-card:not(.done) .reto-ico{animation:flick 4s 1.2s linear infinite}
@@ -539,18 +544,12 @@ noscript p{padding:24px;color:var(--texto)}
 .res-row b em{font-style:normal;font-family:var(--f-display);font-weight:900;font-size:20px;white-space:nowrap}
 .res-row span{display:block;font-size:14px;color:var(--texto-2);margin-top:2px;text-wrap:pretty}
 
-/* ---------- Inicio en columnas (solo cuando hay sitio) ---------- */
-.home-cols,.home-main,.home-side{display:flex;flex-direction:column;gap:14px}
-
 /* ---------- Pantalla grande: ordenador, tablet en horizontal, tele ---------- */
 .stage{flex:1;min-height:0;display:flex;flex-direction:column}
 .fs-btn{display:none}
 kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;background:var(--sala-3);border:1px solid var(--linea);border-bottom-width:3px;font-family:var(--f-type);font-size:14px;color:var(--texto);text-align:center}
 @media (min-width:1000px) and (min-height:560px){
   :root{--col:860px}
-  body[data-view="home"]{--col:1116px;--gut:32px}
-  .home-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
-  .home .tagline{text-align:center;font-size:16px}
   body[data-view="duel"]{--col:calc(1680px - 2 * clamp(24px,3vw,56px));--gut:clamp(24px,3vw,56px)}
   body[data-view="duel"] .topbar .tb-title{font-size:30px}
   .fs-btn{display:grid}
@@ -704,16 +703,21 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .seg-mini button[aria-pressed="true"]{background:var(--texto);color:var(--sala)}
 .seg-mini button[data-v="fam"][aria-pressed="true"]{background:var(--naranja);color:#2a1300}
 .sec{font-family:var(--f-ui);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--texto-2);margin-bottom:10px}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:136px;padding:14px 8px 12px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea);text-align:center}
+/* Cuatro modos: en el móvil, 2 × 2 con el icono a la izquierda; en el ordenador, una fila de cuatro (más abajo) */
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;row-gap:3px;align-items:center;align-content:center;justify-items:start;min-height:80px;padding:12px 10px 12px 12px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea);text-align:left}
 .tile:active{transform:scale(.98)}
-.tile b{font-family:var(--f-display);font-weight:800;font-size:25px;line-height:1;text-transform:uppercase;letter-spacing:.02em;margin-top:4px}
-.tile small{font-size:13px;line-height:1.25;color:var(--texto-2);text-wrap:balance}
+.tile b{align-self:end;font-family:var(--f-display);font-weight:800;font-size:clamp(18px,5.4vw,22px);line-height:1;text-transform:uppercase;letter-spacing:.02em}
+.tile small{align-self:start;font-size:13px;line-height:1.25;color:var(--texto-2);text-wrap:balance}
 .mode-ico{width:54px;height:54px;border-radius:13px;display:grid;place-items:center;font-family:var(--f-display);font-weight:900;font-size:26px}
 .mode-ico svg{width:30px;height:30px}
+.tile .mode-ico{grid-row:1 / 3;width:40px;height:40px;border-radius:11px;font-size:20px}
+.tile .mode-ico svg{width:23px;height:23px}
+.tile-new{position:absolute;top:-11px;right:6px;z-index:2;font-family:var(--f-osd);font-size:15px;line-height:1;letter-spacing:.12em;text-transform:uppercase;color:var(--tinta);background:var(--osd);padding:3px 8px 1px;border-radius:4px;transform:rotate(5deg);box-shadow:0 2px 6px #0008}
+.tile.pjs .mode-ico{background:var(--crema);color:#8c0027;box-shadow:inset 0 0 0 2px #8c002738}
 .tile.batalla .mode-ico{background:linear-gradient(135deg,var(--neon-btn),#a3122f);color:#fff}
 .tile.creativo .mode-ico{background:linear-gradient(135deg,var(--amarilla),#ff8a3d);color:#2a1300}
-.tile.neon .mode-ico{background:#0c0508;border:2px solid var(--neon);color:#ffe9d6;box-shadow:0 0 14px var(--neon),inset 0 0 10px #ff7a4566;font-family:var(--f-tube);font-size:28px;text-shadow:0 0 6px var(--neon)}
+.tile.neon .mode-ico{background:#0c0508;border:2px solid var(--neon);color:#ffe9d6;box-shadow:0 0 14px var(--neon),inset 0 0 10px #ff7a4566;font-family:var(--f-tube);font-size:22px;text-shadow:0 0 6px var(--neon)}
 .reto-card{grid-template-columns:44px minmax(0,1fr) auto;gap:12px;padding:12px 14px}
 .reto-ico{width:44px;height:44px;font-size:22px}
 .reto-txt b{font-size:21px}
@@ -726,7 +730,12 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .multi-txt .link{font-size:13px;margin-top:2px;min-height:28px}
 .multi .btn{height:46px;width:auto;padding:0 18px;font-size:15px}
 .t3{display:flex;flex-direction:column;width:100%;text-align:left}
-.t3-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:10px 0;border-top:1px solid #3a2230}
+.t3-row{display:grid;grid-template-columns:30px auto minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid #3a2230}
+.t3-row:nth-child(n+4){display:none}
+.t3-cov{display:block;width:30px;aspect-ratio:100/165;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px #000a,0 4px 8px #0008}
+.t3-cov svg{display:block;width:100%;height:100%}
+.t3-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.t3-sub{font-family:var(--f-type);font-size:12px;color:var(--texto-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t3-row:first-child{border-top:0}
 .t3-pos{font-family:var(--f-display);font-weight:900;font-size:26px;line-height:1;text-align:center}
 .t3-row:nth-child(1) .t3-pos{color:var(--oro)}
@@ -734,9 +743,78 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .t3-row:nth-child(3) .t3-pos{color:#d08a52}
 .t3-title{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .t3-pts{font-family:var(--f-display);font-weight:800;font-size:21px;font-variant-numeric:tabular-nums;color:var(--texto-2)}
+
+/* ---------- Inicio en el ordenador: barra con logo y menú, primera pantalla con la acción y el reto, fila de cuatro modos ----------
+   La jerarquía es la del móvil (un solo botón naranja lleno: Partida rápida); solo cambia la colocación. */
 @media (min-width:1000px) and (min-height:560px){
-  .tile{min-height:150px}
-  .home .tagline{font-size:17px;max-width:48ch}
+  body[data-view="home"]{--col:1200px;--gut:40px}
+  body[data-view="home"] .topbar{min-height:72px;padding-block:10px;border-bottom:1px solid #4a2a3a99}
+  .tb-logo{display:block;position:relative;padding:0 4px 11px}
+  .tb-logo b{display:block;font-family:var(--f-logo);font-weight:400;font-size:30px;line-height:1.1;color:var(--texto);text-shadow:2px 2px 0 var(--neon-btn),4px 4px 0 var(--oro);transform:rotate(-3deg)}
+  .tb-logo::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:4px;border-radius:2px;background:linear-gradient(90deg,#8c0027 0 20%,#dd4111 20% 40%,#f1a512 40% 60%,#a1d4b1 60% 80%,#2baf90 80%)}
+  .icon-btn.nav,.icon-btn.nav-rank{display:flex;align-items:center;gap:8px;width:auto;padding:0 16px 0 12px;border-radius:999px;font-weight:700;font-size:15px;white-space:nowrap}
+  .icon-btn.nav .q{font-size:20px;width:20px;text-align:center}
+  .nav-rank svg{fill:currentColor}
+  .nav-l{display:inline}
+
+  .home{gap:30px;padding-block:clamp(14px,3.4vh,40px) 24px}
+  .home .logo{display:none}
+  .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,4vw,64px);align-items:stretch}
+  .hero-main{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;min-width:0}
+  .hero-h{display:block;font-family:var(--f-display);font-weight:900;font-size:clamp(44px,4.2vw,64px);line-height:.93;letter-spacing:.005em;text-transform:uppercase;text-wrap:balance}
+  .hero-h em{font-style:normal;color:var(--neon);text-shadow:0 0 18px #ff7a4566}
+  .home .tagline{margin:0;max-width:40ch;text-align:left;font-size:clamp(17px,1.3vw,20px);line-height:1.4}
+  .hero-main .resume{width:100%;max-width:560px}
+  .play{flex-direction:row;flex-wrap:wrap;align-items:center;gap:22px;margin-top:6px}
+  .btn.quick{width:auto;min-width:300px;height:68px;padding:0 38px;font-size:22px}
+  .play-sub{flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;font-size:14px}
+  .hero-side{display:flex;min-width:0}
+  /* Reto del día: letrero de cine con bombillas */
+  .hero-side .reto-card{flex:1;display:flex;padding:15px;border:0;border-radius:18px;text-align:center;background:radial-gradient(circle at 50% 50%,#fff1c9 0 20%,#ff7a45 24% 44%,transparent 48%) 0 0/20px 20px space space,linear-gradient(#2a0f10,#1a0a0c);box-shadow:0 14px 34px #000a,0 0 0 1px #000,0 0 44px #ff7a4524}
+  .hero-side .reto-card:active{transform:scale(.995)}
+  .hero-side .reto-in{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:26px 22px 24px;border-radius:8px;background:radial-gradient(100% 80% at 50% 0%,#3a1a12 0%,#1a0c0c 75%);box-shadow:inset 0 0 0 1.5px #ff7a4566,inset 0 0 30px #ff7a451f}
+  .hero-side .reto-ico{width:62px;height:62px;font-size:34px}
+  .hero-side .reto-txt{align-items:center;gap:6px}
+  .hero-side .reto-txt small{font-size:18px}
+  .hero-side .reto-txt b{font-family:var(--f-logo);font-weight:400;font-size:clamp(34px,3vw,46px);line-height:1.05;letter-spacing:0;text-transform:none;color:#ffe9d6;text-shadow:0 0 4px #fff,0 0 12px var(--neon),0 0 26px var(--neon);transform:rotate(-3deg);padding:2px 6px 8px}
+  .hero-side .reto-txt span{font-size:15px;max-width:32ch;text-wrap:balance}
+  .hero-side .reto-card .chev{display:none}
+  .hero-side .reto-go{display:inline-flex;align-items:center;gap:4px;height:46px;margin-top:4px;padding:0 14px 0 22px;border-radius:999px;border:1.5px solid var(--neon);color:var(--neon);font-weight:800;font-size:16px;transition:background-color .15s}
+  .hero-side .reto-go svg{width:18px;height:18px}
+  /* Hecho: las bombillas se apagan hasta mañana */
+  .hero-side .reto-card.done{background:radial-gradient(circle at 50% 50%,#5d4a45 0 20%,#3a2a2c 24% 44%,transparent 48%) 0 0/20px 20px space space,var(--sala-2);box-shadow:0 0 0 1px #000}
+  .hero-side .reto-card.done .reto-in{background:var(--sala-2);box-shadow:inset 0 0 0 1.5px var(--linea)}
+  .hero-side .reto-card.done .reto-txt b{color:var(--texto);text-shadow:2px 2px 0 var(--neon-btn)}
+  .hero-side .reto-card.done .reto-go{border-color:var(--linea);color:var(--texto)}
+
+  .modes{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:158px;padding:18px 10px 14px;text-align:center}
+  .tile .mode-ico{width:58px;height:58px;border-radius:14px;font-size:27px}
+  .tile .mode-ico svg{width:32px;height:32px}
+  .tile.neon .mode-ico{font-size:29px}
+  .tile b{align-self:center;margin-top:6px;font-size:28px}
+  .tile small{align-self:center;font-size:14px}
+  .tile-new{top:10px;right:10px;font-size:16px}
+
+  /* Abajo: Varios móviles, instalar y compartir a la izquierda; el top 5 a la derecha */
+  .home-low{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto 1fr;grid-auto-flow:row dense;column-gap:28px;row-gap:14px;align-items:start}
+  .home-low > *{grid-column:1}
+  .home-low > .rank-box{grid-column:2;grid-row:1 / span 3}
+  .home-low .sharebar{align-items:flex-start;text-align:left;padding:14px 16px;border-radius:var(--r);border:1px solid var(--linea);background:var(--sala-2)}
+  .home-low .sharebar-row{justify-content:flex-start;max-width:none}
+  .home-low .multi{padding:16px}
+  .t3-row:nth-child(n+4){display:grid}
+  .rank-box .t3-cov{width:34px}
+  .rank-box .t3-title{font-size:17px}
+
+  /* La estantería baja al pie, con lomos más anchos y títulos que se leen */
+  .home > .shelf{order:8;margin-top:8px}
+  .home > .foot-links,.home > .foot-note,.home > .rewind{order:9}
+  .shelf-row{height:170px;padding-top:24px}
+  .spine{width:46px;gap:7px;padding-bottom:8px}
+  .spine .sp-band{height:16px}
+  .spine .sp-t{font-size:18px}
+  .spine .sp-n{width:16px;height:16px}
 }
 
 /* ---------- Logo: Shrikhand con sombra a dos tintas y las franjas de las cintas ---------- */
@@ -948,6 +1026,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
 /* En el móvil de quien vota, las dos cartas una encima de otra: más grandes para tocar */
 @media (max-width:699px){
+  .pj-top2{grid-template-columns:minmax(0,1fr);gap:14px}
   .pj-vote-list{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:6px 0}
   .pj-vote{height:100%;min-height:0;align-items:center;justify-content:center}
   .pj-vote-card{height:100%;width:auto;max-width:100%}
@@ -969,4 +1048,8 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
   .seg-mini button:hover:not([aria-pressed="true"]){color:var(--texto)}
   button.row:hover,.rows .row:hover{background:var(--sala-2)}
   .mbc-role:hover:not([disabled]):not([aria-pressed="true"]){border-color:var(--rc)}
+  .hero-side .reto-card:hover .reto-go{background:var(--neon-suave)}
+  .hero-side .reto-card.done:hover .reto-go{background:var(--sala-3)}
+  .t3:hover .t3-title{color:var(--neon)}
+  .nav-rank:hover,.icon-btn.nav:hover{background:var(--sala-3)}
 }

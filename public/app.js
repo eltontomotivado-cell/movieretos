@@ -252,14 +252,16 @@ function getShelf(){
   if(tr[1]) tr[1].style.animationDelay = (-(t % 150)) + "s";
   return shelfEl;
 }
+/* De vez en cuando alguien «saca» una cinta. Una cada pocos segundos (antes salían dos a la vez y parecía un fallo de pantalla);
+   en el ordenador no, ahí salen al pasar el ratón. */
 setInterval(() => {
-  if(S.view !== "home" || !shelfEl || reduceMotion() || document.hidden) return;
+  if(S.view !== "home" || !shelfEl || reduceMotion() || document.hidden || isWide()) return;
   const sp = shelfEl.querySelectorAll(".spine:not(.out)");
   if(!sp.length) return;
   const el = sp[rnd(sp.length)];
   el.classList.add("out");
   setTimeout(() => el.classList.remove("out"), 1700);
-}, 900);
+}, 3200);
 
 /* ================= Fichas: de qué va y dato de videoclub ================= */
 let FICHAS = {};
@@ -515,8 +517,13 @@ function topBack(title, sub, act){
 const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
+const PJ_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="9.6" r="3.3"/><path d="M6.9 18.6c.8-2.9 2.8-4.4 5.1-4.4s4.3 1.5 5.1 4.4"/></svg>';
+/* En el móvil la barra solo lleva iconos (el logo grande va debajo); en el ordenador lleva el logo pequeño y los botones con su texto */
 VIEWS.home = {
-  top: () => `<span style="flex:1"></span><button class="icon-btn" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b></button><button class="icon-btn" data-act="share-open" aria-label="Compartir movieRetos">${SHI.more}</button>${soundBtn()}`,
+  top: () => `<span class="tb-logo" aria-hidden="true"><b>movieRetos</b></span><span style="flex:1"></span>
+    <button class="icon-btn nav" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b><span class="nav-l">Cómo se juega</span></button>
+    <button class="icon-btn nav nav-rank" data-act="go" data-to="ranking" aria-label="Clasificación">${I.trophy}<span class="nav-l">Clasificación</span></button>
+    <button class="icon-btn nav" data-act="share-open" aria-label="Compartir movieRetos">${SHI.more}<span class="nav-l">Compartir</span></button>${soundBtn()}`,
   body(){
     const g = lsGet("mr.current", null);
     const resumable = g && g.round && !g.champion && Array.isArray(g.duels);
@@ -525,53 +532,61 @@ VIEWS.home = {
     const first = !lsGet("mr.seen", false);
     const scope = defaultScope();
     const rd = rankData(scope, "all");
-    const top = rd.lists.elo.slice(0,3);
+    const top = rd.lists.elo.slice(0,5);
     const st = statusInfo();
     const aud = S.homeAud === "fam" ? "fam" : "normal";
     const kidsOk = poolFor({theme:"fam"}).length >= 16;
+    /* Sin los puntos Elo (no dicen nada a quien no los conoce): carátula pequeña, título, año y director. En el móvil se ven 3; en el ordenador, 5. */
     const top3 = top.length
-      ? `<button class="t3" data-act="go" data-to="ranking" aria-label="Ver la clasificación entera">${top.map((s,i) => `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-title">${esc(BY_ID[s.id].t)}</span><span class="t3-pts">${Math.round(s.elo)}</span></span>`).join("")}</button>`
+      ? `<button class="t3" data-act="go" data-to="ranking" aria-label="Ver la clasificación entera">${top.map((s,i) => { const f = BY_ID[s.id]; return `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-cov">${sleeveSVG(f)}</span><span class="t3-main"><span class="t3-title">${esc(f.t)}</span><span class="t3-sub">${f.y} · ${esc(f.d)}</span></span></span>`; }).join("")}</button>`
       : `<p class="empty">La clasificación está vacía. La primera batalla que juguéis la estrena, y a partir de ahí se mueve con cada duelo.</p>`;
     const resumes = [
       resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : "",
       crOk ? `<button class="resume" data-act="cr-resume"><span style="flex:1"><b>Continuar Creativo</b><span>Le toca a ${esc(cr.players[cr.turn].n)} · ${cr.players.map(p => esc(p.n) + " " + p.c).join(" · ")}</span></span>${I.chev}</button>` : "",
       neOk ? `<button class="resume" data-act="ne-resume"><span style="flex:1"><b>Continuar Cartelera</b><span>Ronda ${Math.min(ne.round, ne.rounds)} de ${ne.rounds}</span></span>${I.chev}</button>` : ""
     ].join("");
+    /* Un solo orden en el HTML para móvil y ordenador. En el móvil .hero, .hero-main, .hero-side y .home-low son «display:contents»
+       y todo cae en una columna como siempre; en el ordenador se colocan en rejilla y la estantería baja al pie (CSS «order»). */
     return `<section class="home">
       <div class="logo"><div class="logo-word">movieRetos</div></div>
       <div id="shelf-slot"></div>
-      <p class="tagline">${first ? "Dos películas, tú eliges una, hasta coronar a la mejor." : "Las mejores películas de todos los tiempos, para jugar en casa."}</p>
-      <div class="home-cols"><div class="home-main">
-      ${resumes}
-      <div class="play">
-        <button class="btn primary quick" data-act="quick"><span class="osd-ico">▶</span>Partida rápida</button>
-        <div class="play-sub">
-          <span>16 películas · unos 5 min${first ? " · sin registrarte" : ""}</span>
-          ${kidsOk ? `<span class="seg-mini" role="group" aria-label="Mazo de la partida rápida"><button data-act="home-aud" data-v="normal" aria-pressed="${aud === "normal"}">Normal</button><button data-act="home-aud" data-v="fam" aria-pressed="${aud === "fam"}">Infantil</button></span>` : ""}
+      <div class="hero">
+        <div class="hero-main">
+          <h1 class="hero-h">¿Cuál es la <em>mejor</em> película de la historia?</h1>
+          <p class="tagline">${first ? "Dos películas, tú eliges una, hasta coronar a la mejor." : "Las mejores películas de todos los tiempos, para jugar en casa."}</p>
+          ${resumes}
+          <div class="play">
+            <button class="btn primary quick" data-act="quick"><span class="osd-ico">▶</span>Partida rápida</button>
+            <div class="play-sub">
+              <span>16 películas · unos 5 min${first ? " · sin registrarte" : ""}</span>
+              ${kidsOk ? `<span class="seg-mini" role="group" aria-label="Mazo de la partida rápida"><button data-act="home-aud" data-v="normal" aria-pressed="${aud === "normal"}">Normal</button><button data-act="home-aud" data-v="fam" aria-pressed="${aud === "fam"}">Infantil</button></span>` : ""}
+            </div>
+          </div>
         </div>
+        <div class="hero-side">${retoCardHTML()}</div>
       </div>
-      ${retoCardHTML()}
-      <div><h2 class="sec">Elige cómo jugar</h2>
+      <div class="modes-box"><h2 class="sec">Elige cómo jugar</h2>
         <div class="modes">
           <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small></button>
           <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Cartelera</b><small>Adivina el título</small></button>
           <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small></button>
+          <button class="tile pjs" data-act="go" data-to="pj"><span class="tile-new" aria-hidden="true">Nuevo</span><span class="mode-ico">${PJ_ICO}</span><b>Personajes</b><small>Héroes y villanos</small></button>
         </div>
       </div>
-      </div><div class="home-side">
-      <div class="multi">
-        <span class="multi-ico" aria-hidden="true">${I.phones}</span>
-        <span class="multi-txt"><b>Varios móviles</b><span>Cada uno desde el suyo</span><button class="link" data-act="sala-help">¿Cómo funciona?</button></span>
-        <button class="btn secondary" data-act="go" data-to="join">Unirme</button>
+      <div class="home-low">
+        <div class="multi">
+          <span class="multi-ico" aria-hidden="true">${I.phones}</span>
+          <span class="multi-txt"><b>Varios móviles</b><span>Cada uno desde el suyo</span><button class="link" data-act="sala-help">¿Cómo funciona?</button></span>
+          <button class="btn secondary" data-act="go" data-to="join">Unirme</button>
+        </div>
+        <div class="panel rank-box">
+          <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
+          ${top3}
+          <div style="margin-top:10px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
+        </div>
+        ${installHTML()}
+        ${shareBarHTML("home")}
       </div>
-      <div class="panel">
-        <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
-        ${top3}
-        <div style="margin-top:10px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
-      </div>
-      ${installHTML()}
-      </div></div>
-      ${shareBarHTML("home")}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
       <p class="rewind">Rebobine antes de devolver</p>
@@ -1959,11 +1974,13 @@ function retoCardHTML(){
   const sub = done
     ? (r.vote == null ? "Te falta votar el duelo del día." : `${st > 1 ? `Racha de ${st} días · ` : ""}Nuevo reto en ${retoNextIn()}.`)
     : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del letrero y vota el duelo del día.");
-  return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto">
+  /* En el ordenador la carta es un letrero con bombillas (se apagan cuando ya lo has hecho) y lleva el botón «Jugar el reto»; en el móvil, la fila de siempre */
+  const go = done ? (r.vote == null ? "Votar el duelo" : "Ver el resultado") : (r && r.day === now.day && r.pos ? "Seguir el reto" : "Jugar el reto");
+  return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto"><span class="reto-in">
     <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : "?"}</span>
     <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
-    <span class="chev">${I.chev}</span>
-  </button>`;
+    <span class="chev">${I.chev}</span><span class="reto-go" aria-hidden="true">${go}${I.chev}</span>
+  </span></button>`;
 }
 function retoDoneHTML(r){
   const f = BY_ID[r.film], total = rtTotal(f), v = retoView(r);
@@ -2737,7 +2754,7 @@ S.mbcSetup = Object.assign({who:"t", cat:"all", rounds:10}, lsGet("mr.mbcsetup",
 S.pjRank = {tab:"g", cat:"all", role:2};
 function pjTop3(kind){
   const r = pjRankList(kind, "all").slice(0, 3);
-  return r.length ? `<div class="t3">${r.map((s, i) => `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-title">${esc(PJ.by[s.id].n)}</span><span class="t3-pts">${Math.round(s.elo)}</span></span>`).join("")}</div>` : `<p class="empty">Todavía sin votos.</p>`;
+  return r.length ? `<div class="t3">${r.map((s, i) => { const p = PJ.by[s.id]; return `<span class="t3-row"><b class="t3-pos">${i+1}</b>${pjThumb(p)}<span class="t3-main"><span class="t3-title">${esc(p.n)}</span><span class="t3-sub">${esc(p.f)}</span></span></span>`; }).join("")}</div>` : `<p class="empty">Todavía sin votos.</p>`;
 }
 VIEWS.pj = {
   top: () => `<button class="icon-btn" data-act="home" aria-label="Volver a movieRetos">${I.back}</button><h1 class="tb-title"><span class="tb-sub">movieRetos · edición de pruebas</span>Personajes</h1>`,
@@ -3332,7 +3349,9 @@ const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platf
 function isStandalone(){ try{ return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }catch(e){ return false; } }
 function installHTML(){
   if(isStandalone()) return "";
-  if(S.install) return `<button class="install" data-act="install"><b>Instálala en tu móvil</b><span>Icono en la pantalla de inicio, a pantalla completa y sin conexión.</span></button>`;
+  if(S.install) return isWide()
+    ? `<button class="install" data-act="install"><b>Instálala como una app</b><span>Se abre en su propia ventana, a pantalla completa y sin conexión.</span></button>`
+    : `<button class="install" data-act="install"><b>Instálala en tu móvil</b><span>Icono en la pantalla de inicio, a pantalla completa y sin conexión.</span></button>`;
   if(IS_IOS) return `<p class="install"><b>Tenla como una app</b><span>En Safari, toca Compartir y luego «Añadir a pantalla de inicio».</span></p>`;
   return "";
 }
