@@ -1,0 +1,149 @@
+// Prueba completa con navegador: juega de verdad cada modo con varios móviles emulados.
+//
+//   npx wrangler dev        (en otra terminal: la web y el servidor en local)
+//   node tools/test.js      (o: BASE=https://… node tools/test.js)
+//
+// Necesita Playwright con Chromium (npm i --no-save playwright && npx playwright install chromium).
+// Falla si algún paso no sale o si la web da un error de JavaScript. La ejecuta la Action de GitHub en cada cambio.
+const { chromium, devices } = require("playwright");
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
+const PHONE = devices["Pixel 7"];
+const errs = [], results = [];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  const mk = async (name, opts) => {
+    const ctx = await browser.newContext({ ...(opts || PHONE), serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    p.on("pageerror", e => errs.push(`${name}: ${e.message}`));
+    p.on("console", m => { if (m.type() === "error" && !/cloudflareinsights|Failed to load resource/.test(m.text())) errs.push(`${name} (consola): ${m.text()}`); });
+    await p.addInitScript(() => { try { localStorage.setItem("mr.seen", "true"); } catch (e) {} });
+    return p;
+  };
+  const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, " ")).catch(() => "");
+  const join = async (p, code, name) => {
+    await p.goto(BASE + "/?sala=" + code); await wait(400);
+    await p.fill("#join-name", name); await p.click('[data-act="join-go"]'); await wait(1100);
+  };
+  async function step(name, fn) {
+    const before = errs.length;
+    try { await fn(); results.push([errs.length > before ? "✗" : "✓", name, errs.slice(before).join(" · ")]); }
+    catch (e) { results.push(["✗", name, e.message.split("\n")[0]]); }
+  }
+  const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+  await step("Inicio en el móvil y en el ordenador", async () => {
+    const p = await mk("inicio");
+    await p.goto(BASE + "/"); await wait(900);
+    ok(await p.$(".btn.quick"), "no sale «Partida rápida»");
+    ok(await p.$(".tile.pjs"), "no sale la tarjeta Personajes");
+    ok(await p.$(".sharebar"), "no sale la barra de compartir");
+    const d = await mk("ordenador", { viewport: { width: 1366, height: 768 } });
+    await d.goto(BASE + "/"); await wait(900);
+    ok(await d.$(".hero-h"), "en el ordenador no sale el titular");
+  });
+
+  await step("«Atrás» con una hoja abierta en el inicio la cierra sin salir", async () => {
+    const p = await mk("atras");
+    await p.goto("about:blank"); await p.goto(BASE + "/"); await wait(700);
+    await p.click('[data-act="share-open"]'); await wait(300);
+    await p.goBack(); await wait(500);
+    ok(p.url().startsWith(BASE), "ha salido de la web");
+    ok(!(await p.$("#layer .sheet")), "la hoja sigue abierta");
+  });
+
+  await step("Partida rápida de 16 hasta la campeona", async () => {
+    const p = await mk("rapida");
+    await p.goto(BASE + "/"); await wait(700);
+    await p.click('[data-act="quick"]'); await wait(700);
+    for (let i = 0; i < 40 && !(await p.$(".champ")); i++) {
+      const go = await p.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(250); }
+      const pick = await p.$('[data-act="pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(900); }
+    }
+    ok(await p.$(".champ"), "no llega a la campeona");
+  });
+
+  await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
+    const h = await mk("bt-anfitrion"), a = await mk("bt-ana");
+    await h.goto(BASE + "/"); await wait(500);
+    await h.click('[data-act="go"][data-to="btsetup"]'); await wait(400);
+    await h.click('[data-act="bt-vote"][data-v="phones"]');
+    await wait(1300);
+    const code = await h.$eval(".sala-code", e => e.textContent.trim());
+    await join(a, code, "Ana");
+    await h.click('[data-act="bt-start"]'); await wait(1000);
+    await h.keyboard.press("Escape"); await wait(1500);
+    ok(await a.$('[data-act="sala-vote"]:not([disabled])'), "el duelo no llega al móvil de Ana");
+    await a.click('[data-act="sala-vote"][data-c="0"]'); await wait(400);
+    await h.click('[data-act="pick"][data-side="0"]'); await wait(1500);
+    ok(/votos?|Gana/.test(await text(h, "#layer")), "no sale el resultado de la votación");
+  });
+
+  await step("Creativo con sala: turno en el móvil, mano alzada y validación", async () => {
+    const h = await mk("cr-anfitrion"), a = await mk("cr-ana"), l = await mk("cr-luis");
+    const fixDie = async p => p.route("**/app.js", async r => { const res = await r.fetch(); const t = (await res.text()).replace("const c = S.cr; const result = rnd(6);", "const c = S.cr; const result = 3;"); await r.fulfill({ response: res, body: t }); });
+    await fixDie(h);
+    await h.goto(BASE + "/"); await wait(500);
+    await h.click('[data-act="go"][data-to="crsetup"]'); await wait(300);
+    await h.fill("#cr-p0", "Ana"); await h.fill("#cr-p1", "Luis");
+    await h.click('[data-act="cr-room"]'); await wait(1300);
+    const code = await h.$eval(".sala-code", e => e.textContent.trim());
+    await join(a, code, "Ana"); await join(l, code, "Luis");
+    await h.click('[data-act="cr-start"]'); await wait(1000);
+    // Turno del anfitrión (primero de la lista): lo pasa
+    await h.click('[data-act="cr-reveal"]'); await wait(4500);
+    await h.click('[data-act="cr-go"]'); await wait(600);
+    await h.click('[data-act="cr-fail"]'); await wait(1200);
+    // Turno de Ana, en su móvil
+    await a.click('[data-act="p-act"][data-a="reveal"]'); await wait(4500);
+    ok(await a.$(".cr-turn-card"), "Ana no ve su carta");
+    ok(!(await h.$(".cr-turn-card")), "la carta de Ana sale en la pantalla principal");
+    await a.click('[data-act="p-act"][data-a="go"]'); await wait(1500);
+    await l.click('[data-act="p-hand"]'); await wait(1200);
+    ok(/LUIS|Luis/.test(await text(a, "#hand-box")), "Ana no ve que Luis levanta la mano");
+    await a.click('[data-act="p-act"][data-a="ok"]'); await wait(1500);
+    ok(/Luis \D*1/.test(await text(h, ".scores")), "Luis no suma el punto");
+  });
+
+  await step("Cartelera: el rótulo se enciende", async () => {
+    const p = await mk("cartelera");
+    await p.goto(BASE + "/"); await wait(500);
+    await p.click('[data-act="go"][data-to="nesetup"]'); await wait(300);
+    await p.click('[data-act="ne-start"]'); await wait(600);
+    const go = await p.$('[data-act="ne-go"]'); if (go) await go.click();
+    await wait(2500);
+    ok(await p.$(".neon-text"), "no sale el rótulo");
+  });
+
+  await step("Reto del día: abre el letrero", async () => {
+    const p = await mk("reto");
+    await p.goto(BASE + "/?reto"); await wait(1200);
+    ok(await p.$('[data-act="rt-letter"], [data-act="rt-vote"], .reto-done, #rt-in'), "no sale el reto");
+  });
+
+  await step("Personajes: batalla de 8 y una ronda de Matar, besar o casar", async () => {
+    const p = await mk("personajes");
+    await p.goto(BASE + "/?personajes"); await wait(1200);
+    await p.click('[data-act="pj-setup"][data-k="g"]'); await wait(400);
+    await p.click('[data-act="pj-size"][data-v="8"]'); await p.click('[data-act="pj-start"]'); await wait(700);
+    for (let i = 0; i < 12 && (await p.evaluate(() => document.body.dataset.view)) !== "pjchamp"; i++) {
+      const go = await p.$('[data-act="pj-round-go"]'); if (go) { await go.click(); await wait(250); }
+      const pick = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(950); }
+    }
+    ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
+    await p.click('[data-act="pj-back"]'); await wait(400);
+    await p.click('[data-act="go"][data-to="mbcsetup"]'); await wait(400);
+    await p.click('[data-act="mbc-rounds"][data-v="5"]'); await p.click('[data-act="mbc-start"]'); await wait(700);
+    const ids = await p.$$eval(".mbc-role.r-k", e => e.map(x => x.dataset.id));
+    await p.click(`.mbc-role.r-k[data-id="${ids[0]}"]`); await p.click(`.mbc-role.r-b[data-id="${ids[1]}"]`);
+    await p.click('[data-act="mbc-ok"]'); await wait(800);
+    ok(await p.$('[data-act="mbc-next"]'), "no se ve el resultado de la ronda");
+  });
+
+  await browser.close();
+  for (const [s, n, d] of results) console.log(`${s} ${n}${d ? "\n    " + d : ""}`);
+  const bad = results.filter(r => r[0] !== "✓").length;
+  console.log(bad ? `\n✗ ${bad} de ${results.length} pruebas han fallado.` : `\n✓ ${results.length} pruebas superadas.`);
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

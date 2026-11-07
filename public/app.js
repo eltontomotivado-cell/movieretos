@@ -33,25 +33,7 @@ function deckIds(v){
   }
   return out;
 }
-function deckName(v){
-  const set = normSeries(v);
-  if(set.length === SERIES_KEYS.length) return SERIES_KEYS.length === 2 ? "Las dos series" : "Todas las series";
-  if(set.length === 1) return SERIES[set[0]];
-  return set.map(k => SERIES[k].replace("Serie ","")).join(" + ");
-}
 function deckCode(v){ return normSeries(v).join("+"); }
-function toggleSeries(cur, k){
-  if(k === "all") return SERIES_KEYS.slice();
-  const set = normSeries(cur);
-  if(set.includes(k)) return set.length > 1 ? set.filter(x => x !== k) : set;
-  return SERIES_KEYS.filter(x => x === k || set.includes(x));
-}
-function seriesPicker(sel, act){
-  const set = normSeries(sel);
-  const n = deckIds(set).length;
-  return `<div class="decks">${SERIES_KEYS.map(k => `<button class="deck s-${k}" data-act="${act}" data-v="${k}" aria-pressed="${set.includes(k)}"><div class="sw"></div><b>${esc(SERIES[k])}</b><span>${COUNT[k]} cartas</span></button>`).join("")}</div>
-    <p class="hint" style="margin-top:8px">${n} películas en el mazo${set.length < SERIES_KEYS.length ? ` · <button class="link" data-act="${act}" data-v="all">Usar todas</button>` : ""}</p>`;
-}
 const SIZES = [8,16,32,64,128,256,512];
 const MUNDIAL = {cl:"Mundial de los clásicos","70":"Mundial de los 70","80":"Mundial de los 80","90":"Mundial de los 90","00":"Mundial de los 2000","10":"Mundial de los 2010","20":"Mundial de los 2020"};
 const BATTLE_OF = {fam:"Batalla en familia", ani:"Batalla de animación", com:"Batalla de comedias", acc:"Batalla de acción y aventura", mie:"Batalla de miedo", rom:"Batalla romántica", cf:"Batalla de ciencia ficción", dra:"Batalla de dramas", his:"Batalla de historia", cri:"Batalla de crimen", mus:"Batalla musical"};
@@ -81,7 +63,16 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 function rnd(n){ try{ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%n; }catch(e){ return Math.floor(Math.random()*n); } }
 function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function uid(){ return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
-function lsGet(k, d){ try{ const v=localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } }
+function lsGet(k, d){
+  try{
+    const v = localStorage.getItem(k); if(v == null) return d;
+    const x = JSON.parse(v);
+    // Si se esperaba un objeto o una lista y lo guardado es otra cosa (versión antigua, dato roto), se ignora
+    if(Array.isArray(d) && !Array.isArray(x)) return d;
+    if(d && typeof d === "object" && !Array.isArray(d) && (!x || typeof x !== "object" || Array.isArray(x))) return d;
+    return x;
+  }catch(e){ return d; }
+}
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
 function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
@@ -301,6 +292,10 @@ const S = {
   neSetup: lsGet("mr.nesetup", {deck:"all", rounds:10, speed:650, players:["",""]}),
   busy: false
 };
+for(const su of [S.setup, S.crSetup, S.neSetup]){
+  if(!Array.isArray(su.players) || !su.players.length) su.players = ["", ""];
+  su.players = su.players.map(p => typeof p === "string" ? p : "");
+}
 if(!Array.isArray(S.setup.players) || S.setup.players.length < 2) S.setup.players = ["",""];
 if(!Array.isArray(S.crSetup.players) || S.crSetup.players.length < 2) S.crSetup.players = ["",""];
 if(!Array.isArray(S.neSetup.players) || S.neSetup.players.length < 2) S.neSetup.players = ["",""];
@@ -530,11 +525,40 @@ function render(soft){
   document.body.dataset.wide = isWide() ? "1" : "0";
   const main = $("#view");
   const scroll = soft ? main.scrollTop : 0;
-  $("#topbar").innerHTML = v.top ? v.top() : "";
-  main.className = v.fixed ? "fixed" : "";
-  main.innerHTML = v.body();
-  main.scrollTop = scroll;
-  if(v.mount) v.mount();
+  const keep = soft ? focusKey() : null;
+  try{
+    const top = v.top ? v.top() : "", body = v.body();
+    $("#topbar").innerHTML = top;
+    main.className = v.fixed ? "fixed" : "";
+    main.innerHTML = body;
+    main.scrollTop = scroll;
+    if(v.mount) v.mount();
+  }catch(e){
+    console.error(e);
+    $("#topbar").innerHTML = "";
+    main.className = "";
+    main.innerHTML = `<section class="cr"><div class="cr-center"><p class="neon-hint">Algo ha fallado</p><h2 class="cr-big" style="font-size:34px">Esta pantalla no se ha podido abrir</h2>
+      <p class="cr-lead">Vuelve al inicio. Si vuelve a pasar con una partida guardada, bórrala y empieza otra.</p>
+      <button class="btn primary" data-act="home">Volver al inicio</button>${SAVED_OF[S.view] ? `<button class="link" data-act="reset-view" data-v="${S.view}">Borrar esta partida guardada</button>` : ""}</div></section>`;
+  }
+  if(keep) focusBack(keep);
+}
+/* Las partidas guardadas de cada pantalla, para poder borrar una que esté rota */
+const SAVED_OF = {duel:"mr.current", champ:"mr.current", cr:"mr.cr", ne:"mr.ne", pjduel:"mr.pjcur", pjchamp:"mr.pjcur"};
+/* Al redibujar una pantalla, el foco vuelve al mismo botón o campo (teclado y lectores de pantalla no se pierden) */
+function focusKey(){
+  const a = document.activeElement;
+  if(!a || a === document.body || $("#layer").innerHTML || !(a.closest && (a.closest("#view") || a.closest("#topbar")))) return null;
+  if(a.id) return {id:a.id, end:typeof a.value === "string"};
+  if(a.dataset && a.dataset.act) return {act:a.dataset.act, v:a.dataset.v, i:a.dataset.i, side:a.dataset.side};
+  return null;
+}
+function focusBack(k){
+  let el = null;
+  if(k.id) el = document.getElementById(k.id);
+  else el = [...document.querySelectorAll(`[data-act="${CSS.escape(k.act)}"]`)].find(x => x.dataset.v === k.v && x.dataset.i === k.i && x.dataset.side === k.side) || null;
+  if(!el || el.disabled) return;
+  try{ el.focus({preventScroll:true}); if(k.end && el.setSelectionRange && /^(text|search|)$/.test(el.type || "")){ const n = el.value.length; el.setSelectionRange(n, n); } }catch(e){}
 }
 function topBack(title, sub, act){
   return `<button class="icon-btn" data-act="${act||"home"}" aria-label="Volver">${I.back}</button>
@@ -3280,6 +3304,7 @@ function salaPjChampHTML(st){
 /* ---------- Acciones de Personajes ---------- */
 const PJA = {
   "pj-back"(){ closeSheet(); go("pj"); },
+  "reset-view"(el){ const k = SAVED_OF[el.dataset.v]; if(k) lsDel(k); if(el.dataset.v === "cr") S.cr = null; if(el.dataset.v === "ne") S.ne = null; if(/^pj/.test(el.dataset.v)) S.pjg = null; if(/^(duel|champ)$/.test(el.dataset.v)) S.game = null; toast("Partida borrada"); go("home"); },
   "pj-retry"(){ PJ.err = false; if(S.view === "sala") salaRefresh(); else render(true); },
   "pj-setup"(el){ S.pjSetup.kind = el.dataset.k === "p" ? "p" : "g"; go("pjsetup"); },
   "pj-kind"(el){ S.pjSetup.kind = el.dataset.v === "p" ? "p" : "g"; render(true); },
@@ -3287,7 +3312,7 @@ const PJA = {
   "pj-size"(el){ S.pjSetup.size = +el.dataset.v; render(true); },
   "pj-vote"(el){ const want = el.dataset.v === "phones", su = S.pjSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else if(SALA.role === "host") salaStop(); render(true); },
   "pj-start"(){ pjStart(); },
-  "pj-resume"(){ const g = lsGet("mr.pjcur", null); if(!g || !g.round) return; S.pjg = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; if(g.sala && !(SALA.role === "host" && SALA.code === g.sala.code)) salaStart("host", g.sala.code, {key:g.sala.key}); go("pjduel"); },
+  "pj-resume"(){ const g = lsGet("mr.pjcur", null); if(!g || !Array.isArray(g.round) || !Array.isArray(g.duels)) return; if(!PJ_KIND[g.kind]) g.kind = "g"; S.pjg = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; if(g.sala && !(SALA.role === "host" && SALA.code === g.sala.code)) salaStart("host", g.sala.code, {key:g.sala.key}); go("pjduel"); },
   "pj-round-go"(){ closeSheet(); if(S.pjg && S.pjg.sala) pjSendDuel(); },
   "pj-pick"(el){ pjTap(+el.dataset.side); },
   "pj-undo"(){ pjUndo(); },
@@ -3413,6 +3438,26 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.inst
 window.addEventListener("appinstalled", () => { S.install = null; toast("movieRetos ya está en tu pantalla de inicio"); });
 
 /* ================= Hojas y avisos ================= */
+/* Lo que se abre encima (#layer: hojas y carteles de ronda) es un diálogo: el foco entra, el resto queda inerte y al cerrar vuelve */
+let LAYER_RET = null;
+new MutationObserver(() => {
+  const layer = $("#layer"), open = !!layer.firstElementChild, app = document.getElementById("app");
+  if(open){
+    if(!app.inert){ LAYER_RET = document.activeElement; app.inert = true; }
+    const dlg = layer.querySelector('[role="dialog"]');
+    if(dlg && !dlg.contains(document.activeElement)){
+      const h = dlg.querySelector("h2");
+      if(h && !dlg.hasAttribute("aria-label")){ h.id = h.id || "layer-t"; dlg.setAttribute("aria-labelledby", h.id); }
+      dlg.setAttribute("tabindex", "-1");
+      const first = dlg.querySelector(".btn.primary:not([disabled]), button:not([disabled])");
+      try{ (first || dlg).focus({preventScroll:true}); }catch(e){}
+    }
+  }else if(app.inert){
+    app.inert = false;
+    const r = LAYER_RET; LAYER_RET = null;
+    if(r && r.isConnected) try{ r.focus({preventScroll:true}); }catch(e){}
+  }
+}).observe(document.getElementById("layer"), {childList:true});
 function openSheet(html){
   // En el inicio recién abierto no hay ninguna entrada en el historial encima de la portada: se pone una para que «atrás» cierre la hoja
   if(S.view === "home" && !(history.state && history.state.mr)){ try{ history.pushState({mr:1, v:"home"}, "", navUrl("home")); }catch(e){} }
@@ -3427,9 +3472,12 @@ function closeSheet(){
 let toastT = null;
 function toast(msg, html){
   const old = document.querySelector(".toast"); if(old) old.remove();
-  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status");
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("aria-hidden", "true");
   if(html) t.innerHTML = msg; else t.textContent = msg;
   document.body.appendChild(t);
+  let live = document.getElementById("live");
+  if(!live){ live = document.createElement("div"); live.id = "live"; live.className = "sr-only"; live.setAttribute("aria-live", "polite"); document.body.appendChild(live); }
+  live.textContent = ""; setTimeout(() => { live.textContent = t.textContent; }, 50);
   clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2000);
 }
 
@@ -3448,7 +3496,6 @@ const A = {
   home(){ closeSheet(); go("home"); },
   go(el){ go(el.dataset.to); },
   resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
-  "bt-deck"(el){ S.setup.deck = toggleSeries(S.setup.deck, el.dataset.v); render(true); },
   quick(){ if(S.homeAud === "fam") A["bt-quick-fam"](); else A["bt-quick"](); },
   "home-aud"(el){ S.homeAud = el.dataset.v === "fam" ? "fam" : "normal"; render(true); },
   "bt-quick"(){ startBattle({deck:"all", theme:"normal", size:16, tickets:false, players:[]}); },
@@ -3523,19 +3570,7 @@ const A = {
     window.open(ig ? "https://www.instagram.com/direct/inbox/" : "https://www.tiktok.com/", "_blank", "noopener,noreferrer");
   },
   async "sh-more"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.share({title:"movieRetos", text:d.text, url:d.url}); }catch(e){} },
-  "share-game"(el){
-    const url = location.origin + "/";
-    if(el.dataset.g === "ne" && S.ne){
-      shareOut(`Cartelera en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url);
-    }else if(S.cr){
-      shareOut(`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url);
-    }
-  },
-  "share-champ-room"(){
-    const st = SALA.state; if(!st || !st.champ || !BY_ID[st.champ]) return;
-    const url = location.origin + "/";
-    shareOut(`Hemos votado la mejor película en movieRetos: ${BY_ID[st.champ].t}. ¿Cuál sería la tuya?`, url);
-  },
+
   install(){ const e = S.install; if(!e) return; S.install = null; e.prompt(); render(true); },
   "bt-size"(el){ S.setup.size = +el.dataset.v; render(true); },
   "bt-tickets"(){ S.setup.tickets = !S.setup.tickets; render(true); },
@@ -3563,7 +3598,6 @@ const A = {
   "rk-tab"(el){ S.rank.tab = el.dataset.v; render(true); },
   "rk-serie"(el){ S.rank.serie = el.dataset.v; render(true); },
   film(el){ openFilm(el.dataset.id); },
-  "cr-deck"(el){ S.crSetup.deck = toggleSeries(S.crSetup.deck, el.dataset.v); render(true); },
   "cr-time"(el){ S.crSetup.time = +el.dataset.v; render(true); },
   "cr-pen"(){ S.crSetup.penalty = !S.crSetup.penalty; render(true); },
   "cr-addp"(){ S.crSetup.players.push(""); render(true); const i = $("#cr-p" + (S.crSetup.players.length-1)); if(i) i.focus(); },
@@ -3639,7 +3673,6 @@ const A = {
       go("ne");
     }
   },
-  "ne-deck"(el){ S.neSetup.deck = toggleSeries(S.neSetup.deck, el.dataset.v); render(true); },
   "ne-rounds"(el){ S.neSetup.rounds = +el.dataset.v; render(true); },
   "ne-speed"(el){ S.neSetup.speed = +el.dataset.v; render(true); },
   "ne-addp"(){ S.neSetup.players.push(""); render(true); const i = $("#ne-p" + (S.neSetup.players.length-1)); if(i) i.focus(); },

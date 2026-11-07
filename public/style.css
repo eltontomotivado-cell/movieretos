@@ -1067,3 +1067,11 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
 /* Letras de tubo de neón dibujadas (N de Cartelera, ? del Reto) */
 .tube{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 6px var(--neon))}
 .reto-ico .tube{width:1.35em;height:1.35em}
+
+/* Accesibilidad */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Botones pequeños con área táctil de al menos 44 px (el dibujo no cambia: crece la zona que se puede tocar) */
+.chip-x,.pen,.tool,.hand-btn{position:relative}
+.chip-x::after,.pen::after,.tool::after,.hand-btn::after,.info-btn::after{content:"";position:absolute;inset:-7px}
+.chip-x::after{inset:-12px}
+.tool::after,.hand-btn::after{inset:-4px}

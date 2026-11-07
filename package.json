@@ -5,7 +5,9 @@
   "description": "movieRetos: el juego de películas para jugar en casa",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "check": "node tools/check.js",
+    "test": "node tools/check.js && node tools/test.js"
   },
   "devDependencies": {
     "wrangler": "^4.157.0"
