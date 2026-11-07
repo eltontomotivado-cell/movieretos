@@ -1,0 +1,127 @@
+// Comprobación rápida antes de publicar: sin dependencias, solo Node.
+//
+//   node tools/check.js
+//
+// La ejecuta wrangler antes de cada `wrangler deploy` y `wrangler dev` (build.command en wrangler.jsonc):
+// si algo falla, Cloudflare no publica y la web se queda en la versión anterior.
+// Mira que el código esté bien escrito, que los datos cuadren entre sí y que cada botón tenga su acción.
+// Los avisos (⚠) no paran la publicación; los errores (✗) sí.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { execFileSync } = require("child_process");
+
+const ROOT = path.join(__dirname, "..");
+const rd = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+const errors = [], warns = [];
+const fail = m => errors.push(m), warn = m => warns.push(m);
+
+// 1. Que el código se pueda leer (un error de sintaxis deja la web en blanco)
+for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/peliculas.js", "public/personajes.js", "src/worker.js", "tools/reto.js", "tools/add_series.js"]) {
+  if (!fs.existsSync(path.join(ROOT, f))) continue;
+  try { execFileSync(process.execPath, ["--check", path.join(ROOT, f)], { stdio: "pipe" }); }
+  catch (e) { fail(`${f}: error de sintaxis\n    ${String(e.stderr || e.message).split("\n").slice(0, 4).join("\n    ")}`); }
+}
+for (const f of ["public/fichas.json", "public/reto.json", "public/manifest.webmanifest"]) {
+  try { JSON.parse(rd(f)); } catch (e) { fail(`${f}: JSON no válido (${e.message})`); }
+}
+
+// 2. Películas
+const app = rd("public/app.js"), worker = rd("src/worker.js");
+let P = [], RET = [], NUC = [];
+try {
+  const ctx = {};
+  vm.runInNewContext(rd("public/peliculas.js") + `;this.P = PELICULAS; this.R = typeof RETIRADAS !== "undefined" ? RETIRADAS : []; this.N = typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : [];`, ctx);
+  P = ctx.P; RET = ctx.R; NUC = ctx.N;
+} catch (e) { fail("public/peliculas.js no se puede cargar: " + e.message); }
+const TAGS = new Set(["fam", "ani", "com", "acc", "mie", "rom", "cf", "dra", "his", "cri", "mus"]);
+const seriesApp = new Set(((app.match(/const SERIES = \{([^}]*)\}/) || [])[1] || "").match(/"?([a-z]{2})"?\s*:/g)?.map(x => x.replace(/["\s:]/g, "")) || []);
+const filmRe = (worker.match(/const FILM_RE = \/\^\(([a-z|]+)\)/) || [])[1];
+const seriesWorker = new Set((filmRe || "").split("|"));
+if (!seriesApp.size) fail("app.js: no encuentro SERIES");
+if (!seriesWorker.size) fail("worker.js: no encuentro FILM_RE");
+const ids = new Set(), titles = new Map();
+for (const r of P) {
+  const [s, n, t, y, d, o, tags] = r;
+  const id = s + String(n).padStart(3, "0");
+  if (ids.has(id)) fail(`película repetida: ${id}`);
+  ids.add(id);
+  if (!seriesApp.has(s)) fail(`${id}: la serie «${s}» no está en SERIES (app.js)`);
+  if (!seriesWorker.has(s)) fail(`${id}: la serie «${s}» no está en FILM_RE (worker.js): sus votos no contarían`);
+  if (!(Number.isInteger(n) && n >= 1 && n <= 128)) fail(`${id}: número fuera de 1–128`);
+  if (typeof t !== "string" || !t.trim()) fail(`${id}: sin título`);
+  if (!(Number.isInteger(y) && y >= 1890 && y <= 2035)) fail(`${id}: año raro (${y})`);
+  if (typeof d !== "string" || !d.trim()) fail(`${id}: sin dirección`);
+  if (!(Number.isInteger(o) && o >= 0 && o <= 15)) fail(`${id}: número de Óscar raro (${o})`);
+  const tg = String(tags || "").split("+").filter(Boolean);
+  if (!tg.length || tg.length > 3 || tg.some(x => !TAGS.has(x))) fail(`${id}: temáticas no válidas («${tags}»)`);
+  const k = String(t).toLowerCase() + "|" + y;
+  if (titles.has(k)) fail(`${id}: mismo título y año que ${titles.get(k)}`);
+  titles.set(k, id);
+}
+for (const id of RET) if (!ids.has(id)) fail(`RETIRADAS: ${id} no existe`);
+for (const id of NUC) if (!ids.has(id)) fail(`NUCLEO_EXTRA: ${id} no existe`);
+
+// 3. Fichas y calendario del Reto
+let F = {}; try { F = JSON.parse(rd("public/fichas.json")); } catch (e) {}
+const retired = new Set(RET);
+for (const id of ids) {
+  const x = F[id];
+  if (!x) { if (!retired.has(id)) warn(`${id}: sin ficha «De qué va»`); continue; }
+  if (typeof x.d !== "string" || !x.d.trim()) fail(`fichas.json ${id}: falta la descripción`);
+}
+for (const id of Object.keys(F)) if (!ids.has(id)) warn(`fichas.json: ${id} no es ninguna película`);
+try {
+  const R = JSON.parse(rd("public/reto.json"));
+  const day = new Date().toISOString().slice(0, 10);
+  const start = Date.parse(R.start + "T00:00:00Z"), today = Date.parse(day + "T00:00:00Z");
+  const from = Math.max(0, Math.round((today - start) / 864e5));
+  (R.neon || []).forEach((id, i) => { if (!ids.has(id)) fail(`reto.json: el día ${i} pide ${id}, que no existe`); else if (i >= from && retired.has(id)) warn(`reto.json: el día ${i} sale ${id}, que está retirada`); });
+  (R.duel || []).forEach((d, i) => { if (!Array.isArray(d) || !ids.has(d[0]) || !ids.has(d[1])) fail(`reto.json: el duelo del día ${i} no es válido`); });
+  if ((R.neon || []).length - from < 30) warn(`reto.json: quedan menos de 30 días de retos (ejecuta node tools/reto.js)`);
+} catch (e) { fail("public/reto.json: " + e.message); }
+
+// 4. Personajes: ids únicos y retratos que existen
+try {
+  const ctx = {};
+  vm.runInNewContext(rd("public/personajes.js") + ";this.L = PERSONAJES;", ctx);
+  const seen = new Set();
+  for (const r of ctx.L) {
+    const id = r[0];
+    if (!/^p[sacthi]\d{3}$/.test(id)) fail(`personajes.js: id no válido ${id}`);
+    if (seen.has(id)) fail(`personajes.js: ${id} repetido`);
+    seen.add(id);
+    if (r[8] && !fs.existsSync(path.join(ROOT, "public/pj", id + ".webp"))) fail(`personajes.js: ${id} dice tener retrato y no está public/pj/${id}.webp`);
+    if (id[1] === "i" && r[7]) fail(`personajes.js: ${id} es infantil y sale en Matar, besar o casar`);
+  }
+} catch (e) { fail("public/personajes.js no se puede cargar: " + e.message); }
+
+// 5. Service worker: lo que guarda al instalarse tiene que existir (si falta uno, no se instala nunca)
+const sw = rd("public/sw.js");
+const core = ((sw.match(/const CORE = \[([\s\S]*?)\]/) || [])[1] || "").match(/"([^"]+)"/g) || [];
+for (const q of core) {
+  const u = q.slice(1, -1);
+  const f = u === "/" ? "public/index.html" : "public" + u;
+  if (!fs.existsSync(path.join(ROOT, f))) fail(`sw.js: CORE pide ${u} y no existe`);
+}
+if (!/const CACHE = "movieretos-v\d+"/.test(sw)) fail("sw.js: no encuentro el número de CACHE");
+
+// 6. Cada botón con data-act tiene su acción (los que se montan con variables no se pueden comprobar aquí)
+const handlers = new Set([...app.matchAll(/^\s{2}(?:async\s+)?"?([a-z][\w-]*)"?\s*\(/gm)].map(m => m[1]));
+const acts = new Set([...app.matchAll(/data-act="([a-z][\w-]*)"/g)].map(m => m[1]));
+for (const a of acts) if (!handlers.has(a)) fail(`app.js: el botón data-act="${a}" no tiene acción`);
+
+// 7. Aviso: si ha cambiado el código o los datos y no el número de CACHE (solo si hay historial de git)
+try {
+  const changed = execFileSync("git", ["diff", "--name-only", "HEAD~1", "HEAD"], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\n");
+  const big = changed.some(f => ["public/app.js", "public/style.css", "public/peliculas.js"].includes(f));
+  if (big && !changed.includes("public/sw.js")) warn("Has cambiado app.js, style.css o peliculas.js y no sw.js: ¿has subido el número de CACHE?");
+} catch (e) { /* sin historial (copia superficial): no se mira */ }
+
+for (const w of warns) console.log("⚠ " + w);
+if (errors.length) {
+  for (const e of errors) console.log("✗ " + e);
+  console.log(`\n✗ ${errors.length} ${errors.length === 1 ? "error" : "errores"}: no se publica.`);
+  process.exit(1);
+}
+console.log(`✓ Comprobado: ${ids.size} películas, ${acts.size} acciones, ${core.length} archivos del modo sin conexión${warns.length ? `, ${warns.length} ${warns.length === 1 ? "aviso" : "avisos"}` : ""}.`);

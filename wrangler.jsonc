@@ -4,6 +4,8 @@
   "name": "movieretos",
   "main": "src/worker.js",
   "compatibility_date": "2026-09-01",
+  // Antes de publicar (y al arrancar wrangler dev) se comprueban código y datos: si algo falla, no se publica
+  "build": { "command": "node tools/check.js", "watch_dir": "src" },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
