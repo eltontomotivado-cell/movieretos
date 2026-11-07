@@ -107,7 +107,15 @@ async function route(request, env, ctx) {
     if (request.method === "GET" && url.pathname.startsWith("/api/film/")) {
       const id = url.pathname.slice("/api/film/".length);
       if (!isFilm(id)) return json({ error: "Película desconocida" }, 404);
-      return stub.fetch("https://do/film?id=" + id);
+      // Caché de 60 s en el borde: abrir muchas fichas no gasta lecturas de la base de datos
+      const cache = caches.default;
+      const key = new Request(url.origin + "/api/film/" + id, { method: "GET" });
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = await stub.fetch("https://do/film?id=" + id);
+      const out = new Response(res.body, res);
+      if (res.ok) { out.headers.set("cache-control", "public, max-age=60"); ctx.waitUntil(cache.put(key, out.clone())); }
+      return out;
     }
     // Salas para votar cada uno con su móvil: /api/sala/ABCD/ws (WebSocket)
     const sala = /^\/api\/sala\/([A-Z]{4})\/ws$/.exec(url.pathname);
@@ -128,11 +136,11 @@ async function route(request, env, ctx) {
       return out;
     }
     if (request.method === "POST" && url.pathname === "/api/reto") {
-      const body = await request.text();
-      if (body.length > 1024) return json({ error: "Demasiado grande" }, 413);
+      const body = await readBody(request, 1024);
+      if (body === null) return json({ error: "Demasiado grande" }, 413);
       let day = "";
       try { day = String(JSON.parse(body).day || ""); } catch {}
-      const ip = request.headers.get("cf-connecting-ip") || "0";
+      const ip = ipKey(request.headers.get("cf-connecting-ip"));
       const ipHash = await sha256(ip + "|movieretos");
       const res = await stub.fetch("https://do/reto", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
       if (res.ok && DAY_RE.test(day)) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/reto/" + day, { method: "GET" })));
@@ -151,21 +159,19 @@ async function route(request, env, ctx) {
       return out;
     }
     if (request.method === "POST" && (url.pathname === "/api/pj/torneo" || url.pathname === "/api/pj/mbc")) {
-      const body = await request.text();
-      if (body.length > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
-      const ip = request.headers.get("cf-connecting-ip") || "0";
+      const body = await readBody(request, MAX_BODY);
+      if (body === null) return json({ error: "Demasiado grande" }, 413);
+      const ip = ipKey(request.headers.get("cf-connecting-ip"));
       const ipHash = await sha256(ip + "|movieretos");
       const res = await stub.fetch("https://do" + url.pathname.slice(4), { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
       if (res.ok) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/pj", { method: "GET" })));
       return res;
     }
     if (request.method === "POST" && url.pathname === "/api/torneo") {
-      const len = +(request.headers.get("content-length") || 0);
-      if (len > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
-      const body = await request.text();
-      if (body.length > MAX_BODY) return json({ error: "Demasiado grande" }, 413);
+      const body = await readBody(request, MAX_BODY);
+      if (body === null) return json({ error: "Demasiado grande" }, 413);
       // Para limitar abusos se usa un resumen de la IP; la IP en sí no se guarda.
-      const ip = request.headers.get("cf-connecting-ip") || "0";
+      const ip = ipKey(request.headers.get("cf-connecting-ip"));
       const ipHash = await sha256(ip + "|movieretos");
       const res = await stub.fetch("https://do/torneo", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
       // Un voto nuevo: se borra la copia del ranking en caché para que se vea al momento.
@@ -173,6 +179,34 @@ async function route(request, env, ctx) {
       return res;
     }
     return json({ error: "No encontrado" }, 404);
+}
+
+// Para los límites por conexión: en IPv6 cada casa tiene un bloque /64 entero, así que se cuenta el bloque y no la dirección
+function ipKey(ip) {
+  ip = String(ip || "0");
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const full = tail === undefined ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill("0"), t);
+  return full.slice(0, 4).map(x => x.toLowerCase()).join(":") + "::/64";
+}
+// Lee el cuerpo de una petición sin pasar de «max» bytes (aunque no diga su tamaño): si se pasa, null
+async function readBody(request, max) {
+  const len = +(request.headers.get("content-length") || 0);
+  if (len > max) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader(), chunks = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { try { await reader.cancel(); } catch (e) {} return null; }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(n); let o = 0;
+  for (const c of chunks) { buf.set(c, o); o += c.byteLength; }
+  return new TextDecoder().decode(buf);
 }
 
 async function sha256(text) {
@@ -228,6 +262,7 @@ export class RankingStore extends DurableObject {
       CREATE TABLE IF NOT EXISTS stats (id TEXT PRIMARY KEY, elo REAL, w INTEGER, l INTEGER, titles INTEGER, finals INTEGER);
       CREATE TABLE IF NOT EXISTS pairs (w TEXT NOT NULL, l TEXT NOT NULL, c INTEGER NOT NULL, PRIMARY KEY (w, l));
       CREATE INDEX IF NOT EXISTS pairs_l ON pairs(l, c);
+      CREATE INDEX IF NOT EXISTS pairs_w ON pairs(w, c);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS reto (day TEXT NOT NULL, kind TEXT NOT NULL, val INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, val));
       CREATE TABLE IF NOT EXISTS reto_who (day TEXT NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, val INTEGER NOT NULL, PRIMARY KEY (day, kind, who));
@@ -287,12 +322,32 @@ export class RankingStore extends DurableObject {
     const arr = [...this.stats.values()].filter(s => s.w + s.l > 0).sort((a, b) => b.elo - a.elo || b.w - a.w);
     return arr.findIndex(s => s.id === id);
   }
+  // Por hora y por conexión: como mucho 600 duelos nuevos y 30 torneos nuevos (una batalla de 512 jugada sin conexión cabe).
+  // Sin esto, un solo envío con un cuadro inventado de 511 duelos movería el ranking de golpe.
+  overBudget(ip, duels, isNew) {
+    const now = Date.now();
+    if (!this.budget) this.budget = new Map();
+    let b = this.budget.get(ip);
+    if (!b || now - b.t > 3600000) { b = { t: now, d: 0, n: 0 }; this.budget.set(ip, b); }
+    if (b.d + duels > 600 || (isNew && b.n + 1 > 30)) return true;
+    b.d += duels; if (isNew) b.n++;
+    if (this.budget.size > 5000) for (const [k, v] of this.budget) if (now - v.t > 3600000) this.budget.delete(k);
+    return false;
+  }
+  // Reto: como mucho 20 resultados por tipo, día y conexión (el «who» lo pone el móvil y se podría inventar)
+  retoCapped(ip, day, kind) {
+    if (!this.retoIp) this.retoIp = new Map();
+    const k = ip + "|" + day + "|" + kind, n = (this.retoIp.get(k) || 0) + 1;
+    if (this.retoIp.size > 20000) this.retoIp.clear();
+    this.retoIp.set(k, n);
+    return n > 20;
+  }
   rateLimited(ip) {
     const now = Date.now();
     const list = (this.hits.get(ip) || []).filter(t => now - t < 60000);
     list.push(now);
     this.hits.set(ip, list);
-    if (this.hits.size > 5000) this.hits.clear();
+    if (this.hits.size > 5000) for (const [k, v] of this.hits) if (!v.length || now - v[v.length - 1] > 60000) this.hits.delete(k);
     return list.length > 40; // más de 40 votos por minuto desde la misma conexión: sospechoso
   }
 
@@ -359,6 +414,7 @@ export class RankingStore extends DurableObject {
     else if (kind === "neon") { if (!Number.isInteger(val) || val < 0 || val > 60) return json({ error: "Puntos no válidos" }, 422); }
     else return json({ error: "Tipo no válido" }, 422);
     const dup = [...this.sql.exec("SELECT val FROM reto_who WHERE day = ? AND kind = ? AND who = ?", day, kind, who)][0];
+    if (!dup && this.retoCapped(ip, day, kind)) return json({ error: "Demasiados resultados desde esta conexión" }, 429);
     if (!dup) {
       this.sql.exec("INSERT INTO reto_who (day, kind, who, val) VALUES (?,?,?,?)", day, kind, who, val);
       this.sql.exec("INSERT INTO reto (day, kind, val, n) VALUES (?,?,?,1) ON CONFLICT(day, kind, val) DO UPDATE SET n = n + 1", day, kind, val);
@@ -403,6 +459,7 @@ export class RankingStore extends DurableObject {
     const old = [...this.sql.exec("SELECT idx, w, l, k FROM pj_duelos WHERE torneo = ? ORDER BY idx", id)];
     let common = 0;
     while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
+    if (this.overBudget(ip, duels.length - common, !row)) return json({ error: "Demasiados votos en poco tiempo. Sigue dentro de un rato." }, 429);
     const touched = new Map();
     const touch = s => touched.set(s.id, s);
     if (row && row.done && row.champ) { const c = this.pjS(kind, row.champ); c.titles--; touch(c); }
@@ -479,6 +536,7 @@ export class RankingStore extends DurableObject {
     const old = [...this.sql.exec("SELECT idx, w, l, k FROM duelos WHERE torneo = ? ORDER BY idx", id)];
     let common = 0;
     while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
+    if (this.overBudget(ip, duels.length - common, !row)) return json({ error: "Demasiados votos en poco tiempo. Sigue dentro de un rato." }, 429);
 
     const lastWinner = duels.length ? duels[duels.length - 1].split(">")[0] : null;
     const before = lastWinner ? this.eloPos(lastWinner) : -1;
@@ -556,10 +614,12 @@ export class Sala extends DurableObject {
       if (typeof this.st.hostName !== "string") this.st.hostName = "";
     });
     // Creativo: los trazos del dibujo del turno actual solo viven en memoria
-    this.strokes = []; this.strokesId = null; this.lastGuess = new Map(); this.lastAct = new Map(); this.priv = null;
+    this.strokes = []; this.strokesId = null; this.strokePts = 0; this.lastGuess = new Map(); this.lastAct = new Map(); this.priv = null;
+    this.rate = new WeakMap(); // mensajes por conexión, solo en memoria
   }
 
   async fetch(request) {
+    if (this.ctx.getWebSockets().length >= 40) return new Response("Sala llena", { status: 429 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -663,6 +723,37 @@ export class Sala extends DurableObject {
     return !!t && Array.isArray(v) && v.length === 3 && new Set(v).size === 3 && v.every(id => t.includes(id));
   }
 
+  // Trazos de la pizarra: solo los campos que usa el dibujo, con números acotados; el registro (para quien entra tarde)
+  // tiene un tope de puntos y se vacía al borrar la pizarra
+  keepStrokes(list) {
+    const st = this.st, out = [];
+    if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; this.strokePts = 0; }
+    const num = v => (typeof v === "number" && Number.isFinite(v)) ? Math.max(-0.2, Math.min(1.2, Math.round(v * 1000) / 1000)) : null;
+    for (const e of list) {
+      if (!e || typeof e !== "object") continue;
+      const id = Math.floor(+e.id);
+      let c = null;
+      if (e.t === "s") {
+        const x = num(e.x), y = num(e.y), col = e.c === "erase" ? "erase" : (typeof e.c === "string" && /^#[0-9a-fA-F]{3,8}$/.test(e.c) ? e.c : null);
+        if (x === null || y === null || !col || !(id >= 0 && id < 1e6)) continue;
+        c = { t: "s", id, c: col, w: Math.max(0.002, Math.min(0.1, +e.w || 0.016)), x, y };
+      } else if (e.t === "p") {
+        if (!Array.isArray(e.p) || !e.p.length || e.p.length > 64 || !(id >= 0 && id < 1e6)) continue;
+        const p = [];
+        for (const q of e.p) { if (!Array.isArray(q)) { p.length = 0; break; } const x = num(q[0]), y = num(q[1]); if (x === null || y === null) { p.length = 0; break; } p.push([x, y]); }
+        if (!p.length) continue;
+        c = { t: "p", id, p };
+      } else if (e.t === "e") { if (!(id >= 0 && id < 1e6)) continue; c = { t: "e", id }; }
+      else if (e.t === "u") c = { t: "u" };
+      else if (e.t === "x") { c = { t: "x" }; this.strokes = []; this.strokePts = 0; out.push(c); continue; }
+      else continue;
+      out.push(c);
+      const pts = c.t === "p" ? c.p.length : 1;
+      if (this.strokePts + pts <= 60000) { this.strokes.push(c); this.strokePts += pts; }
+    }
+    return out;
+  }
+
   // Mensaje privado para quien representa (su carta y su dado). Solo en memoria.
   sendPriv(only) {
     if (!this.priv) return;
@@ -688,15 +779,26 @@ export class Sala extends DurableObject {
     const err = (e, close) => { try { ws.send(JSON.stringify({ t: "error", e })); if (close) ws.close(4000, e); } catch (x) {} };
 
     if (m.t === "ping") { try { ws.send('{"t":"pong"}'); } catch (e) {} return; }
+    // Ritmo por conexión: los trazos llegan en tandas cada 50 ms y van aparte. El resto, como mucho 60 cada 5 s;
+    // lo que pase se ignora y, si alguien manda el triple, se le corta (cada mensaje gasta del cupo diario gratuito).
+    {
+      const now = Date.now();
+      let r = this.rate.get(ws);
+      if (!r || now - r.t > 5000) { r = { t: now, n: 0, s: 0 }; this.rate.set(ws, r); }
+      if (m.t === "stroke") { if (++r.s > 250) return; }
+      else if (++r.n > 60) { if (r.n > 180) { try { ws.close(1008, "demasiados"); } catch (e) {} } return; }
+    }
 
     if (m.t === "hello") {
+      let changed = false;
       if (m.role === "host") {
         const key = String(m.key || "");
         if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) return err("clave", true);
         const h = await sha256(key);
         if (st.hostHash && st.hostHash !== h) return err("ocupada", true);
-        st.hostHash = h;
         const hn = cleanName(m.name);
+        if (st.hostHash !== h || (hn && hn !== st.hostName)) changed = true;
+        st.hostHash = h;
         if (hn) st.hostName = hn;
         ws.serializeAttachment({ role: "host" });
       } else {
@@ -708,10 +810,12 @@ export class Sala extends DurableObject {
         // Un nombre, una persona: no se puede entrar dos veces con el mismo nombre desde otro móvil o navegador
         const low = name.toLowerCase();
         if (low === (st.hostName || "").toLowerCase() || this.connectedPlayers().some(o => o !== pid && (st.names[o] || "").toLowerCase() === low)) return err("nombre", true);
+        if (st.names[pid] !== name) changed = true;
         st.names[pid] = name;
         ws.serializeAttachment({ role: "player", pid });
       }
-      await this.save(); this.broadcast();
+      if (changed) await this.save();
+      this.broadcast();
       // Quien entra a mitad de un dibujo lo recibe entero
       if ((m.role !== "host" || st.cr?.remote) && st.mode === "cr" && st.cr && this.strokesId === st.cr.id && this.strokes.length) {
         try { ws.send(JSON.stringify({ t: "strokes", id: this.strokesId, ev: this.strokes })); } catch (e) {}
@@ -724,9 +828,8 @@ export class Sala extends DurableObject {
       // Creativo: trazos del dibujo, en directo a todos los jugadores (sin guardar en disco)
       if (m.t === "stroke") {
         if (st.mode !== "cr" || !st.cr || m.id !== st.cr.id || !Array.isArray(m.ev) || m.ev.length > 300) return;
-        const ev = m.ev.filter(e => e && typeof e === "object" && ["s", "p", "e", "u", "x"].includes(e.t));
-        if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
-        if (this.strokes.length < 40000) this.strokes.push(...ev);
+        const ev = this.keepStrokes(m.ev);
+        if (!ev.length) return;
         this.sendTo(a => a.role === "player", { t: "stroke", id: m.id, ev });
         return;
       }
@@ -746,7 +849,15 @@ export class Sala extends DurableObject {
       if (m.t === "cr" && m.cr && typeof m.cr === "object") {
         const c = m.cr;
         st.mode = "cr"; st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = ""; st.mbc = null; st.mres = null;
-        st.roster = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : (st.roster || []);
+        const oldR = st.roster || [], newR = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : oldR;
+        // Si la lista cambia (alguien se quita o se renombra), cada móvil sigue con su nombre y no con su posición
+        if (oldR.join("\n") !== newR.join("\n")) {
+          for (const [p, j] of Object.entries(st.who)) {
+            const k = newR.findIndex(n => n.toLowerCase() === String(oldR[j] || "").toLowerCase());
+            if (k < 0) delete st.who[p]; else st.who[p] = k;
+          }
+        }
+        st.roster = newR;
         st.cr = {
           id: String(c.id || "").slice(0, 32), turn: Number.isInteger(c.turn) ? c.turn : 0, name: cleanName(c.name),
           face: String(c.face || "").slice(0, 12), phase: ["wait", "pass", "card", "play", "ready", "end"].includes(c.phase) ? c.phase : "pass",
@@ -783,7 +894,7 @@ export class Sala extends DurableObject {
         st.hand = [0, 1].map(i => Math.max(0, Math.min(99, Math.floor(+m.v[i] || 0))));
       } else if (m.t === "hname") {
         const hn = cleanName(m.name);
-        if (!hn) return;
+        if (!hn || hn === st.hostName) return;
         st.hostName = hn;
       } else if (m.t === "hostvote") {
         if (!st.open || !st.duel || m.id !== st.duel.id || (m.c !== 0 && m.c !== 1)) return;
@@ -816,7 +927,16 @@ export class Sala extends DurableObject {
     // Creativo: cada jugador dice quién es de la lista y escribe sus respuestas
     if (att.role === "player" && m.t === "who") {
       const i = Math.floor(+m.i);
-      if (!(i >= 0 && i < (st.roster || []).length)) return;
+      if (!(att.pid in st.names) || !(i >= 0 && i < (st.roster || []).length)) return;
+      if (st.cr && Number.isInteger(st.cr.hi) && i === st.cr.hi) return; // el anfitrión juega en la pantalla principal
+      // Un nombre, un móvil: si otro móvil conectado ya lo tiene, no; si era de alguien que se fue, se libera
+      const on = new Set(this.connectedPlayers());
+      for (const [p, j] of Object.entries(st.who)) {
+        if (j !== i || p === att.pid) continue;
+        if (on.has(p)) return err("cogido");
+        delete st.who[p];
+      }
+      if (st.who[att.pid] === i) { this.sendPriv(ws); return; }
       st.who[att.pid] = i;
       await this.save(); this.broadcast(); this.sendPriv(ws); return;
     }
@@ -831,9 +951,8 @@ export class Sala extends DurableObject {
     }
     if (att.role === "player" && m.t === "stroke") {
       if (st.mode !== "cr" || !st.cr || st.who[att.pid] !== st.cr.turn || m.id !== st.cr.id || !Array.isArray(m.ev) || m.ev.length > 300) return;
-      const ev = m.ev.filter(e => e && typeof e === "object" && ["s", "p", "e", "u", "x"].includes(e.t));
-      if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
-      if (this.strokes.length < 40000) this.strokes.push(...ev);
+      const ev = this.keepStrokes(m.ev);
+      if (!ev.length) return;
       this.sendTo(a => a.role === "host" || (a.role === "player" && a.pid !== att.pid), { t: "stroke", id: m.id, ev });
       return;
     }
@@ -866,6 +985,7 @@ export class Sala extends DurableObject {
       await this.save(true); this.broadcast(); return;
     }
     if (att.role === "player" && m.t === "leave") {
+      if (!(att.pid in st.names)) return;
       delete st.names[att.pid]; delete st.votes[att.pid]; delete st.who[att.pid];
       if (st.open && st.duel && !st.duel.mixed && this.allVoted()) this.closeVoting();
       if (st.open && st.mode === "mbc" && this.allVoted()) this.closeMbc();
