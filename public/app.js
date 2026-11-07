@@ -1247,6 +1247,10 @@ function crGuess(m){
 }
 /* Mano alzada: quien lo sabe pulsa ✋, lo dice en alto y quien representa lo valida. Si falla, ya no juega ese turno. */
 function handHostHTML(c){
+  // El anfitrión juega con las mismas reglas: también levanta la mano y puede quedar fuera del turno
+  if(!c.hand && c.phase === "play" && c.hi >= 0 && c.turn !== c.hi && c.players[c.hi]){
+    return (c.out || []).includes(c.hi) ? `<p class="hint hand-out">Has fallado: ya no juegas este turno.</p>` : `<button class="btn gold raise-btn" data-act="cr-hand-me">✋ ¡Yo lo sé!</button>`;
+  }
   if(!c.hand || !c.players[c.hand.ri]) return "";
   const judge = !crRemote(c) ? `<div class="btn-row"><button class="btn secondary" data-act="cr-hand-no">Ha fallado</button><button class="btn gold" data-act="cr-hand-ok">¡Correcta!</button></div>`
     : `<p class="hint">${esc(c.players[c.turn].n)} lo valida en su móvil.</p>`;
@@ -1267,6 +1271,7 @@ function crJudge(ok){
   if(c.time) c.end = Date.now() + left;
   sfx("wrong"); vibrate(60); toast(`${c.players[i].n} ha fallado y ya no juega este turno`);
   const elig = ((SALA.state && SALA.state.act) || []).filter(k => k !== c.turn);
+  if(c.hi >= 0 && c.hi !== c.turn) elig.push(c.hi);
   if(elig.length === c.players.length - 1 && elig.every(k => c.out.includes(k))){ A["cr-fail"](); return; }
   render(true);
 }
@@ -2808,6 +2813,7 @@ const A = {
   "pen-undo"(){ if(crBoard) crBoard.undo(); },
   "pen-clear"(){ if(crBoard) crBoard.clear(); },
   "cr-goal"(el){ S.crSetup.goal = +el.dataset.v; lsSet("mr.crsetup", S.crSetup); render(true); },
+  "cr-hand-me"(){ const c = S.cr; if(c && c.hi >= 0) crHand({ri:c.hi}); },
   "cr-hand-ok"(){ crJudge(true); },
   "cr-hand-no"(){ crJudge(false); },
   "p-hand"(){ const st = SALA.state; if(!st || !st.cr || st.cr.phase !== "play") return; salaSend({t:"hand", id:st.cr.id}); vibrate(20); },
