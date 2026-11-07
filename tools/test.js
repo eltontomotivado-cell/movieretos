@@ -44,6 +44,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await d.$(".hero-h"), "en el ordenador no sale el titular");
   });
 
+  await step("Cada juego con su fondo (y el inicio con el de siempre)", async () => {
+    const p = await mk("fondos");
+    const mode = () => p.evaluate(() => document.documentElement.dataset.mode || (document.documentElement.dataset.pj ? "pj" : ""));
+    await p.goto(BASE + "/"); await wait(600);
+    ok(await mode() === "", "el inicio no tiene el fondo de siempre");
+    for (const [to, m] of [["btsetup", "bt"], ["nesetup", "ne"], ["crsetup", "cr"]]) {
+      await p.click(`[data-act="go"][data-to="${to}"]`); await wait(300);
+      ok(await mode() === m, `${to} no tiene su fondo (${m})`);
+      await p.goBack(); await wait(300);
+    }
+    await p.goto(BASE + "/?reto"); await wait(800); ok(await mode() === "rt", "el Reto no tiene su fondo");
+    await p.goto(BASE + "/?personajes"); await wait(800); ok(await mode() === "pj", "Personajes no tiene su fondo");
+  });
+
   await step("«Atrás» con una hoja abierta en el inicio la cierra sin salir", async () => {
     const p = await mk("atras");
     await p.goto("about:blank"); await p.goto(BASE + "/"); await wait(700);
