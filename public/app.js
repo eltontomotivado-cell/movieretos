@@ -484,6 +484,7 @@ function go(view){
   const cf = document.getElementById("confetti"); if(cf) cf.remove();
   S.view = view;
   navSync(view);
+  if(view === "home" && UPD.ready){ UPD.ready = false; location.reload(); return; }
   keepAwake(view === "duel" || view === "cr" || view === "ne" || view === "pjduel" || view === "mbc");
   render();
 }
@@ -3694,7 +3695,24 @@ function start(){
   connectGlobal();
   retoFlush();
   if(Object.keys(PJQ).length) pjFlush();
-  if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  swSetup();
+}
+/* Versión nueva publicada: el service worker sirve la web guardada y baja la nueva por detrás. Cuando la nueva toma el mando,
+   la web se recarga sola si estás en el inicio y acabas de entrar; si no, al volver al inicio. Así no hay que abrirla dos veces.
+   Con la web abierta mucho rato (app instalada), mira si hay versión nueva cada vez que vuelve a primer plano. */
+const UPD = {ready:false, t0:Date.now()};
+function swSetup(){
+  if(!("serviceWorker" in navigator)) return;
+  const had = !!navigator.serviceWorker.controller;
+  let done = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if(!had || done) return;
+    if(S.view === "home" && !$("#layer").innerHTML && Date.now() - UPD.t0 < 15000){ done = true; location.reload(); }
+    else UPD.ready = true;
+  });
+  navigator.serviceWorker.register("/sw.js").then(reg => {
+    document.addEventListener("visibilitychange", () => { if(!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
 }
 start();
 })();

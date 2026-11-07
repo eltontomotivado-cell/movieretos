@@ -1,7 +1,7 @@
 // movieRetos · modo sin conexión.
 // Sirve la web desde la memoria del móvil y la actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v59";
+const CACHE = "movieretos-v60";
 const CORE = [
   "/",
   "/app.js",
@@ -15,7 +15,8 @@ const CORE = [
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
+  // «reload»: la versión nueva se baja de la red, nunca de la caché del navegador
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
