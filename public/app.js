@@ -3711,17 +3711,17 @@ function start(){
   if(Object.keys(PJQ).length) pjFlush();
   swSetup();
 }
-/* Versión nueva publicada: el service worker sirve la web guardada y baja la nueva por detrás. Cuando la nueva toma el mando,
-   la web se recarga sola si estás en el inicio y acabas de entrar; si no, al volver al inicio. Así no hay que abrirla dos veces.
-   Con la web abierta mucho rato (app instalada), mira si hay versión nueva cada vez que vuelve a primer plano. */
-const UPD = {ready:false, t0:Date.now()};
+/* Versión nueva publicada: cuando el service worker nuevo toma el mando, la web se recarga sola si estás en el inicio
+   (sin ninguna hoja abierta); si estás jugando, al volver al inicio. Con la web abierta mucho rato (pestaña o app instalada
+   que se reanuda sin recargar), mira si hay versión nueva cada vez que vuelve a primer plano. */
+const UPD = {ready:false};
 function swSetup(){
   if(!("serviceWorker" in navigator)) return;
   const had = !!navigator.serviceWorker.controller;
   let done = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if(!had || done) return;
-    if(S.view === "home" && !$("#layer").innerHTML && Date.now() - UPD.t0 < 15000){ done = true; location.reload(); }
+    if(S.view === "home" && !$("#layer").innerHTML){ done = true; location.reload(); }
     else UPD.ready = true;
   });
   navigator.serviceWorker.register("/sw.js").then(reg => {
