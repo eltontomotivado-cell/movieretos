@@ -497,9 +497,23 @@ window.addEventListener("popstate", () => {
   if(/^(pj|mbc)/.test(v) && v !== "pj"){ stay(); go("pj"); return; }
   if(v !== "home"){ clearInterval(crTimer); clearInterval(neTimer); go("home"); }
 });
+/* Personajes tiene su propio fondo («neón turquesa», elegido por Diego): también en el móvil de quien vota en una sala de personajes */
+function salaPjNow(){
+  const st = typeof SALA !== "undefined" && SALA.state;
+  if(!st || !st.host || (st.mode === "cr" && st.cr)) return false;
+  return !!((st.mode === "mbc" && st.mbc) || (st.champ && isPjId(st.champ)) || (st.duel && isPjId(st.duel.a)));
+}
+let THEME_C = "";
+function pjTheme(on){
+  const r = document.documentElement;
+  if(on) r.dataset.pj = "1"; else delete r.dataset.pj;
+  const c = on ? "#0a1416" : "#170b12";
+  if(c !== THEME_C){ THEME_C = c; const m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", c); }
+}
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
   document.body.dataset.view = S.view;
+  pjTheme(isPjView(S.view) || (S.view === "sala" && salaPjNow()));
   document.body.dataset.wide = isWide() ? "1" : "0";
   const main = $("#view");
   const scroll = soft ? main.scrollTop : 0;
