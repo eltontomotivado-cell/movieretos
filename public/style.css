@@ -425,7 +425,7 @@ noscript p{padding:24px;color:var(--texto)}
 .reto-in{display:contents}
 .reto-go{display:none}
 .reto-card.done{border-style:dashed;box-shadow:none;background:var(--sala-2)}
-.reto-ico{width:56px;height:56px;border-radius:12px;display:grid;place-items:center;background:#0c0508;border:2px solid var(--neon);font-family:var(--f-tube);font-size:30px;line-height:1;color:#ffe9d6;text-shadow:0 0 6px var(--neon),0 0 14px var(--neon);box-shadow:inset 0 0 10px #ff7a4566}
+.reto-ico{width:56px;height:56px;border-radius:12px;display:grid;place-items:center;background:#0c0508;border:2px solid var(--neon);font-family:var(--f-display);font-weight:800;font-size:30px;line-height:1;color:#ffe9d6;text-shadow:0 0 6px var(--neon),0 0 14px var(--neon);box-shadow:inset 0 0 10px #ff7a4566}
 .reto-card:not(.done) .reto-ico{animation:flick 4s 1.2s linear infinite}
 .reto-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .reto-txt small{font-family:var(--f-osd);font-size:16px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--osd)}
@@ -718,7 +718,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .tile.pjs .mode-ico{background:linear-gradient(135deg,#3fd0ad,var(--azul) 45%,#14574a);color:var(--tinta)}
 .tile.batalla .mode-ico{background:linear-gradient(135deg,var(--neon-btn),#a3122f);color:#fff}
 .tile.creativo .mode-ico{background:linear-gradient(135deg,var(--amarilla),#ff8a3d);color:#2a1300}
-.tile.neon .mode-ico{background:#0c0508;border:2px solid var(--neon);color:#ffe9d6;box-shadow:0 0 14px var(--neon),inset 0 0 10px #ff7a4566;font-family:var(--f-tube);font-size:22px;text-shadow:0 0 6px var(--neon)}
+.tile.neon .mode-ico{background:#0c0508;border:2px solid var(--neon);color:#ffe9d6;box-shadow:0 0 14px var(--neon),inset 0 0 10px #ff7a4566;font-family:var(--f-display);font-size:22px;text-shadow:0 0 6px var(--neon)}
 .reto-card{grid-template-columns:44px minmax(0,1fr) auto;gap:12px;padding:12px 14px}
 .reto-ico{width:44px;height:44px;font-size:22px}
 .reto-txt b{font-size:21px}
@@ -1063,3 +1063,7 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
   .t3:hover .t3-title{color:var(--neon)}
   .nav-rank:hover,.icon-btn.nav:hover{background:var(--sala-3)}
 }
+
+/* Letras de tubo de neón dibujadas (N de Cartelera, ? del Reto) */
+.tube{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 6px var(--neon))}
+.reto-ico .tube{width:1.35em;height:1.35em}

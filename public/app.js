@@ -264,8 +264,17 @@ setInterval(() => {
 }, 3200);
 
 /* ================= Fichas: de qué va y dato de videoclub ================= */
-let FICHAS = {};
-fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => { if(d && typeof d === "object") FICHAS = d; }).catch(() => {});
+/* Las fichas (casi 400 KB) no se bajan con la portada: se piden al salir de ella o, si te quedas en el inicio, un rato después.
+   Si llegan con un duelo o el reto en pantalla, se vuelve a pintar para que salgan. */
+let FICHAS = {}, fichasSt = 0; // 0 sin pedir · 1 pidiendo · 2 listas
+function needFichas(){
+  if(fichasSt) return; fichasSt = 1;
+  fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => {
+    if(!d || typeof d !== "object"){ fichasSt = 0; return; }
+    FICHAS = d; fichasSt = 2;
+    if((S.view === "duel" && !S.busy) || S.view === "reto") render(true);
+  }).catch(() => { fichasSt = 0; });
+}
 const fichaOf = id => { const x = FICHAS[id]; return x && typeof x.d === "string" ? x : null; };
 function fichaHTML(f){
   const x = fichaOf(f.id); if(!x) return "";
@@ -512,6 +521,7 @@ function pjTheme(on){
 }
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
+  if(S.view !== "home") needFichas();
   document.body.dataset.view = S.view;
   pjTheme(isPjView(S.view) || (S.view === "sala" && salaPjNow()));
   document.body.dataset.wide = isWide() ? "1" : "0";
@@ -532,6 +542,11 @@ function topBack(title, sub, act){
 const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const soundBtn = () => `<button class="icon-btn" data-act="sound" aria-label="${SOUND ? "Quitar el sonido" : "Poner el sonido"}" aria-pressed="${SOUND}">${SOUND ? SND_ON : SND_OFF}</button>`;
+/* Letras de tubo de neón dibujadas (la N de Cartelera y la ? del Reto): sin bajar una fuente entera para dos letras */
+const TUBE = {
+  N:'<svg class="tube" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19V5l10 14V5"/></svg>',
+  q:'<svg class="tube" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 8.4a3.5 3.5 0 1 1 5.1 3.1c-1.1.6-1.7 1.4-1.7 2.5v.6"/><path d="M12 18.6v.01"/></svg>'
+};
 const PJ_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="9.6" r="3.3"/><path d="M6.9 18.6c.8-2.9 2.8-4.4 5.1-4.4s4.3 1.5 5.1 4.4"/></svg>';
 /* En el móvil la barra solo lleva iconos (el logo grande va debajo); en el ordenador lleva el logo pequeño y los botones con su texto */
 VIEWS.home = {
@@ -583,7 +598,7 @@ VIEWS.home = {
       <div class="modes-box"><h2 class="sec">Elige cómo jugar</h2>
         <div class="modes">
           <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small></button>
-          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">N</span><b>Cartelera</b><small>Adivina el título</small></button>
+          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">${TUBE.N}</span><b>Cartelera</b><small>Adivina el título</small></button>
           <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small></button>
           <button class="tile pjs" data-act="go" data-to="pj"><span class="tile-new" aria-hidden="true">Nuevo</span><span class="mode-ico">${PJ_ICO}</span><b>Personajes</b><small>Héroes y villanos</small></button>
         </div>
@@ -1992,7 +2007,7 @@ function retoCardHTML(){
   /* En el ordenador la carta es un letrero con bombillas (se apagan cuando ya lo has hecho) y lleva el botón «Jugar el reto»; en el móvil, la fila de siempre */
   const go = done ? (r.vote == null ? "Votar el duelo" : "Ver el resultado") : (r && r.day === now.day && r.pos ? "Seguir el reto" : "Jugar el reto");
   return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto"><span class="reto-in">
-    <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : "?"}</span>
+    <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : TUBE.q}</span>
     <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
     <span class="chev">${I.chev}</span><span class="reto-go" aria-hidden="true">${go}${I.chev}</span>
   </span></button>`;
@@ -3714,6 +3729,8 @@ function start(){
   retoFlush();
   if(Object.keys(PJQ).length) pjFlush();
   swSetup();
+  // En el inicio, las fichas se piden cuando la portada ya está pintada y el móvil está libre
+  window.addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || (f => f()))(needFichas), 4000));
 }
 /* Versión nueva publicada: cuando el service worker nuevo toma el mando, la web se recarga sola si estás en el inicio
    (sin ninguna hoja abierta); si estás jugando, al volver al inicio. Con la web abierta mucho rato (pestaña o app instalada
