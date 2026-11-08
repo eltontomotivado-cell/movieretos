@@ -368,11 +368,15 @@ export class RankingStore extends DurableObject {
   getRanking() {
     const champs = [...this.sql.exec("SELECT champ, size, deck, upd FROM torneos WHERE done = 1 ORDER BY upd DESC LIMIT 10")]
       .map(r => [r.champ, r.size, r.deck, r.upd]);
+    // Cuántas personas han terminado hoy el Reto del día (para la tarjeta del inicio)
+    const rd = madridDay(0);
+    const rn = [...this.sql.exec("SELECT COALESCE(SUM(n), 0) AS n FROM reto WHERE day = ? AND kind = 'neon'", rd)][0];
     return json({
       v: 1, updated: this.updated, totals: this.totals,
       films: this.filmsArray(this.stats),
       day: { date: this.snapDate, films: this.snap },
       champs,
+      reto: { day: rd, n: rn ? +rn.n || 0 : 0 },
     });
   }
 

@@ -431,6 +431,10 @@ noscript p{padding:24px;color:var(--texto)}
 .reto-txt small{font-family:var(--f-osd);font-size:16px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--osd)}
 .reto-txt b{font-family:var(--f-display);font-weight:800;font-size:24px;line-height:1;text-transform:uppercase;letter-spacing:.02em}
 .reto-txt span{font-size:13px;color:var(--texto-2);text-wrap:pretty}
+.reto-card .reto-txt .fire{display:inline-flex;align-items:center;gap:3px;margin-left:10px;padding:3px 9px 3px 6px;border-radius:999px;vertical-align:-2px;background:#3d2208;box-shadow:inset 0 0 0 1px #f4b41a55;color:var(--oro);font-family:var(--f-ui);font-weight:800;font-size:14px;line-height:1;letter-spacing:0;text-transform:none;max-width:none}
+.reto-card .reto-txt .fire svg{width:15px;height:15px;filter:drop-shadow(0 0 3px #ff7a45)}
+.reto-card .reto-txt .fire.off{background:var(--sala-3);box-shadow:inset 0 0 0 1px var(--linea);color:var(--texto-2)}
+.reto-card .reto-txt .fire.off svg{filter:none;opacity:.6}
 .reto-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lives{display:flex;gap:3px;font-size:22px;line-height:1}
 .lives i{font-style:normal;color:var(--sala-3)}
@@ -733,7 +737,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .multi-txt .link{font-size:13px;margin-top:2px;min-height:28px}
 .multi .btn{height:46px;width:auto;padding:0 18px;font-size:15px}
 .t3{display:flex;flex-direction:column;width:100%;text-align:left}
-.t3-row{display:grid;grid-template-columns:30px auto minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid #3a2230}
+.t3-row{display:grid;grid-template-columns:30px auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #3a2230}
 .t3-row:nth-child(n+4){display:none}
 .t3-cov{display:block;width:30px;aspect-ratio:100/165;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px #000a,0 4px 8px #0008}
 .t3-cov svg{display:block;width:100%;height:100%}
@@ -746,6 +750,11 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .t3-row:nth-child(3) .t3-pos{color:#d08a52}
 .t3-title{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .t3-pts{font-family:var(--f-display);font-weight:800;font-size:21px;font-variant-numeric:tabular-nums;color:var(--texto-2)}
+.t3-row .mv{font-size:13px;min-width:28px;text-align:right}
+.t3-row .mv.new{font-size:11px}
+.t3-champ{display:flex;align-items:center;gap:8px;margin:2px 0 0;padding-top:10px;border-top:1px solid #3a2230;font-size:14px;line-height:1.35;color:var(--texto-2)}
+.t3-champ svg{flex:none;width:18px;height:18px;fill:var(--oro)}
+.t3-champ b{color:var(--texto);font-weight:700}
 
 /* ---------- Inicio en el ordenador: barra con logo y menú, primera pantalla con la acción y el reto, fila de cuatro modos ----------
    La jerarquía es la del móvil (un solo botón naranja lleno: Partida rápida); solo cambia la colocación. */

@@ -42,6 +42,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const d = await mk("ordenador", { viewport: { width: 1366, height: 768 } });
     await d.goto(BASE + "/"); await wait(900);
     ok(await d.$(".hero-h"), "en el ordenador no sale el titular");
+    // Racha del Reto: con dos días seguidos hasta ayer sale la llama apagada (todavía se puede perder)
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+    const ago = n => new Date(Date.parse(today + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
+    await d.evaluate(h => { localStorage.setItem("mr.retohist", JSON.stringify(h)); }, { [ago(1)]: { n: 1, p: 5, w: 1, l: 2 }, [ago(2)]: { n: 1, p: 4, w: 1, l: 1 } });
+    await d.reload(); await wait(900);
+    ok(await d.$(".reto-card .fire.off"), "no sale la racha en la tarjeta del Reto");
+    ok(/2 días seguidos|para no perder tu racha/.test(await text(d, ".reto-card")), "la tarjeta del Reto no habla de la racha");
   });
 
   await step("Cada juego con su fondo (y el inicio con el de siempre)", async () => {
