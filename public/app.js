@@ -198,13 +198,20 @@ function cintaData(f, noRec){
 }
 /* Tamaño del título de la cinta (en cqw): medido con la letra real, 87 de ancho y 46 de alto como mucho, hasta 16 */
 const cintaSize = t => fitTitle(t, 87, 46, 16);
+/* La cinta VHS de una película. Si cinta-vhs.js no ha llegado (un móvil con una portada antigua guardada, que no lo carga),
+   sale una cinta sencilla con sus colores y su título en vez de romper la pantalla */
+function cintaHTML(d){
+  if(typeof CintaVHS !== "undefined") return CintaVHS.html(d);
+  const p = d.paleta || [];
+  return `<div role="img" aria-label="${esc(d.titulo)}" style="display:flex;align-items:flex-end;width:100%;aspect-ratio:300/495;padding:8%;border-radius:4px;overflow:hidden;background:linear-gradient(180deg,#${p[1] || "4a3d5c"} 0 50%,#${p[2] || "6b5a80"} 50% 56%,#${p[0] || "1a1324"} 56%);color:#fff;font:900 14px/1 var(--f-display);text-transform:uppercase;overflow-wrap:anywhere">${esc(d.titulo)}</div>`;
+}
 /* noRec: sin la estrella de recomendada (mientras se vota) */
 function cardHTML(f, extra, noRec){
-  return `<div class="vhs cv s-${f.s} ${extra||""}">${CintaVHS.html(cintaData(f, noRec))}</div>`;
+  return `<div class="vhs cv s-${f.s} ${extra||""}">${cintaHTML(cintaData(f, noRec))}</div>`;
 }
 const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 /* La cinta en pequeño: tira del duelo en el móvil y miniaturas de la clasificación */
-function sleeveSVG(f, noRec){ return CintaVHS.html(cintaData(f, noRec)); }
+function sleeveSVG(f, noRec){ return cintaHTML(cintaData(f, noRec)); }
 /* Tira panorámica del duelo en vertical: estuche a la izquierda, título e información a la derecha */
 function stripHTML(f){
   const x = fichaOf(f.id);
@@ -222,7 +229,7 @@ function stripHTML(f){
 }
 /* Cinta de frente en la balda del inicio, como en los videoclubs (antes eran lomos de canto) */
 function tapeHTML(f){
-  return `<button class="tape" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}">${CintaVHS.html(cintaData(f))}</button>`;
+  return `<button class="tape" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}">${cintaHTML(cintaData(f))}</button>`;
 }
 
 /* ¿Falta alguna película? Correo con el asunto y una plantilla; al lado, copiar la dirección (en el navegador de Instagram o TikTok el enlace al correo a veces no abre nada) */
@@ -590,13 +597,29 @@ function render(soft){
     if(v.mount) v.mount();
   }catch(e){
     console.error(e);
+    if(healOnce()) return;
     $("#topbar").innerHTML = "";
     main.className = "";
+    const why = String((e && e.message) || e || "").slice(0, 140);
     main.innerHTML = `<section class="cr"><div class="cr-center"><p class="neon-hint">Algo ha fallado</p><h2 class="cr-big" style="font-size:34px">Esta pantalla no se ha podido abrir</h2>
-      <p class="cr-lead">Vuelve al inicio. Si vuelve a pasar con una partida guardada, bórrala y empieza otra.</p>
-      <button class="btn primary" data-act="home">Volver al inicio</button>${SAVED_OF[S.view] ? `<button class="link" data-act="reset-view" data-v="${S.view}">Borrar esta partida guardada</button>` : ""}</div></section>`;
+      <p class="cr-lead">Recarga la web. Si vuelve a pasar con una partida guardada, bórrala y empieza otra.</p>
+      <button class="btn primary" data-act="reload">Recargar la web</button>${S.view !== "home" ? `<button class="btn secondary" data-act="home">Volver al inicio</button>` : ""}${SAVED_OF[S.view] ? `<button class="link" data-act="reset-view" data-v="${S.view}">Borrar esta partida guardada</button>` : ""}
+      ${why ? `<p class="hint" style="margin-top:14px;opacity:.8">Detalle para avisar: ${esc(S.view)} · ${esc(why)}</p>` : ""}</div></section>`;
   }
   if(keep) focusBack(keep);
+}
+/* Si una pantalla falla, casi siempre es una mezcla de versiones: el modo sin conexión ha dado un archivo de la versión
+   anterior y otro de la nueva (pasa con la red lenta justo después de publicar). Se recarga sola una vez, como mucho
+   cada 2 minutos (mr.heal, solo mientras la pestaña está abierta), pidiendo antes al service worker que se actualice. */
+function healOnce(){
+  try{
+    if(Date.now() - (+sessionStorage.getItem("mr.heal") || 0) < 120000) return false;
+    sessionStorage.setItem("mr.heal", String(Date.now()));
+  }catch(e){ return false; }
+  const again = () => location.reload();
+  const sw = navigator.serviceWorker;
+  if(sw && sw.getRegistration) sw.getRegistration().then(r => r && r.update()).catch(() => {}).then(again); else again();
+  return true;
 }
 /* Las partidas guardadas de cada pantalla, para poder borrar una que esté rota */
 const SAVED_OF = {duel:"mr.current", champ:"mr.current", cr:"mr.cr", ne:"mr.ne", pjduel:"mr.pjcur", pjchamp:"mr.pjcur"};
@@ -1067,7 +1090,8 @@ async function champImage(g){
   const cw = 500, ch = 825, cx = (W - cw)/2, cy = 280;
   x.save(); x.shadowColor = "#f4b41a"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = "#dfe2e2"; x.fill(); x.restore();
   x.save(); rrect(x, cx, cy, cw, ch, 12); x.clip();
-  CintaVHS.pintar(x, cx, cy, cw, ch, {...cintaData(f), anillo:sc["--sc"] || null});
+  if(typeof CintaVHS !== "undefined") CintaVHS.pintar(x, cx, cy, cw, ch, {...cintaData(f), anillo:sc["--sc"] || null});
+  else{ const p = palHex(f); x.fillStyle = "#" + p[1]; x.fillRect(cx, cy, cw, ch); x.fillStyle = "#fff"; x.font = '900 64px "Big Shoulders Display", sans-serif'; x.fillText(f.t.toUpperCase().slice(0, 18), W/2, cy + ch - 60); }
   x.restore();
   x.strokeStyle = "#f4b41a"; x.lineWidth = 6; rrect(x, cx, cy, cw, ch, 12); x.stroke();
   // Texto final
@@ -3613,6 +3637,7 @@ document.addEventListener("visibilitychange", () => { if(document.visibilityStat
 /* ================= Acciones ================= */
 const A = {
   home(){ closeSheet(); go("home"); },
+  reload(){ location.reload(); },
   go(el){ go(el.dataset.to); },
   resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
   quick(){ if(S.homeAud === "fam") A["bt-quick-fam"](); else A["bt-quick"](); },
