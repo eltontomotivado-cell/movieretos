@@ -110,7 +110,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   await step("Bloqueo: sin servidor, el inicio avisa y explica, y /reparar no borra la copia", async () => {
     const ctx = await browser.newContext(PHONE);
-    await ctx.addInitScript(() => { try { localStorage.setItem("mr.seen", "true"); } catch (e) {} });
+    await ctx.addInitScript(() => {
+      try { localStorage.setItem("mr.seen", "true"); } catch (e) {}
+      // Para ver que la web pide al navegador que no borre su copia (navigator.storage.persist)
+      try { StorageManager.prototype.persisted = () => Promise.resolve(false); StorageManager.prototype.persist = () => { window.__persist = (window.__persist || 0) + 1; return Promise.resolve(true); }; } catch (e) {}
+    });
     const p = await ctx.newPage();
     p.on("pageerror", e => errs.push(`sin-servidor: ${e.message}`));
     await p.goto(BASE + "/"); await wait(3000); await p.reload(); await wait(1500);
@@ -119,6 +123,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.$(".netnote"), "el inicio no avisa de que no llega al servidor");
     await p.click('[data-act="net-why"]'); await wait(400);
     ok(/LaLiga/.test(await text(p, "#layer")), "«¿Por qué?» no explica el bloqueo");
+    ok(/pantalla de inicio/i.test(await text(p, "#layer")), "«¿Por qué?» no anima a instalar la web para la próxima vez");
+    ok(await p.evaluate(() => window.__persist > 0), "la web no pide al navegador que no borre su copia");
     await p.goto(BASE + "/reparar"); await wait(3500);
     ok(await p.$("#bloqueo:not([hidden])"), "/reparar no explica que no llega al servidor");
     ok(await p.evaluate(() => caches.keys().then(k => k.some(n => n.startsWith("movieretos")))), "/reparar ha borrado la copia sin servidor");
