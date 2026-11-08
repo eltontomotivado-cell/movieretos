@@ -569,7 +569,7 @@ function appTheme(){
   const r = document.documentElement;
   if(m === "pj") r.dataset.pj = "1"; else delete r.dataset.pj;
   if(m && m !== "pj") r.dataset.mode = m; else delete r.dataset.mode;
-  const c = MODE_C[m] || "#170b12";
+  const c = MODE_C[m] || "#1a1324";
   if(c !== THEME_C){ THEME_C = c; const t = document.querySelector('meta[name="theme-color"]'); if(t) t.setAttribute("content", c); }
 }
 function render(soft){
@@ -1052,7 +1052,7 @@ async function champImage(g){
   try{ await Promise.all(['900 80px "Big Shoulders Display"','400 40px "Courier Prime"','400 40px "VT323"','400 80px "Shrikhand"','700 40px "Figtree"'].map(q => document.fonts.load(q))); }catch(e){}
   const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const x = cv.getContext("2d");
-  const bg = x.createRadialGradient(W/2, -100, 50, W/2, 0, H); bg.addColorStop(0, "#4a1d30"); bg.addColorStop(.62, "#170b12"); bg.addColorStop(1, "#170b12");
+  const bg = x.createRadialGradient(W/2, -100, 50, W/2, 0, H); bg.addColorStop(0, "#37274d"); bg.addColorStop(.62, "#1a1324"); bg.addColorStop(1, "#1a1324");
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   x.textAlign = "center"; x.textBaseline = "alphabetic";
   // Logo: Shrikhand con sombra a dos tintas y las cinco franjas de las cintas
@@ -1071,9 +1071,9 @@ async function champImage(g){
   x.restore();
   x.strokeStyle = "#f4b41a"; x.lineWidth = 6; rrect(x, cx, cy, cw, ch, 12); x.stroke();
   // Texto final
-  x.textAlign = "center"; x.fillStyle = "#f8efe0"; x.font = '700 42px "Figtree", sans-serif';
+  x.textAlign = "center"; x.fillStyle = "#e8e2d7"; x.font = '700 42px "Figtree", sans-serif';
   x.fillText(`Ganó una batalla de ${g.size} películas`, W/2, cy + ch + 78);
-  x.fillStyle = "#c9b8b4"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
+  x.fillStyle = "#bdb7ca"; x.font = '400 36px "Figtree", sans-serif'; x.fillText("¿Cuál sería la tuya?", W/2, cy + ch + 128);
   x.fillStyle = "#a9e4c4"; x.font = '400 52px "VT323", monospace'; x.fillText("MOVIERETOS.COM", W/2, cy + ch + 196);
   return cv;
 }
