@@ -91,6 +91,7 @@ function minutes(size){ const m = Math.max(1, Math.round((size-1)*SECS_PER_DUEL/
 
 /* ================= Iconos ================= */
 const I = {
+  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/></svg>',
   flame:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 2c.7 3.4-1.3 5.3-3 7.2C8 11 7 12.8 7 15.1 7 18.4 9.3 21 12.2 21 15.2 21 17.5 18.6 17.5 15.4c0-2.4-1.1-4.4-2.7-6 .2 1.8-.4 3.2-1.6 3.8.6-3.9-.4-7.9-.6-11.2z"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -160,7 +161,6 @@ function paletteStyle(f){
   return `--cov:${p.bg};--ink:${p.ink};--sub:${p.ink};--hi:${p.hi};` + p.c.map((c, i) => `--c${i+1}:${c}`).join(";");
 }
 function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
-function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
 /* Tamaño del título (en % del ancho de la carta): se mide el texto con la tipografía real,
    así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
 let measureCtx = null; const emCache = {};
@@ -216,18 +216,27 @@ function stripHTML(f){
       ${hook ? `<span class="vs-hook">${esc(hook)}</span>` : ""}</div>
   </div>`;
 }
-function spineHTML(f){
-  return `<button class="spine ${decClass(f.y)} s-${f.s}" style="${paletteStyle(f)}" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}"><span class="sp-band"></span><span class="sp-t">${esc(f.t)}</span><span class="sp-n"></span></button>`;
+/* Cinta de frente en la balda del inicio, como en los videoclubs (antes eran lomos de canto) */
+function tapeHTML(f){
+  return `<button class="tape" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}">${CintaVHS.html(cintaData(f))}</button>`;
 }
 
+/* ¿Falta alguna película? Correo con el asunto y una plantilla; al lado, copiar la dirección (en el navegador de Instagram o TikTok el enlace al correo a veces no abre nada) */
+const MAIL = "hola@movieretos.com";
+const mailSuggest = () => `mailto:${MAIL}?subject=${encodeURIComponent("Sugerencia de película")}&body=${encodeURIComponent("Hola, echo de menos esta película en movieRetos:\n\nTítulo:\nAño:\n¿Por qué?:\n")}`;
+function suggestHTML(){
+  return `<div class="suggest"><span class="suggest-ico" aria-hidden="true">${I.mail}</span>
+    <span class="suggest-txt"><b>¿Falta alguna película?</b><span>Pídenosla en <a href="${mailSuggest()}">${MAIL}</a></span></span>
+    <button class="btn secondary suggest-cp" data-act="copy-mail" aria-label="Copiar la dirección ${MAIL}">Copiar</button></div>`;
+}
 /* Estantería del videoclub: se construye una vez y sigue corriendo entre pantallas */
 const SHELF_T0 = performance.now();
 let shelfEl = null;
 function getShelf(){
   if(!shelfEl){
     const ids = shuffle(FILMS.filter(f => !RETIRED.has(f.id)).map(f => f.id));
-    const rowA = ids.slice(0, 48);
-    const row = list => { const h = list.map(id => spineHTML(BY_ID[id])).join(""); return `<div class="shelf-row"><div class="track">${h}${h}</div></div>`; };
+    const rowA = ids.slice(0, 30);
+    const row = list => { const h = list.map(id => tapeHTML(BY_ID[id])).join(""); return `<div class="shelf-row"><div class="track">${h}${h}</div></div>`; };
     const wrap = document.createElement("div");
     wrap.className = "shelf"; wrap.setAttribute("aria-label", "Estantería de películas");
     wrap.innerHTML = row(rowA);
@@ -235,15 +244,15 @@ function getShelf(){
   }
   const t = (performance.now() - SHELF_T0)/1000;
   const tr = shelfEl.querySelectorAll(".track");
-  if(tr[0]) tr[0].style.animationDelay = (-(t % 120)) + "s";
+  if(tr[0]) tr[0].style.animationDelay = (-(t % 200)) + "s";
   if(tr[1]) tr[1].style.animationDelay = (-(t % 150)) + "s";
   return shelfEl;
 }
-/* De vez en cuando alguien «saca» una cinta. Una cada pocos segundos (antes salían dos a la vez y parecía un fallo de pantalla);
+/* De vez en cuando alguien «saca» una cinta de la balda. Una cada pocos segundos (antes salían dos a la vez y parecía un fallo de pantalla);
    en el ordenador no, ahí salen al pasar el ratón. */
 setInterval(() => {
   if(S.view !== "home" || !shelfEl || reduceMotion() || document.hidden || isWide()) return;
-  const sp = shelfEl.querySelectorAll(".spine:not(.out)");
+  const sp = shelfEl.querySelectorAll(".tape:not(.out)");
   if(!sp.length) return;
   const el = sp[rnd(sp.length)];
   el.classList.add("out");
@@ -714,6 +723,7 @@ VIEWS.home = {
         ${installHTML()}
         ${shareBarHTML("home")}
       </div>
+      ${suggestHTML()}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
       <p class="rewind">Rebobine antes de devolver</p>
@@ -1150,6 +1160,7 @@ VIEWS.champ = {
       <p class="saved" id="saved-line">${esc(savedLine())}</p>
       <button class="btn gold" data-act="share">Compartir mi campeona</button>
       ${shareBarHTML("champ", "O mándala directamente")}
+      <p class="suggest-line">¿Echaste de menos alguna película? Pídenosla en <a href="${mailSuggest()}">${MAIL}</a></p>
       <div class="btn-row"><button class="btn secondary" data-act="go" data-to="ranking">Clasificación</button><button class="btn primary" data-act="bt-again">Otra batalla</button></div>
       <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
     </section>`;
@@ -2178,7 +2189,6 @@ VIEWS.reto = {
 VIEWS.reglas = {
   top: () => topBack("Cómo se juega", "movieRetos"),
   body(){
-    const decs = [["dec-cl","Clásicos"],["dec-70","Años 70"],["dec-80","Años 80"],["dec-90","Años 90"],["dec-00","Años 2000"],["dec-10","Años 2010"],["dec-20","Años 2020"]];
     return `<section class="rules">
       <div><h2>Batalla</h2></div>
       <ol>
@@ -2215,8 +2225,7 @@ VIEWS.reglas = {
       <div class="die-faces">${FACES.map(f => `<div>${f.ico}<span><b>${esc(f.n)}</b><span>${esc(f.r)}</span></span></div>`).join("")}</div>
       <h3>La carta</h3>
       <p>Antes de jugar eliges el mazo: <strong>Normal</strong>, con las películas de siempre, o <strong>Infantil</strong>, con películas para jugar con niños. El torneo siempre es de 8, 16, 32 o más películas sacadas al azar, así que las rondas salen siempre exactas.</p>
-      <p>Cada carta lleva su número, el año, la dirección y los Óscar que ganó. La pegatina redonda tiene el color de su colección (azul, amarilla, verde y rosa son las de la baraja original; naranja, la Infantil; lila, la de Estrenos 2020–2026), y las franjas indican la década:</p>
-      <div class="legend">${decs.map(([c,n]) => `<div class="${c}">${n}</div>`).join("")}</div>
+      <p>Cada película es una cinta VHS con su número, la década, el año, la dirección y los Óscar que ganó. Los colores del cartel desenfocado y de las rayas salen del cartel de la película. El anillo de la pegatina Nº tiene el color de su colección (azul, amarilla, verde y rosa son las de la baraja original; naranja, la Infantil; lila, la de Estrenos 2020–2026).</p>
       <button class="btn primary" data-act="go" data-to="btsetup" style="margin-top:6px">Jugar una batalla</button>
     </section>`;
   }
@@ -3659,6 +3668,7 @@ const A = {
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn primary" data-act="sala-leave">Salir</button></div>`);
   },
   sound(){ SOUND = !SOUND; lsSet("mr.sound", SOUND); if(SOUND) sfx("point"); render(true); },
+  async "copy-mail"(){ try{ await navigator.clipboard.writeText(MAIL); toast("Dirección copiada: " + MAIL); }catch(e){ toast(MAIL); } },
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },

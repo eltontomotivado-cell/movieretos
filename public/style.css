@@ -83,6 +83,16 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .status i{width:8px;height:8px;border-radius:50%;background:var(--texto-3);display:block}
 .status.live i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .status.warn i{background:var(--amarilla)}
+/* ¿Falta alguna película? (inicio) */
+.suggest{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);border:1px dashed var(--linea);background:var(--sala-2)}
+.suggest-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--sala-3);color:var(--oro)}
+.suggest-ico svg{width:22px;height:22px}
+.suggest-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.suggest-txt b{font-family:var(--f-display);font-weight:800;font-size:20px;line-height:1.05;text-transform:uppercase}
+.suggest-txt span{font-size:14px;color:var(--texto-2);overflow-wrap:anywhere}
+.suggest a,.suggest-line a{color:var(--neon);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.btn.suggest-cp{flex:none;width:auto;min-height:44px;padding:0 14px;font-size:15px}
+.suggest-line{text-align:center;font-size:14px;color:var(--texto-2);text-wrap:balance;margin:2px 0 4px}
 .foot-links{display:flex;justify-content:center;gap:18px;padding-top:4px}
 .foot-links{flex-wrap:wrap;column-gap:16px;row-gap:6px}
 .foot-links button,.foot-links a{color:var(--texto-2);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -128,27 +138,19 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .t-dark{--cov:#150e10;--ink:#f8efe0;--sub:#c9b8b4}
 .t-cream{--cov:#efe4cb;--ink:#241018;--sub:#5d4d55}
 .s-az{--sc:var(--azul)} .s-am{--sc:var(--amarilla)} .s-ve{--sc:var(--verde)} .s-ro{--sc:var(--rosa)} .s-in{--sc:var(--naranja)} .s-nu{--sc:var(--lila)} .s-gr{--sc:var(--crema)} .s-es{--sc:var(--rojo)} .s-im{--sc:var(--lima)}
-.dec-cl{--c1:#efe0b9;--c2:#d4b273;--c3:#a98348;--c4:#77592f;--c5:#46331c}
-.dec-70{--c1:#f6c75a;--c2:#f0913c;--c3:#d8592b;--c4:#a83b25;--c5:#5e2a1e}
-.dec-80{--c1:#2ad0e6;--c2:#6c5cff;--c3:#c23bd4;--c4:#ff3ea5;--c5:#ff8a5b}
-.dec-90{--c1:#ffd23f;--c2:#ff8c42;--c3:#ff3c6f;--c4:#9a3fd6;--c5:#3b4fd8}
-.dec-00{--c1:#bfe6f5;--c2:#6fb5dd;--c3:#3a7dbb;--c4:#24508f;--c5:#9aa6b6}
-.dec-10{--c1:#ffc2a8;--c2:#ff7a63;--c3:#e04a6e;--c4:#8e3477;--c5:#3a2a63}
-.dec-20{--c1:#c3f7ea;--c2:#5fe3c3;--c3:#2bb6dc;--c4:#5b62f2;--c5:#a252ff}
 .vhs{position:relative;container-type:size;width:100%;height:100%;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;background:var(--cov);color:var(--ink);text-align:left;isolation:isolate;box-shadow:0 0 0 1px #000a,0 12px 26px #000b}
 .vhs::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:linear-gradient(112deg,#ffffff26 0%,#ffffff08 22%,transparent 36%,transparent 72%,#ffffff10 100%)}
 /* La carátula es la cinta VHS (modelo C, public/cinta-vhs.css) dentro de la caja de siempre: llena la caja entera */
 .vhs.cv{display:block;background:#dfe2e2}
 .vhs.cv > .cvhs{width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
 /* Lomo */
-.spine{flex:none;width:30px;height:100%;border-radius:2px 2px 0 0;background:var(--cov);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 0 6px;position:relative;box-shadow:inset -3px 0 0 #0005,inset 2px 0 0 #ffffff1a;transition:transform .45s cubic-bezier(.2,.9,.3,1),filter .45s}
-.spine .sp-band{width:100%;height:12px;flex:none;background:linear-gradient(90deg,var(--c1) 0 20%,var(--c2) 20% 40%,var(--c3) 40% 60%,var(--c4) 60% 80%,var(--c5) 80%)}
-.spine .sp-t{flex:1;min-height:0;writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--f-display);font-weight:800;font-size:13px;line-height:1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spine .sp-n{width:14px;height:14px;flex:none;border-radius:50%;background:var(--sc)}
-.spine.out{transform:translateY(-16px);filter:drop-shadow(0 0 10px #ff7a45aa)}
 .shelf{display:flex;flex-direction:column;gap:10px;-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-.shelf-row{height:104px;overflow:hidden;padding-top:18px;border-bottom:6px solid var(--madera);box-shadow:0 4px 0 #0006}
-.track{display:flex;gap:3px;height:100%;width:max-content;animation:slide 120s linear infinite}
+/* Balda: las cintas de frente, de pie y un poco separadas, como en un videoclub */
+.shelf-row{height:150px;overflow:hidden;padding-top:16px;border-bottom:6px solid var(--madera);box-shadow:0 4px 0 #0006}
+.tape{flex:none;display:block;width:78px;align-self:flex-end;border-radius:3px;transition:transform .35s cubic-bezier(.2,1.4,.4,1),filter .35s}
+.tape .cvhs{border-radius:3px;box-shadow:0 0 0 1px #0008,0 6px 10px #000a}
+.tape.out{transform:translateY(-10px) rotate(-4deg);filter:drop-shadow(0 0 10px #ff7a45aa)}
+.track{display:flex;align-items:flex-end;gap:10px;height:100%;width:max-content;animation:slide 200s linear infinite}
 .shelf-row:nth-child(2) .track{animation-direction:reverse;animation-duration:150s}
 @keyframes slide{to{transform:translateX(-50%)}}
 .osd{font-family:var(--f-osd)!important;font-size:16px!important;letter-spacing:.08em!important;color:var(--osd)!important}
@@ -323,8 +325,6 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .rules p,.rules li{color:var(--texto-2);font-size:15px;text-wrap:pretty}
 .rules ol{list-style:decimal;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .rules strong{color:var(--texto)}
-.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
-.legend div{height:58px;border-radius:6px;background:linear-gradient(180deg,var(--c1) 0 12%,var(--c2) 12% 24%,var(--c3) 24% 36%,var(--c4) 36% 48%,var(--c5) 48% 60%,#150e10 60%);display:flex;align-items:flex-end;padding:6px 8px;font-family:var(--f-display);font-weight:800;font-size:16px;text-transform:uppercase;color:#f8efe0}
 .die-faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .die-faces div{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:var(--sala-2);border:1px solid var(--linea)}
 .die-faces svg{width:26px;height:26px;flex:none;color:var(--amarilla)}
@@ -798,13 +798,11 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 
   /* La estantería baja al pie, con lomos más anchos y títulos que se leen */
   .home > .shelf{order:8;margin-top:8px}
-  .home > .foot-links,.home > .foot-note,.home > .rewind{order:9}
-  .shelf-row{height:170px;padding-top:24px}
-  .spine{width:46px;gap:7px;padding-bottom:8px}
-  .spine .sp-band{height:16px}
-  .spine .sp-t{font-size:18px}
-  .spine .sp-n{width:16px;height:16px}
-}
+  .home > .foot-links,.home > .foot-note,.home > .rewind,.home > .suggest{order:9}
+  .home > .suggest{width:min(100%,560px);margin:0 auto}
+  .shelf-row{height:184px;padding-top:22px}
+  .tape{width:96px}
+        }
 
 /* ---------- Logo: el de Diego en vectores (public/logo/logo.svg), con la sombra a dos tintas y las franjas de las cintas ---------- */
 .logo{display:flex;justify-content:center;padding-block:10px 2px}
@@ -1062,8 +1060,7 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
   .tile:hover,.pj-mode:hover,.mode-pick button:hover,.resume:hover,.vote-btn:hover:not([disabled]){border-color:var(--neon);transform:translateY(-2px)}
   .pick:hover:not(.win):not(.lose),.pj-pick:hover:not(.win):not(.lose){transform:translateY(-4px)}
   .pj-vote:hover:not([disabled]) .pjc{box-shadow:0 0 0 4px var(--neon)}
-  .spine:hover{transform:translateY(-12px);filter:drop-shadow(0 0 10px #ff7a45aa)}
-  .link:hover{text-decoration:underline;text-underline-offset:3px}
+    .link:hover{text-decoration:underline;text-underline-offset:3px}
   .tabs button:hover{color:var(--texto)}
   .seg-mini button:hover:not([aria-pressed="true"]){color:var(--texto)}
   button.row:hover,.rows .row:hover{background:var(--sala-2)}
