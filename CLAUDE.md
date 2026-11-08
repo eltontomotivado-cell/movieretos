@@ -105,7 +105,7 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
 ## Pendiente (por orden de prioridad)
 
 1. Creativo por videollamada sin pantalla principal compartida (hoy hace falta una pantalla principal conectada; el resto ya juega desde su móvil).
-2. Personajes: retratos de la tanda 1 (sobre todo chicas: Matar, besar o casar con «Chicas» sale casi todo con fichas) y escala de peso para emparejar peleas.
+2. Personajes: más retratos, sobre todo de chicas (hay 82 en total, pero solo 8 de las 95 que salen en Matar, besar o casar: con «Chicas» sale casi todo con fichas), y escala de peso para emparejar peleas. Los retratos nuevos llegan a la carpeta `_NUEVOS` de Diego y Claude los identifica, los coloca en `DIBUJOS/<categoría>/<id>_<nombre>.png`, añade al Excel los personajes que falten y ejecuta `tools/personajes.py --dibujos`.
 3. Modo citas («¿de qué película es esta frase?»), con frases cortas del libro de citas de Diego.
 4. Afiliados (Amazon) en las fichas, cuando haya tráfico.
 
