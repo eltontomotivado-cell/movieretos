@@ -1,9 +1,13 @@
-<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css">
+<!doctype html><html><head><meta charset="utf-8">
 <style>
-html,body{margin:0;width:512px;height:512px;overflow:hidden}
-body{background:radial-gradient(120% 90% at 50% 0%,#4a1d30 0%,#170b12 62%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--gap,26px)}
-.w{font-family:'Shrikhand','Arial Black',sans-serif;font-size:var(--fs,230px);line-height:1;color:#f8efe0;text-shadow:8px 8px 0 #f26a2e,16px 16px 0 #f4b41a;transform:rotate(-4deg);padding-right:16px}
-.bar{width:300px;height:22px;border-radius:5px;background:linear-gradient(90deg,#8c0027 0 20%,#dd4111 20% 40%,#f1a512 40% 60%,#a1d4b1 60% 80%,#2baf90 80%)}
-body.mask{--fs:170px;--gap:16px}
-body.mask .bar{width:220px;height:16px}
-</style></head><body><div class="w">mR</div><div class="bar"></div></body></html>
+/* Icono de la app: el avatar «mR» de Diego (public/logo/mr.svg) sobre el fondo berenjena.
+   «mask»: más pequeño, para que quepa en el círculo de los iconos adaptables de Android.
+   «fav»: favicon en PNG (para Safari, que no usa el SVG): las letras en crema sobre una baldosa redondeada. */
+html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#170b12}
+body{display:grid;place-items:center}
+img{width:100%;height:100%;display:block}
+body.mask img{width:84%;height:84%}
+body.fav{background:transparent}
+body.fav .t{width:100%;height:100%;border-radius:22%;background:#170b12;display:grid;place-items:center}
+body.fav img{width:100%;height:100%}
+</style></head><body><div class="t" style="display:contents"><img id="i" src="/logo/mr.svg" alt=""></div></body></html>
