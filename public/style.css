@@ -1115,3 +1115,17 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
 .tile-meta .tm-s{display:none}
 @media (max-width:399px){ .tile-meta .tm-l{display:none} .tile-meta .tm-s{display:inline} }
 @media (min-width:1000px) and (min-height:560px){ .tile-meta{align-self:center;margin-top:2px;font-size:13px} }
+
+/* Arranque: lo que se ve antes de que la web se pinte. Si tarda, sale el enlace a /reparar (arranque.js cambia el aviso
+   por el error exacto si a los 7 s no ha arrancado). Así nunca hay una pantalla vacía sin explicación. */
+.boot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh;padding:24px 8px;text-align:center}
+.boot-msg{font-family:var(--f-display);font-weight:800;font-size:28px;line-height:1;text-transform:uppercase;animation:boot-pulse 1.6s ease-in-out infinite alternate}
+.boot-sub{max-width:34ch;font-size:15px;color:var(--texto-2)}
+.boot-late{font-size:15px;color:var(--texto-2);opacity:0;animation:boot-late .4s 6s forwards}
+.boot-late a,.boot-link{color:var(--neon);font-weight:700}
+.boot-btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:14px 22px;border-radius:14px;background:var(--neon-btn);color:var(--tinta);font-weight:800;text-decoration:none}
+.boot-link{display:inline-flex;align-items:center;min-height:44px}
+.boot-err{max-width:40ch;font-size:13px;color:var(--texto-3);overflow-wrap:anywhere}
+@keyframes boot-late{to{opacity:1}}
+@keyframes boot-pulse{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){ .boot-msg{animation:none} }

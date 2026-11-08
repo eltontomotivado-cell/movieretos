@@ -3,7 +3,7 @@
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
 // Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v82";
+const CACHE = "movieretos-v83";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -17,7 +17,8 @@ const CORE = [
   "/logo/logo.svg",
   "/paletas.js",
   "/cinta-vhs.js",
-  "/cinta-vhs.css"
+  "/cinta-vhs.css",
+  "/arranque.js"
 ];
 // Los archivos principales se quedan con la copia de cuando se instaló esta versión: así lo guardado es siempre una
 // versión entera y coherente (portada, código y diseño de la misma publicación). El resto se guarda según llega.
