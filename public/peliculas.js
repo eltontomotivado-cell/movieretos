@@ -1044,7 +1044,8 @@ const PELICULAS = [
 ["im",13,"Risky Business",1983,"Paul Brickman",0,"com+rom"],
 ["im",14,"10 razones para odiarte",1999,"Gil Junger",0,"com+rom"],
 ["im",15,"Historias del Kronen",1995,"Montxo Armendáriz",0,"dra"],
-["im",16,"Juno",2007,"Jason Reitman",1,"com+dra"]
+["im",16,"Juno",2007,"Jason Reitman",1,"com+dra"],
+["im",17,"Un día de furia",1993,"Joel Schumacher",0,"dra+cri"]
 ];
 
 // Películas retiradas del juego (secuelas de sagas que ya tienen su primera película). Siguen en PELICULAS para que
