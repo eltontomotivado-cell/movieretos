@@ -51,6 +51,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(/2 días seguidos|para no perder tu racha/.test(await text(d, ".reto-card")), "la tarjeta del Reto no habla de la racha");
   });
 
+  await step("Sin cinta-vhs.js (portada antigua guardada) el inicio y el duelo no se rompen", async () => {
+    const p = await mk("sin-cintas");
+    await p.route("**/cinta-vhs.js", r => r.abort());
+    await p.goto(BASE + "/"); await wait(900);
+    ok(!/no se ha podido abrir/i.test(await text(p, "#view")), "el inicio sale con la pantalla de error");
+    ok((await p.$$(".tape")).length > 0, "la balda sale vacía");
+    await p.click('[data-act="quick"]'); await wait(700);
+    const go = await p.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(400); }
+    ok(await p.$('[data-act="pick"]'), "el duelo no sale");
+  });
+
   await step("Cada juego con su fondo (y el inicio con el de siempre)", async () => {
     const p = await mk("fondos");
     const mode = () => p.evaluate(() => document.documentElement.dataset.mode || (document.documentElement.dataset.pj ? "pj" : ""));
