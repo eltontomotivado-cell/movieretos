@@ -78,11 +78,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const p = await mk("rapida");
     await p.goto(BASE + "/"); await wait(700);
     await p.click('[data-act="quick"]'); await wait(700);
+    const go0 = await p.$('.overlay [data-act="round-go"]'); if (go0) { await go0.click(); await wait(400); }
+    // Las carátulas son las cintas VHS (modelo C) con su paleta: la tira del duelo lleva su cinta pequeña
+    ok((await p.$$(".pick .vs-sleeve .cvhs")).length === 2, "el duelo no enseña las cintas VHS");
+    ok(await p.$eval(".pick .cvhs-fondo", e => (e.getAttribute("style") || "").includes("radial-gradient")), "la cinta sale sin el fondo de su cartel");
     for (let i = 0; i < 40 && !(await p.$(".champ")); i++) {
       const go = await p.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(250); }
       const pick = await p.$('[data-act="pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(900); }
     }
     ok(await p.$(".champ"), "no llega a la campeona");
+    ok(await p.$(".champ-card .cvhs"), "la campeona sale sin su cinta");
+    // La imagen para compartir se dibuja en un canvas con la misma cinta
+    await p.click('[data-act="share"]'); await wait(1800);
+    ok((await p.$eval("#layer img", e => e.src).catch(() => "")).startsWith("data:image/png"), "no se genera la imagen de la campeona");
   });
 
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {

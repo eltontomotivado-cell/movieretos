@@ -137,27 +137,9 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .dec-20{--c1:#c3f7ea;--c2:#5fe3c3;--c3:#2bb6dc;--c4:#5b62f2;--c5:#a252ff}
 .vhs{position:relative;container-type:size;width:100%;height:100%;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;background:var(--cov);color:var(--ink);text-align:left;isolation:isolate;box-shadow:0 0 0 1px #000a,0 12px 26px #000b}
 .vhs::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:linear-gradient(112deg,#ffffff26 0%,#ffffff08 22%,transparent 36%,transparent 72%,#ffffff10 100%)}
-.vhs-top{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5cqw 6cqw 3cqw;font-family:var(--f-osd);font-size:max(11px,min(7.5cqw,4.2cqh));line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
-.vhs-top b{font-weight:400;background:var(--ink);color:var(--cov);padding:2px 5px 1px;border-radius:2px}
-/* Dibujo de arriba: degradado con los colores de la película, que se funde con la banda del título */
-.vhs-art{position:absolute;left:0;right:0;top:0;height:64%;z-index:0}
-.vhs-art::before{content:"";position:absolute;inset:0;background:var(--art)}
-.vhs-art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000a 0,#0000 22%,#0000 50%,var(--cov) 100%)}
-.v-diag{--art:linear-gradient(160deg,var(--c1) 0,var(--c2) 30%,var(--c3) 58%,var(--c4) 82%,var(--c5) 100%)}
-.v-sun{--art:radial-gradient(120% 90% at 50% 100%,var(--c5) 0,var(--c4) 22%,var(--c3) 44%,var(--c2) 68%,var(--c1) 100%)}
-.v-bars{--art:linear-gradient(180deg,var(--c1) 0 20%,var(--c2) 20% 40%,var(--c3) 40% 60%,var(--c4) 60% 80%,var(--c5) 80% 100%)}
-.vhs-band{position:relative;z-index:3;margin-top:auto;display:flex;flex-direction:column;gap:2cqw;padding:0 6cqw 5cqw}
-.vhs-title{margin:0;font-family:var(--f-display);font-weight:900;text-transform:uppercase;line-height:.88;letter-spacing:.005em;text-wrap:balance;overflow-wrap:break-word;hyphens:manual}
-.vhs-meta{font-family:var(--f-type);font-size:max(9px,5.4cqw);line-height:1.2;opacity:.85}
-.vhs-meta b{font-weight:400;color:var(--hi)}
-.vhs-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:1cqw;font-family:var(--f-osd);font-size:max(10px,min(6.2cqw,3.8cqh));line-height:1;letter-spacing:.05em}
-.vhs-foot .fmt{border:1.5px solid currentColor;padding:2px 4px 1px;border-radius:2px;white-space:nowrap;opacity:.75}
-@container (max-width: 110px){ .vhs-meta,.vhs-foot{display:none} }
-.seal{display:inline-flex;align-items:center;gap:2px;background:var(--oro);color:#2a1a00;border-radius:999px;padding:2px 7px 2px 5px;font-family:var(--f-display);font-weight:900;font-size:max(12px,min(7.5cqw,4.4cqh));line-height:1}
-.seal svg{width:1em;height:1em;fill:currentColor}
-.sticker{position:absolute;z-index:5;top:17cqw;right:4cqw;width:21cqw;height:21cqw;border-radius:50%;background:var(--sc);color:#1a0c10;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--f-display);font-weight:900;font-size:7cqw;line-height:.85;transform:rotate(12deg);box-shadow:0 2px 5px #0007;border:1.5px dashed #0003}
-.sticker small{font-size:4.6cqw;font-family:var(--f-osd);font-weight:400}
-@container (max-width: 160px){ .vhs-top > span{display:none} .vhs-top{justify-content:flex-start} }
+/* La carátula es la cinta VHS (modelo C, public/cinta-vhs.css) dentro de la caja de siempre: llena la caja entera */
+.vhs.cv{display:block;background:#dfe2e2}
+.vhs.cv > .cvhs{width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
 /* Lomo */
 .spine{flex:none;width:30px;height:100%;border-radius:2px 2px 0 0;background:var(--cov);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 0 6px;position:relative;box-shadow:inset -3px 0 0 #0005,inset 2px 0 0 #ffffff1a;transition:transform .45s cubic-bezier(.2,.9,.3,1),filter .45s}
 .spine .sp-band{width:100%;height:12px;flex:none;background:linear-gradient(90deg,var(--c1) 0 20%,var(--c2) 20% 40%,var(--c3) 40% 60%,var(--c4) 60% 80%,var(--c5) 80%)}
@@ -622,7 +604,6 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .round-strip i.now{background:var(--texto);animation:nowpulse 1.4s ease-in-out infinite}
 @keyframes nowpulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.round-strip i.now{animation:none}}
-.vhs-title{font-size:var(--fs)}
 .land-head{display:none}
 /* Móvil y tablet pequeña (lo que no es «pantalla grande»): el botón De qué va va dentro de la cinta */
 .stage:not(.wide) .duel{container-type:size;gap:12px;padding-top:0}
@@ -644,7 +625,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .stage:not(.wide) .vstrip::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:linear-gradient(112deg,#ffffff1f 0%,#ffffff06 22%,transparent 36%,transparent 72%,#ffffff0d 100%)}
   .stage:not(.wide) .vs-wash{position:absolute;inset:0;background:radial-gradient(120% 100% at 0% 50%,color-mix(in srgb,var(--c3) 30%,transparent),transparent 62%)}
   .stage:not(.wide) .vs-sleeve{position:absolute;left:5cqw;top:50%;width:min(28cqw,50cqh);aspect-ratio:100/165;transform:translateY(-50%) rotate(-4deg);z-index:4;filter:drop-shadow(0 10px 12px #000c)}
-  .stage:not(.wide) .vs-sleeve svg{width:100%;height:100%;display:block;border-radius:2px}
+  .stage:not(.wide) .vs-sleeve .cvhs{width:100%;height:100%;aspect-ratio:auto;border-radius:2px;box-shadow:none}
   .stage:not(.wide) .vs-right{position:absolute;left:42%;right:4cqw;top:9cqw;bottom:13cqw;display:flex;flex-direction:column;justify-content:center;gap:2.4cqw;z-index:3}
   .stage:not(.wide) .vs-kick{white-space:nowrap;font-family:var(--f-type);font-size:max(10px,3.4cqw);letter-spacing:.08em;text-transform:uppercase;color:var(--hi)}
   .stage:not(.wide) .vs-title{margin:0;font-family:var(--f-display);font-weight:900;text-transform:uppercase;line-height:.92;text-wrap:balance}
@@ -679,9 +660,6 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .stage:not(.wide) .slot{width:min(100%,calc(100cqh * 10 / 16.5));height:auto;aspect-ratio:10/16.5;margin-inline:auto;align-self:center}
   .stage:not(.wide) .info-btn{left:8px;bottom:6px;width:30px;height:30px;padding:0;font-size:0;display:grid;place-items:center}
   .stage:not(.wide) .info-btn::before{content:"i";font-size:17px;font-weight:900}
-  .stage:not(.wide) .vhs-band{padding-bottom:38px}
-  .stage:not(.wide) .vhs-foot{position:absolute;right:8px;bottom:6px;margin:0}
-  .stage:not(.wide) .vhs-foot .fmt{display:none}
 }
 
 /* Primera vez */
@@ -740,7 +718,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .t3-row{display:grid;grid-template-columns:30px auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #3a2230}
 .t3-row:nth-child(n+4){display:none}
 .t3-cov{display:block;width:30px;aspect-ratio:100/165;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px #000a,0 4px 8px #0008}
-.t3-cov svg{display:block;width:100%;height:100%}
+.t3-cov .cvhs{width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .t3-main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .t3-sub{font-family:var(--f-type);font-size:12px;color:var(--texto-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t3-row:first-child{border-top:0}
