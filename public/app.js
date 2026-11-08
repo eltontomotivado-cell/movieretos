@@ -91,6 +91,7 @@ function minutes(size){ const m = Math.max(1, Math.round((size-1)*SECS_PER_DUEL/
 
 /* ================= Iconos ================= */
 const I = {
+  flame:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 2c.7 3.4-1.3 5.3-3 7.2C8 11 7 12.8 7 15.1 7 18.4 9.3 21 12.2 21 15.2 21 17.5 18.6 17.5 15.4c0-2.4-1.1-4.4-2.7-6 .2 1.8-.4 3.2-1.6 3.8.6-3.9-.4-7.9-.6-11.2z"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   chev:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
@@ -372,6 +373,18 @@ async function fetchRanking(){
   }catch(e){ NET.state = NET.data ? "stale" : "error"; }
   refreshStatus();
 }
+/* Señales de vida del inicio. Solo salen cifras que ayudan: «hoy lo han jugado 2 personas» hace que la web parezca vacía,
+   así que por debajo de LIVE_MIN no se enseña el número (con 0 sí: «Estrénalo tú»). Solo con datos recién llegados del servidor. */
+const LIVE_MIN = {reto:10, duels:30};
+function liveData(){ return NET.state === "live" && NET.data ? NET.data : null; }
+function retoPlayersToday(){ const D = liveData(), r = D && D.reto; return r && r.day === madridNow().day ? Math.max(0, +r.n || 0) : null; }
+function duelsToday(){
+  const D = liveData(); if(!D || !Array.isArray(D.films) || !D.day || !Array.isArray(D.day.films)) return null;
+  const utc = new Date().toISOString().slice(0, 10);
+  if(D.day.date !== utc) return 0;   /* la foto del día se hace con el primer voto: si no es de hoy, hoy no ha votado nadie */
+  const sumW = a => a.reduce((n, f) => n + (Array.isArray(f) ? +f[2] || 0 : 0), 0);
+  return Math.max(0, sumW(D.films) - sumW(D.day.films));
+}
 let refreshT = null;
 function refreshRankingSoon(){ clearTimeout(refreshT); refreshT = setTimeout(fetchRanking, 1200); }
 setInterval(() => { if(!document.hidden && (S.view === "home" || S.view === "ranking")) fetchRanking(); }, 60000);
@@ -473,7 +486,7 @@ function connectGlobal(){ fetchRanking(); flush(); }
 function statusInfo(){
   const n = Object.keys(pending).length;
   if(NET.offline && n) return {cls:"warn", txt:`Sin conexión · ${n} ${n===1?"partida pendiente":"partidas pendientes"} de subir`};
-  if(NET.state === "live") return {cls:"live", txt:"Ranking global en directo"};
+  if(NET.state === "live"){ const d = duelsToday(); return {cls:"live", txt:"Ranking global en directo" + (d >= LIVE_MIN.duels ? ` · hoy, ${d} duelos` : "")}; }
   if(NET.state === "connecting") return {cls:"warn", txt:"Conectando con el ranking global…"};
   if(NET.state === "stale") return {cls:"warn", txt:"Sin conexión · último ranking guardado"};
   return {cls:"warn", txt:"Sin conexión con el ranking global"};
@@ -650,12 +663,15 @@ VIEWS.home = {
     const scope = defaultScope();
     const rd = rankData(scope, "all");
     const top = rd.lists.elo.slice(0,5);
+    const lastChamp = rd.champs.find(c => c && BY_ID[c.champ]) || null;
     const st = statusInfo();
     const aud = S.homeAud === "fam" ? "fam" : "normal";
     const kidsOk = poolFor({theme:"fam"}).length >= 16;
     /* Sin los puntos Elo (no dicen nada a quien no los conoce): carátula pequeña, título, año y director. En el móvil se ven 3; en el ordenador, 5. */
+    /* Lo que se ha movido hoy (solo en la global: la foto es del principio del día) */
+    const mvOf = id => { if(scope !== "global") return ""; const m = rd.moves.elo[id]; return m === "new" ? `<span class="mv new">NUEVA</span>` : m > 0 ? `<span class="mv up">▲${m}</span>` : ""; };
     const top3 = top.length
-      ? `<button class="t3" data-act="go" data-to="ranking" aria-label="Ver la clasificación entera">${top.map((s,i) => { const f = BY_ID[s.id]; return `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-cov">${sleeveSVG(f)}</span><span class="t3-main"><span class="t3-title">${esc(f.t)}</span><span class="t3-sub">${f.y} · ${esc(f.d)}</span></span></span>`; }).join("")}</button>`
+      ? `<button class="t3" data-act="go" data-to="ranking" aria-label="Ver la clasificación entera">${top.map((s,i) => { const f = BY_ID[s.id]; return `<span class="t3-row"><b class="t3-pos">${i+1}</b><span class="t3-cov">${sleeveSVG(f)}</span><span class="t3-main"><span class="t3-title">${esc(f.t)}</span><span class="t3-sub">${f.y} · ${esc(f.d)}</span></span>${mvOf(s.id)}</span>`; }).join("")}</button>`
       : `<p class="empty">La clasificación está vacía. La primera batalla que juguéis la estrena, y a partir de ahí se mueve con cada duelo.</p>`;
     const resumes = [
       resumable ? `<button class="resume" data-act="resume"><span style="flex:1"><b>Continuar la batalla</b><span>${esc(roundName(g.round.length))} · ${g.duels.length} de ${g.size-1} duelos jugados</span></span>${I.chev}</button>` : "",
@@ -699,6 +715,7 @@ VIEWS.home = {
         <div class="panel rank-box">
           <div class="panel-head"><h2>Clasificación</h2><button class="link" data-act="go" data-to="ranking">Ver entera</button></div>
           ${top3}
+          ${lastChamp ? `<p class="t3-champ">${I.trophy}<span>Última campeona: <b>${esc(BY_ID[lastChamp.champ].t)}</b>${lastChamp.upd && Date.now() - lastChamp.upd < 864e5 ? ` · ${ago(lastChamp.upd)}` : ""}</span></p>` : ""}
           <div style="margin-top:10px"><span class="status ${st.cls}"><i></i>${esc(st.txt)}</span></div>
         </div>
         ${installHTML()}
@@ -1925,7 +1942,8 @@ function retoState(){
 function retoHist(){ const h = lsGet("mr.retohist", {}); return h && typeof h === "object" ? h : {}; }
 function retoStreak(){ const h = retoHist(); let d = madridNow().day; if(!h[d]) d = addDays(d, -1); let n = 0; while(h[d]){ n++; d = addDays(d, -1); } return n; }
 function retoBest(){ let best = 0, run = 0, prev = null; for(const d of Object.keys(retoHist()).sort()){ run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; } return best; }
-function retoNextIn(){ const n = madridNow(); const mins = 24*60 - (n.h*60 + n.m); const h = Math.floor(mins/60), m = mins % 60; return h ? `${h} h ${m} min` : `${m} min`; }
+function retoLeftMins(){ const n = madridNow(); return 24*60 - (n.h*60 + n.m); }
+function retoNextIn(){ const mins = retoLeftMins(); const h = Math.floor(mins/60), m = mins % 60; return h ? `${h} h ${m} min` : `${m} min`; }
 const ptsWord = n => n + " " + (n === 1 ? "punto" : "puntos");
 
 /* Comprobar el título que escribe la persona: sin tildes, mayúsculas, artículos ni signos, y con margen para erratas */
@@ -2092,15 +2110,24 @@ function retoShareText(r){
 function retoCardHTML(){
   const now = madridNow(), num = retoNum(now.day);
   if(num < 1) return "";
-  const r = lsGet("mr.reto", null), done = !!(r && r.day === now.day && r.done), st = retoStreak();
+  const r = lsGet("mr.reto", null), today = !!(r && r.day === now.day), done = today && !!r.done, st = retoStreak(), ppl = retoPlayersToday();
+  /* Lo primero, lo que te toca hacer; después, la racha (con prisa si quedan menos de 6 h); y si no hay racha, la gente que lo ha jugado */
   const sub = done
-    ? (r.vote == null ? "Te falta votar el duelo del día." : `${st > 1 ? `Racha de ${st} días · ` : ""}Nuevo reto en ${retoNextIn()}.`)
-    : (r && r.day === now.day && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.` : "Adivina la película del letrero y vota el duelo del día.");
+    ? (r.vote == null ? "Te falta votar el duelo del día." : `${ppl >= LIVE_MIN.reto ? `Hoy lo han jugado ${ppl} personas. ` : ""}Nuevo reto en ${retoNextIn()}.`)
+    : today && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.`
+    : st >= 2 && retoLeftMins() <= 360 ? `Te quedan ${retoNextIn()} para no perder tu racha.`
+    : st >= 2 ? `Llevas ${st} días seguidos. Juégalo hoy para no perder la racha.`
+    : st === 1 ? "Ayer lo jugaste. Juégalo hoy y empieza una racha."
+    : ppl === 0 ? "Estrénalo tú: hoy aún no lo ha jugado nadie."
+    : ppl >= LIVE_MIN.reto ? `Hoy ya lo han jugado ${ppl} personas. ¿Y tú?`
+    : "Adivina la película del letrero y vota el duelo del día.";
+  /* La racha va en una llama: encendida si ya has jugado hoy, apagada si todavía la puedes perder */
+  const fire = st >= 2 ? `<span class="fire${done ? "" : " off"}" aria-hidden="true">${I.flame}${st}</span><span class="sr-only">, racha de ${st} días</span>` : "";
   /* En el ordenador la carta es un letrero con bombillas (se apagan cuando ya lo has hecho) y lleva el botón «Jugar el reto»; en el móvil, la fila de siempre */
   const go = done ? (r.vote == null ? "Votar el duelo" : "Ver el resultado") : (r && r.day === now.day && r.pos ? "Seguir el reto" : "Jugar el reto");
   return `<button class="reto-card${done ? " done" : ""}" data-act="go" data-to="reto"><span class="reto-in">
     <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : TUBE.q}</span>
-    <span class="reto-txt"><small>● Hoy · nº ${num}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
+    <span class="reto-txt"><small>● Hoy · nº ${num}${fire}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
     <span class="chev">${I.chev}</span><span class="reto-go" aria-hidden="true">${go}${I.chev}</span>
   </span></button>`;
 }
