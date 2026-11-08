@@ -412,6 +412,7 @@ function openNetWhy(){
     </ol>
     <p class="hint">Mientras, puedes jugar a Batalla, Cartelera y Creativo sin conexión. Tus votos se guardan en el móvil y se suben solos cuando vuelva. El ranking, las salas y el Reto necesitan conexión.</p>
     <p class="hint">No uses «Reparar la web» mientras dure: borraría la copia que te deja jugar sin conexión.</p>
+    ${installTipHTML()}
     <div class="btn-row" style="margin-top:14px"><button class="btn primary" data-act="close-layer">Entendido</button></div>`);
 }
 /* Señales de vida del inicio. Solo salen cifras que ayudan: «hoy lo han jugado 2 personas» hace que la web parezca vacía,
@@ -1221,6 +1222,7 @@ VIEWS.champ = {
       <p class="suggest-line">¿Echaste de menos alguna película? Pídenosla en <a href="${mailSuggest()}">${MAIL}</a></p>
       <div class="btn-row"><button class="btn secondary" data-act="go" data-to="ranking">Clasificación</button><button class="btn primary" data-act="bt-again">Otra batalla</button></div>
       <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
+      ${isWide() ? "" : installHTML()}
     </section>`;
   },
   mount(){ confetti(); sfx("win"); if(S.game && S.game.sala && SALA.role === "host") salaSend({t:"champ", id:S.game.champion}); }
@@ -3601,8 +3603,27 @@ function installHTML(){
   if(IS_IOS) return `<p class="install"><b>Tenla como una app</b><span>En Safari, toca Compartir y luego «Añadir a pantalla de inicio».</span></p>`;
   return "";
 }
+/* En la hoja del bloqueo («¿Por qué?»): instalada, el navegador no borra la copia sin conexión, que es lo que deja abrir la web
+   durante un bloqueo. En iPhone importa más: Safari borra la copia de una web que no está en la pantalla de inicio si pasan
+   7 días sin abrirla, y la app de la pantalla de inicio guarda la suya aparte (hay que abrirla una vez con conexión). */
+function installTipHTML(){
+  if(isStandalone()) return "";
+  const how = S.install ? `<button class="btn secondary" data-act="install">Instalar movieRetos</button>`
+    : IS_IOS ? `<span>En Safari, toca Compartir y luego «Añadir a pantalla de inicio». Ábrela una vez cuando vuelva la conexión.</span>`
+    : isWide() ? "" : `<span>En el menú del navegador (⋮), toca «Añadir a pantalla de inicio» o «Instalar aplicación».</span>`;
+  return how ? `<div class="install net-install"><b>Para la próxima vez</b><span>Pon movieRetos en tu pantalla de inicio: así el móvil no borra su copia y te abre aunque haya bloqueo.</span>${how}</div>` : "";
+}
+/* Que el navegador no borre la copia sin conexión cuando le falte espacio. Chrome y Safari lo conceden o lo niegan solos, sin
+   preguntar (con la web instalada, casi siempre sí); Firefox enseñaría un aviso de permiso, así que allí no se pide. */
+function keepCopy(){
+  try{
+    const st = navigator.storage;
+    if(!st || !st.persist || !st.persisted || /firefox|fxios/i.test(navigator.userAgent)) return;
+    st.persisted().then(p => p || st.persist()).catch(() => {});
+  }catch(e){}
+}
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.install = e; if(S.view === "home") render(true); });
-window.addEventListener("appinstalled", () => { S.install = null; toast("movieRetos ya está en tu pantalla de inicio"); });
+window.addEventListener("appinstalled", () => { S.install = null; keepCopy(); toast("movieRetos ya está en tu pantalla de inicio"); });
 
 /* ================= Hojas y avisos ================= */
 /* Lo que se abre encima (#layer: hojas y carteles de ronda) es un diálogo: el foco entra, el resto queda inerte y al cerrar vuelve */
@@ -3743,7 +3764,7 @@ const A = {
   },
   async "sh-more"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.share({title:"movieRetos", text:d.text, url:d.url}); }catch(e){} },
 
-  install(){ const e = S.install; if(!e) return; S.install = null; e.prompt(); render(true); },
+  install(){ const e = S.install; if(!e) return; S.install = null; if($("#layer").innerHTML) closeSheet(); e.prompt(); render(true); },
   "bt-size"(el){ S.setup.size = +el.dataset.v; render(true); },
   "bt-tickets"(){ S.setup.tickets = !S.setup.tickets; render(true); },
   "bt-addp"(){ S.setup.players.push(""); render(true); const i = $("#bt-p" + (S.setup.players.length-1)); if(i) i.focus(); },
@@ -3990,6 +4011,7 @@ function swSetup(){
   navigator.serviceWorker.register("/sw.js").then(reg => {
     document.addEventListener("visibilitychange", () => { if(!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
+  navigator.serviceWorker.ready.then(keepCopy).catch(() => {});
 }
 start();
 })();

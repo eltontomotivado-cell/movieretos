@@ -3,7 +3,7 @@
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
 // Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v84";
+const CACHE = "movieretos-v85";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",

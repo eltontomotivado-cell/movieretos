@@ -350,6 +350,8 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .install{display:flex;flex-direction:column;gap:2px;width:100%;padding:14px 16px;border-radius:var(--r);border:1.5px dashed var(--linea);background:var(--sala-2);text-align:left;margin:0}
 .install b{font-size:15px}
 .install span{font-size:13px;color:var(--texto-2)}
+.net-install{margin-top:14px}
+.net-install .btn{margin-top:10px}
 .decks .deck[aria-pressed="false"]{opacity:.55}
 .hint .link{font-size:13px}
 noscript p{padding:24px;color:var(--texto)}
