@@ -761,9 +761,8 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 @media (min-width:1000px) and (min-height:560px){
   body[data-view="home"]{--col:1200px;--gut:40px}
   body[data-view="home"] .topbar{min-height:72px;padding-block:10px;border-bottom:1px solid #4a2a3a99}
-  .tb-logo{display:block;position:relative;padding:0 4px 11px}
-  .tb-logo b{display:block;font-family:var(--f-logo);font-weight:400;font-size:30px;line-height:1.1;color:var(--texto);text-shadow:2px 2px 0 var(--neon-btn),4px 4px 0 var(--oro);transform:rotate(-3deg)}
-  .tb-logo::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:4px;border-radius:2px;background:linear-gradient(90deg,#8c0027 0 20%,#dd4111 20% 40%,#f1a512 40% 60%,#a1d4b1 60% 80%,#2baf90 80%)}
+  .tb-logo{display:block;padding:0 4px}
+  .tb-logo img{display:block;width:196px;height:auto}
   .icon-btn.nav,.icon-btn.nav-rank{display:flex;align-items:center;gap:8px;width:auto;padding:0 16px 0 12px;border-radius:999px;font-weight:700;font-size:15px;white-space:nowrap}
   .icon-btn.nav .q{font-size:20px;width:20px;text-align:center}
   .nav-rank svg{fill:currentColor}
@@ -829,10 +828,9 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .spine .sp-n{width:16px;height:16px}
 }
 
-/* ---------- Logo: Shrikhand con sombra a dos tintas y las franjas de las cintas ---------- */
-.logo{display:flex;flex-direction:column;align-items:center;padding-block:8px 0}
-.logo-word{font-family:var(--f-logo);font-size:46px;line-height:1.15;color:var(--texto);text-shadow:3px 3px 0 var(--neon-btn),6px 6px 0 var(--oro);transform:rotate(-3deg);padding-inline:8px}
-.logo::after{content:"";display:block;width:210px;height:7px;margin:8px auto 2px;border-radius:2px;background:linear-gradient(90deg,#8c0027 0 20%,#dd4111 20% 40%,#f1a512 40% 60%,#a1d4b1 60% 80%,#2baf90 80%)}
+/* ---------- Logo: el de Diego en vectores (public/logo/logo.svg), con la sombra a dos tintas y las franjas de las cintas ---------- */
+.logo{display:flex;justify-content:center;padding-block:10px 2px}
+.logo img{display:block;width:min(330px,82vw);height:auto}
 
 /* ---------- Reto del día: letrero de cine antiguo ---------- */
 .marq{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%}
@@ -929,6 +927,8 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .pjc-pic{position:relative;display:block;flex:1;min-height:0;border-radius:2.6cqw;overflow:hidden;background:var(--sala-2);box-shadow:inset 0 0 0 1px #0005}
 .pjc-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;user-select:none;-webkit-user-drag:none}
 .pjc-img.mirror{transform:scaleX(-1)}
+/* Sello «mR» en la esquina del retrato, como la marca de los cromos de verdad */
+.pjc-mr{position:absolute;z-index:1;right:3.2cqw;bottom:3.4cqw;width:17cqw;height:auto;opacity:.92;filter:drop-shadow(0 .4cqw .8cqw #000c);pointer-events:none;user-select:none}
 .pjc-fb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;background:radial-gradient(90% 70% at 30% 20%,#4a1d30 0%,transparent 70%),repeating-linear-gradient(135deg,#2a1320 0 12cqw,#231019 12cqw 24cqw)}
 .pjc-fb b{font-family:var(--f-display);font-weight:900;font-size:36cqw;line-height:.9;color:var(--cc);letter-spacing:-.02em;text-shadow:0 0 6cqw color-mix(in srgb,var(--cc) 45%,transparent)}
 .pjc-fb small{font-size:max(9px,5cqw);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--texto-3);text-align:center;padding-inline:4cqw}

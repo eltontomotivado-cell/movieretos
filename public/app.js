@@ -650,7 +650,7 @@ const tileMeta = (n, mins, label) => `<span class="tile-meta" aria-label="${labe
 const PJ_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="9.6" r="3.3"/><path d="M6.9 18.6c.8-2.9 2.8-4.4 5.1-4.4s4.3 1.5 5.1 4.4"/></svg>';
 /* En el móvil la barra solo lleva iconos (el logo grande va debajo); en el ordenador lleva el logo pequeño y los botones con su texto */
 VIEWS.home = {
-  top: () => `<span class="tb-logo" aria-hidden="true"><b>movieRetos</b></span><span style="flex:1"></span>
+  top: () => `<span class="tb-logo"><img src="/logo/logo.svg" alt="movieRetos" width="1580" height="400"></span><span style="flex:1"></span>
     <button class="icon-btn nav" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b><span class="nav-l">Cómo se juega</span></button>
     <button class="icon-btn nav nav-rank" data-act="go" data-to="ranking" aria-label="Clasificación">${I.trophy}<span class="nav-l">Clasificación</span></button>
     <button class="icon-btn nav" data-act="share-open" aria-label="Compartir movieRetos">${SHI.more}<span class="nav-l">Compartir</span></button>${soundBtn()}`,
@@ -681,7 +681,7 @@ VIEWS.home = {
     /* Un solo orden en el HTML para móvil y ordenador. En el móvil .hero, .hero-main, .hero-side y .home-low son «display:contents»
        y todo cae en una columna como siempre; en el ordenador se colocan en rejilla y la estantería baja al pie (CSS «order»). */
     return `<section class="home">
-      <div class="logo"><div class="logo-word">movieRetos</div></div>
+      <div class="logo"><img src="/logo/logo.svg" alt="movieRetos" width="1580" height="400" fetchpriority="high"></div>
       <div id="shelf-slot"></div>
       <div class="hero">
         <div class="hero-main">
@@ -2886,7 +2886,7 @@ function pjCardHTML(p, o){
   o = o || {};
   const art = pjArt(p, o.mirror);
   const fit = pjNameFit(p.n), band = pjBando(p);
-  return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}</span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
+  return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}<img class="pjc-mr" src="/logo/mr-letras.svg" alt="" aria-hidden="true" draggable="false"></span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
     <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i></span></span></span>`;
 }
 function pjThumb(p){
