@@ -347,9 +347,17 @@ window.addEventListener("online", () => flush());
 function announceMove(m){
   if(S.view !== "duel" && S.view !== "champ") return;
   const f = BY_ID[m.id]; if(!f) return;
-  const t = esc(f.t);
-  if(m.pos >= 0 && m.prev >= 0 && m.pos < m.prev) toast(`${t} sube al puesto ${m.pos+1} <span class="up">▲${m.prev-m.pos}</span>`, true);
-  else if(m.pos >= 0 && m.prev < 0 && m.pos < 10 && m.total >= 12) toast(`${t} entra en la clasificación: puesto ${m.pos+1}`, true);
+  // El puesto se calcula aquí, con el mismo orden que la clasificación que se ve (sin retiradas y con la puntuación ajustada)
+  const posOf = () => rankData("global", "all").lists.elo.findIndex(x => x.id === m.id);
+  const before = NET.data ? posOf() : -1;
+  fetchRanking().then(() => {
+    if(S.view !== "duel" && S.view !== "champ") return;
+    const after = posOf(); if(after < 0) return;
+    const t = esc(f.t), was = before < 0 ? Infinity : before;
+    if(after < 10 && was >= 10) toast(`${t} entra en el top 10: puesto ${after+1}`, true);
+    else if(after < 10 && after < was) toast(`${t} sube al puesto ${after+1} <span class="up">▲${was-after}</span>`, true);
+    else if(after < 50 && was >= 50) toast(`${t} entra en el top 50`, true);
+  });
 }
 
 async function fetchRanking(){
@@ -403,11 +411,16 @@ function netStats(rows){
   }
   return st;
 }
+/* Orden de «Las mejores»: el Elo de cada película, encogido hacia 1500 según los duelos que lleva (n / (n + 10)).
+   Con 1 o 2 duelos apenas se mueve del centro; con muchos, cuenta entero. Así un 2–0 no adelanta a un 20–4. */
+const ADJ_K = 10;
+const adjElo = s => { const n = (s.w || 0) + (s.l || 0); return 1500 + ((s.elo || 1500) - 1500) * n / (n + ADJ_K); };
+const winPct = s => { const n = (s.w || 0) + (s.l || 0); return n ? Math.round(100 * s.w / n) : 0; };
 function buildLists(stats, serie){
   const arr = [...stats.st.values()].filter(s => !RETIRED.has(s.id) && (serie === "all" || (BY_ID[s.id] && BY_ID[s.id].g.includes(serie))));
   const wr = s => s.w/((s.w+s.l)||1);
   return {
-    elo: arr.filter(s => s.w+s.l > 0).sort((a,b) => b.elo-a.elo || b.w-a.w),
+    elo: arr.filter(s => s.w+s.l > 0).sort((a,b) => adjElo(b)-adjElo(a) || b.w-a.w),
     champ: arr.filter(s => s.titles > 0).sort((a,b) => b.titles-a.titles || b.finals-a.finals || b.elo-a.elo),
     votes: arr.filter(s => s.w > 0).sort((a,b) => b.w-a.w || wr(b)-wr(a) || b.elo-a.elo)
   };
@@ -589,6 +602,10 @@ const TUBE = {
   N:'<svg class="tube" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19V5l10 14V5"/></svg>',
   q:'<svg class="tube" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 8.4a3.5 3.5 0 1 1 5.1 3.1c-1.1.6-1.7 1.4-1.7 2.5v.6"/><path d="M12 18.6v.01"/></svg>'
 };
+/* Bajo cada modo: con cuántos se juega y cuánto dura una partida normal (para saber qué elegir antes de entrar) */
+const MEET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.2 14.1c2.4.1 4 1.6 4.4 4.4"/></svg>';
+// En móviles estrechos, «2+» en vez de «2 o más» para que quepa en una línea
+const tileMeta = (n, mins, label) => `<span class="tile-meta" aria-label="${label}">${MEET}<span aria-hidden="true"><span class="tm-l">${n} o más</span><span class="tm-s">${n}+</span> · ${mins} min</span></span>`;
 const PJ_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="9.6" r="3.3"/><path d="M6.9 18.6c.8-2.9 2.8-4.4 5.1-4.4s4.3 1.5 5.1 4.4"/></svg>';
 /* En el móvil la barra solo lleva iconos (el logo grande va debajo); en el ordenador lleva el logo pequeño y los botones con su texto */
 VIEWS.home = {
@@ -639,10 +656,10 @@ VIEWS.home = {
       </div>
       <div class="modes-box"><h2 class="sec">Elige cómo jugar</h2>
         <div class="modes">
-          <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small></button>
-          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">${TUBE.N}</span><b>Cartelera</b><small>Adivina el título</small></button>
-          <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small></button>
-          <button class="tile pjs" data-act="go" data-to="pj"><span class="tile-new" aria-hidden="true">Nuevo</span><span class="mode-ico">${PJ_ICO}</span><b>Personajes</b><small>Héroes y villanos</small></button>
+          <button class="tile batalla" data-act="go" data-to="btsetup"><span class="mode-ico">VS</span><b>Batalla</b><small>Elige entre dos</small>${tileMeta(1, 5, "Solo o en grupo, unos 5 minutos")}</button>
+          <button class="tile neon" data-act="go" data-to="nesetup"><span class="mode-ico">${TUBE.N}</span><b>Cartelera</b><small>Adivina el título</small>${tileMeta(2, 10, "De 2 jugadores en adelante, unos 10 minutos")}</button>
+          <button class="tile creativo" data-act="go" data-to="crsetup"><span class="mode-ico">${I.dice}</span><b>Creativo</b><small>Mímica y dibujo</small>${tileMeta(2, 20, "De 2 jugadores en adelante, unos 20 minutos")}</button>
+          <button class="tile pjs" data-act="go" data-to="pj"><span class="tile-new" aria-hidden="true">Nuevo</span><span class="mode-ico">${PJ_ICO}</span><b>Personajes</b><small>Héroes y villanos</small>${tileMeta(1, 5, "Solo o en grupo, unos 5 minutos")}</button>
         </div>
       </div>
       <div class="home-low">
@@ -1146,7 +1163,7 @@ function confetti(){
 }
 
 /* ---------- Clasificación ---------- */
-const TABS = {elo:{n:"Puntuación", unit:"pts"}, champ:{n:"Campeonas", unit:"títulos"}, votes:{n:"Más votadas", unit:"duelos"}};
+const TABS = {elo:{n:"Las mejores", unit:"ganados"}, champ:{n:"Campeonas", unit:"títulos"}, votes:{n:"Más votadas", unit:"duelos"}};
 VIEWS.ranking = {
   top: () => topBack("Clasificación", "movieRetos"),
   body(){
@@ -1158,15 +1175,15 @@ VIEWS.ranking = {
     const st = statusInfo();
     const gOk = globalOk();
     const notes = {
-      elo: "Puntuación al estilo del ajedrez (sistema Elo): todas empiezan con 1500. Ganar a una favorita da muchos puntos; caer ante una modesta quita muchos.",
+      elo: "Ordenadas por los duelos que ganan y contra quién: ganar a una favorita cuenta más. Con pocos duelos una película apenas se mueve; para subir de verdad tiene que ganar muchas veces.",
       champ: scope === "global" ? "Las que más batallas han ganado. Las flechas indican cuánto han subido o bajado hoy." : "Las que más batallas han ganado. Las flechas comparan con la clasificación antes de la última partida.",
       votes: "Las que más duelos han ganado a votación, sumando todas las batallas."
     };
     const rows = list.length ? `<ol class="rows">${list.slice(0,100).map((s,i) => {
       const f = BY_ID[s.id]; const m = mv[s.id];
       const mvh = m === "new" ? `<span class="mv new">NUEVA</span>` : m > 0 ? `<span class="mv up">▲${m}</span>` : m < 0 ? `<span class="mv down">▼${-m}</span>` : `<span class="mv same">–</span>`;
-      const val = R.tab === "elo" ? Math.round(s.elo) : R.tab === "champ" ? s.titles : s.w;
-      const sub = R.tab === "champ" ? `${s.finals} ${s.finals===1?"final":"finales"} · ${Math.round(s.elo)} pts` : `${f.y} · ${s.w} G – ${s.l} P`;
+      const val = R.tab === "elo" ? winPct(s) + "%" : R.tab === "champ" ? s.titles : s.w;
+      const sub = R.tab === "champ" ? `${s.finals} ${s.finals===1?"final":"finales"} · ${winPct(s)}% de duelos ganados` : `${f.y} · ${s.w} G – ${s.l} P`;
       return `<li><button class="row" data-act="film" data-id="${s.id}"><span class="pos">${i+1}</span>${mvh}<span class="row-main pal" style="${paletteStyle(f)}"><span class="row-title">${esc(f.t)}</span><span class="row-sub"><span class="dot ${f.s}"></span>${sub}</span></span><span class="row-val">${val}<small>${TABS[R.tab].unit}</small></span></button></li>`;
     }).join("")}</ol>` : `<p class="empty" style="padding:16px 0">${R.tab === "champ" ? "Todavía ninguna batalla ha llegado al final." : "Todavía no hay duelos. Jugad una batalla y la clasificación empezará a moverse desde el primer voto."}</p>`;
     const feed = R.tab === "champ" && rd.champs.length ? `<div><span class="field-label">Últimas campeonas</span><ul class="feed">${rd.champs.slice(0,8).map(d => `<li><b>${esc(BY_ID[d.champ].t)}</b><span>${d.size} pelis · ${dateShort(d.upd||d.at)}</span></li>`).join("")}</ul></div>` : "";
@@ -1209,9 +1226,9 @@ function openFilm(id){
     ${fichaHTML(f)}
     ${s ? `<div class="stats">
       <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
-      <div class="stat"><b>${Math.round(s.elo)}</b><span>Puntos</span></div>
+      <div class="stat"><b>${s.w + s.l}</b><span>Duelos</span></div>
       <div class="stat"><b>${s.titles}</b><span>${s.titles===1?"Título":"Títulos"}</span></div>
-      <div class="stat"><b>${s.w}–${s.l}</b><span>Duelos G–P</span></div>
+      <div class="stat"><b>${s.w}–${s.l}</b><span>Ganados–perdidos</span></div>
       <div class="stat"><b>${pct}%</b><span>Victorias</span></div>
       <div class="stat"><b>${s.finals}</b><span>Finales</span></div></div>
       <div id="rivals">${rivalsHTML(nem, vic)}</div>`
@@ -2155,7 +2172,7 @@ VIEWS.reglas = {
       <div><h2>Con varios móviles</h2></div>
       ${salaHelpHTML()}
       <h3>La clasificación</h3>
-      <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>puntuación</strong> (sistema Elo, el del ajedrez), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
+      <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>las mejores</strong> (por duelos ganados y contra quién; con pocos duelos una película apenas se mueve), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
       <div><h2>Cartelera</h2></div>
       <ol>
         <li>Pulsad «Encender el cartel»: el título de una película empieza a escribirse solo, letra a letra.</li>
@@ -2797,7 +2814,7 @@ async function pjFetchRank(force){
 function pjRankList(kind, cat){
   const rows = PJ.rk && Array.isArray(PJ.rk[kind]) ? PJ.rk[kind] : [];
   return rows.filter(r => Array.isArray(r) && PJ.by[r[0]] && (cat === "all" || PJ.by[r[0]].cat === cat))
-    .map(r => ({id:r[0], elo:+r[1] || 1500, w:+r[2] || 0, l:+r[3] || 0, t:+r[4] || 0})).sort((a, b) => b.elo - a.elo || b.w - a.w);
+    .map(r => ({id:r[0], elo:+r[1] || 1500, w:+r[2] || 0, l:+r[3] || 0, t:+r[4] || 0})).sort((a, b) => adjElo(b) - adjElo(a) || b.w - a.w);
 }
 function pjMbcRow(id){
   const rows = PJ.rk && Array.isArray(PJ.rk.m) ? PJ.rk.m : [];
@@ -3124,8 +3141,8 @@ VIEWS.pjrank = {
       list = L.map((s, i) => row(i, s.id, s.pct + "%", s.n + (s.n === 1 ? " vez" : " veces"))).join("");
     }else{
       const L = pjRankList(R.tab, R.cat).slice(0, 100);
-      note = R.tab === "p" ? "Puntuación de «¿Quién ganaría una pelea?»: sube al ganar duelos, más si el rival era fuerte." : "Puntuación de «¿Quién te gusta más?»: sube al ganar duelos, más si el rival era muy querido.";
-      list = L.map((s, i) => row(i, s.id, Math.round(s.elo), s.w + "–" + s.l)).join("");
+      note = (R.tab === "p" ? "Los que más peleas ganan en «¿Quién ganaría una pelea?»" : "Los que más duelos ganan en «¿Quién te gusta más?»") + ", contando contra quién. Con pocos duelos apenas se mueven.";
+      list = L.map((s, i) => row(i, s.id, winPct(s) + "%", s.w + "–" + s.l)).join("");
     }
     return `<section class="rank">
       <div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" data-act="pj-tab" data-v="${k}" aria-selected="${R.tab === k}">${esc(n)}</button>`).join("")}</div>
