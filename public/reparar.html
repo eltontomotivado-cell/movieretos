@@ -34,6 +34,10 @@
   .btn2[hidden],textarea[hidden]{display:none}
   .btn2:focus-visible{outline:2px solid var(--neon);outline-offset:3px}
   textarea{width:100%;margin-top:10px;padding:10px;border-radius:10px;background:var(--sala-2);color:var(--texto-2);border:1px solid var(--linea);font:12px/1.4 'Courier Prime',ui-monospace,monospace}
+  .block{margin:0 0 22px;padding:14px 16px;border-radius:14px;background:var(--sala-2);border:1.5px solid #f4b41a88;color:var(--texto-2);font-size:15px}
+  .block p{margin:0 0 10px}
+  .block[hidden]{display:none}
+  .steps li.skip b{color:var(--texto-3)}
   .note{font-size:14px;color:var(--texto-3);text-align:center;margin:16px 0 0}
 </style>
 </head>
@@ -45,9 +49,15 @@
   <p class="lead">Si la web no carga o sale «Esta pantalla no se ha podido abrir», esto borra su copia sin conexión y la vuelve a bajar entera. <strong>Tus partidas, tu racha y tus datos se quedan.</strong></p>
   <ul class="steps" id="pasos" aria-live="polite">
     <li id="p1"><b>…</b><span>Mirando qué versión tiene este móvil</span></li>
+    <li id="p0"><b>…</b><span>Comprobando la conexión con movieRetos</span></li>
     <li id="p2"><b>…</b><span>Quitando el modo sin conexión antiguo</span></li>
     <li id="p3"><b>…</b><span>Borrando la copia sin conexión</span></li>
   </ul>
+  <div class="block" id="bloqueo" hidden>
+    <p><strong>No llegamos al servidor de movieRetos, así que no hemos borrado nada:</strong> la copia sin conexión es justo lo que te deja jugar mientras tanto.</p>
+    <p>¿Hay fútbol? Durante los partidos, algunas operadoras españolas bloquean direcciones de Cloudflare, donde está movieRetos (es el bloqueo de LaLiga). Prueba con una <strong>wifi</strong> de otra compañía, con la app gratuita <strong>1.1.1.1</strong> activando <strong>WARP</strong>, o espera a que acabe el partido.</p>
+    <button class="btn2" id="forzar" type="button">Borrar la copia de todos modos</button>
+  </div>
   <a class="btn" id="abrir" href="/" aria-disabled="true">Abrir movieRetos</a>
   <p class="note">Se vuelve a instalar sola la primera vez que abras la web.</p>
   <details>

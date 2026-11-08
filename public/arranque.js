@@ -30,8 +30,8 @@
     var v = document.getElementById("view"); if(!v) return;
     var esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); };
     v.innerHTML = '<div class="boot"><p class="boot-msg">La web no ha terminado de cargar</p>' +
-      '<p class="boot-sub">Suele ser una copia antigua guardada en este móvil. Repárala: tus partidas y tu racha se quedan.</p>' +
-      '<a class="boot-btn" href="/reparar">Reparar la web en este móvil</a><a class="boot-link" href="/">Volver a intentarlo</a>' +
+      '<p class="boot-sub">¿Hay fútbol? Durante los partidos, algunas operadoras bloquean webs como esta. Prueba con wifi o con la app 1.1.1.1 (WARP).</p>' +
+      '<a class="boot-btn" href="/">Volver a intentarlo</a><a class="boot-link" href="/reparar">Ver qué pasa en este móvil</a>' +
       (seen.length ? '<p class="boot-err">Detalle para avisar: ' + esc(seen.slice(-3).join(" | ")) + '</p>' : "") + '</div>';
   }, 7000);
 })();
