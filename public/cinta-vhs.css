@@ -1,0 +1,37 @@
+/* movieRetos · Cinta VHS · modelo C (diseño de Diego): cartel desenfocado arriba + rayas + cuña.
+   Se escala sola al ancho de su contenedor (unidades cqw). Proporción 300 × 495, la de las carátulas.
+   Letras de la web: Big Shoulders (título y cifras), VT323 (rótulos de vídeo) y Courier Prime (año y dirección).
+   La pegatina Nº lleva el anillo del color de la colección (.s-xx → --sc), como las carátulas de antes. */
+.cvhs{
+  --cvhs-f:var(--f-display,'Big Shoulders Display',Impact,'Arial Narrow Bold',sans-serif);
+  --cvhs-m:var(--f-osd,'VT323',ui-monospace,'Courier New',monospace);
+  --cvhs-d:var(--f-type,'Courier Prime','Courier New',ui-monospace,monospace);
+  position:relative;display:block;width:100%;aspect-ratio:300/495;container-type:inline-size;
+  overflow:hidden;border-radius:1.2% / .7%;background:#dfe2e2;color:#fff;
+  font-family:var(--cvhs-f);box-shadow:0 .4rem 1rem rgba(0,0,0,.35);isolation:isolate;text-align:left}
+.cvhs *{box-sizing:border-box;margin:0;padding:0}
+.cvhs-top{position:absolute;left:0;top:0;width:100%;height:52.93%;overflow:hidden}
+.cvhs-fondo{position:absolute;inset:0}
+.cvhs-vel{position:absolute;inset:0;
+  background:
+   repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 .33cqw,transparent .33cqw 1cqw),
+   linear-gradient(to bottom,rgba(0,0,0,.20) 0%,rgba(0,0,0,.28) 42%,rgba(0,0,0,.76) 100%)}
+.cvhs-art{position:absolute;inset:0;width:100%;height:100%}
+.cvhs-marca{position:absolute;left:5cqw;top:5cqw;font:400 4.6cqw/1 var(--cvhs-m);letter-spacing:.3cqw;text-shadow:0 0 1cqw rgba(0,0,0,.55)}
+.cvhs-dec{position:absolute;left:5cqw;top:10.2cqw;font:400 4.2cqw/1 var(--cvhs-m);letter-spacing:.2cqw;opacity:.85;text-transform:uppercase;text-shadow:0 0 1cqw rgba(0,0,0,.55)}
+.cvhs-num{position:absolute;right:4.67cqw;top:4cqw;width:13.33cqw;height:13.33cqw;border-radius:50%;
+  background:#f4f4f4;color:#101010;border:1cqw solid var(--sc,var(--anillo,#888));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 5.2cqw/.9 var(--cvhs-f)}
+.cvhs-num small{font:400 2.8cqw/1 var(--cvhs-m);margin-bottom:.1cqw}
+.cvhs-tit{position:absolute;left:5cqw;right:4cqw;bottom:86.33cqw;font-weight:900;text-transform:uppercase;
+  line-height:.9;letter-spacing:.005em;text-shadow:0 .67cqw 4cqw rgba(0,0,0,.7);text-wrap:balance;overflow-wrap:break-word}
+.cvhs-ficha{position:absolute;left:5.33cqw;top:80cqw;right:5cqw;font:700 3.6cqw/1.1 var(--cvhs-d);color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvhs-pie{position:absolute;left:5cqw;right:5cqw;bottom:5cqw;display:flex;justify-content:space-between;align-items:flex-end;gap:2cqw;color:#1b1b1f}
+.cvhs-pie b{font:900 6cqw/1 var(--cvhs-f);letter-spacing:.01em;white-space:nowrap}
+.cvhs-pie i{font:900 6.4cqw/1 var(--cvhs-f);font-style:normal;border:.73cqw solid #1b1b1f;padding:.3cqw 2cqw 0}
+/* Sello de los Óscar, entre «VIDEO CASSETTE» y «VHS» */
+.cvhs-osc{display:inline-flex;align-items:center;gap:.6cqw;margin-left:auto;padding:.9cqw 2.2cqw .7cqw 1.6cqw;border-radius:999px;background:#f4b41a;color:#2a1a00;font:900 5cqw/1 var(--cvhs-f)}
+.cvhs-osc svg{width:1em;height:1em;flex:none}
+/* Pequeña (miniaturas, lista de voto): solo el cartel, las rayas, la cuña y el título; diminuta, ni el título */
+@container (max-width:120px){ .cvhs-marca,.cvhs-dec,.cvhs-ficha,.cvhs-pie{display:none} }
+@container (max-width:70px){ .cvhs-tit,.cvhs-num{display:none} }

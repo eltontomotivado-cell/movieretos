@@ -1,0 +1,49 @@
+MOVIERETOS · GENERADOR DE CINTAS VHS · MODELO C
+(8 de noviembre de 2026)
+
+QUÉ ES
+Cada película tiene su cinta: arriba un fondo difuminado con los colores de su cartel,
+debajo cinco rayas de esos mismos colores, la cuña negra de la cinta y el título grande.
+No usa ninguna imagen de cartel: el fondo se genera solo con 5 colores por película.
+
+EN LA WEB (desde el 8 de noviembre de 2026)
+  El componente vive en public/cinta-vhs.js y public/cinta-vhs.css (adaptado a las letras de la web,
+  con el anillo de la pegatina en el color de la colección, el sello de los Óscar y CintaVHS.pintar para
+  dibujar la cinta en un canvas). Las paletas que usa la web están en public/paletas.js: se generan desde
+  paletas.json con  node tools/paletas.js  (después sube el número de CACHE en public/sw.js).
+  Aquí quedan la galería (demo.html, con su propia copia del componente) y los datos de origen.
+
+ARCHIVOS
+  demo.html            Galería de las 973 cintas. Se abre con doble clic (también en el móvil).
+                       Tiene buscador, filtro por serie, tamaño ajustable y filtros
+                       "solo estimadas" y "solo dudosas".
+  paletas.json         Los 5 colores de cada una de las 973 películas.
+  datos/paletas-reales.tsv       Las 469 sacadas de carteles reales (id, nombre, 5 colores).
+  datos/paletas-estimadas.txt    Las 504 estimadas a ojo (id + 5 colores).
+
+PALETAS  [oscuro, base, acento, acento2, claro]  en hexadecimal sin #
+  "o":"c"  sacada del cartel (469)
+  "o":"e"  estimada sin ver el cartel (504)
+  "r":1    estimada y dudosa: conviene revisarla (in028, es127, im011, nu125, nu128,
+           az057, az096, ro074, es120, es123)
+Los IDs son los de las carátulas (az001, am062, in018, nu080, gr094, es003, im002...).
+Si en la web usas otros IDs, hay que cruzarlos por el nombre (el campo "s" lleva el nombre del archivo).
+
+USO EN LA WEB
+  <link rel="stylesheet" href="cinta-vhs.css">
+  <script src="cinta-vhs.js"></script>
+  CintaVHS.usar(await (await fetch('paletas.json')).json());
+  caja.innerHTML = CintaVHS.html({id:'az001', titulo:'Moulin Rouge', anio:2001, director:'Baz Luhrmann'});
+Título, año y director salen de los datos de la web (en la demo salen de tus listas
+y, donde no hay coincidencia segura, del nombre del archivo, por eso a veces faltan tildes).
+La tarjeta mide el 100 % del contenedor: ponla en una rejilla o dale el ancho que quieras.
+Proporción 600 x 990, igual que las carátulas actuales.
+
+CUANDO CONSIGAS UN CARTEL NUEVO
+Pídele a Claude que saque su paleta y sustituya la estimada. Basta con el cartel y su ID.
+También puedes cambiar a mano cualquiera de los 5 colores en paletas.json.
+
+NOTAS
+- Los colores no son una copia del cartel, pero no soy abogado: si vas a monetizar,
+  consúltalo con quien corresponda.
+- Si una cinta no te gusta, casi siempre se arregla cambiando el "acento" o el "acento2".

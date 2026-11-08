@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/style.css">
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/cinta-vhs.css">
 <style>
 html{padding:0!important}
 html,body{width:1200px;height:630px;overflow:hidden}
@@ -8,22 +8,19 @@ body{display:grid;grid-template-columns:1fr 470px;align-items:center;padding:0 5
 .lg{width:440px;height:auto;display:block;margin:0 0 6px -8px}
 .q{font-family:var(--f-display);font-weight:900;font-size:56px;line-height:.95;text-transform:uppercase;text-wrap:balance}
 .osdl{font-family:var(--f-osd);font-size:27px;white-space:nowrap;color:var(--osd);letter-spacing:.08em}
-.r{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+.r{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
 .cv{aspect-ratio:10/16.5;width:100%}
 .vs{width:84px!important;height:84px!important;font-size:34px!important}
 </style></head><body>
 <div class="l"><img class="lg" src="/logo/logo.svg" alt="">
 <div class="q">¿Cuál es la mejor película de la historia?</div><div class="osdl">▶ PLAY · VOTA EN CASA DESDE EL MÓVIL</div></div>
 <div class="r"><div class="cv" id="a"></div><div class="vs">VS</div><div class="cv" id="b"></div></div>
+<script src="/paletas.js"></script><script src="/cinta-vhs.js"></script>
 <script>
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const PAL={
- az117:{bg:"#0c0a1c",ink:"#f2f6ff",hi:"#ff7a1a",c:["#0c0a1c","#1b1f6b","#2467c9","#2fb8ff","#ff7a1a"],t:"Regreso al futuro",y:1985,d:"Robert Zemeckis",n:117,fs:"14.5cqw",v:"v-diag",o:1,dec:"Años 80"},
- az030:{bg:"#0a1b33",ink:"#fff4e0",hi:"#ffb95e",c:["#0f2f5c","#2a5f9e","#d7855a","#ff9a4d","#ffd68a"],t:"Titanic",y:1997,d:"James Cameron",n:30,fs:"25cqw",v:"v-sun",o:11,dec:"Años 90"}
-};
-const tro='<svg viewBox="0 0 24 24"><path d="M7 3h10v4.5a5 5 0 01-4 4.9V15h3.5v2h-9v-2H11v-2.6a5 5 0 01-4-4.9zM3.5 4.5H6v3a3.4 3.4 0 01-2.5-3.2zM18 4.5h2.5v-.2A3.4 3.4 0 0118 7.5zM8 18.5h8V21H8z"/></svg>';
-function card(p){ const st=`--cov:${p.bg};--ink:${p.ink};--sub:${p.ink};--hi:${p.hi};`+p.c.map((c,i)=>`--c${i+1}:${c}`).join(";");
- return `<div class="vhs ${p.v} s-az" style="${st}"><div class="vhs-art"></div><div class="vhs-top"><span>movieRetos</span><b>${p.dec}</b></div><span class="sticker"><small>Nº</small>${String(p.n).padStart(3,"0")}</span><div class="vhs-band"><h3 class="vhs-title" style="--fs:${p.fs}">${esc(p.t)}</h3><div class="vhs-meta">${p.y} · <b>${esc(p.d)}</b></div><div class="vhs-foot"><span class="fmt">VHS · PAL</span><span class="seal">${tro}${p.o}</span></div></div></div>`; }
-document.getElementById("a").innerHTML=card(PAL.az117);
-document.getElementById("b").innerHTML=card(PAL.az030);
+/* Las dos cintas VHS (modelo C) de Regreso al futuro y Titanic, con sus paletas */
+CintaVHS.usar(PALETAS_VHS);
+const C = [{id:"az117", titulo:"Regreso al futuro", anio:1985, director:"Robert Zemeckis", numero:"117", decada:"Años 80", serie:"az", oscar:1, fs:14.5},
+           {id:"az030", titulo:"Titanic", anio:1997, director:"James Cameron", numero:"030", decada:"Años 90", serie:"az", oscar:11, fs:16}];
+document.getElementById("a").innerHTML = CintaVHS.html(C[0]);
+document.getElementById("b").innerHTML = CintaVHS.html(C[1]);
 </script></body></html>

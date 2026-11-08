@@ -2,7 +2,7 @@
 // La portada y el código (HTML, JS, CSS, JSON) se piden primero a la red, con 3 s de margen: así una versión nueva se ve a la primera.
 // Sin conexión (o si la red tarda), sale lo guardado. Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v75";
+const CACHE = "movieretos-v76";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -13,7 +13,10 @@ const CORE = [
   "/fonts/fonts.css",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
-  "/logo/logo.svg"
+  "/logo/logo.svg",
+  "/paletas.js",
+  "/cinta-vhs.js",
+  "/cinta-vhs.css"
 ];
 
 self.addEventListener("install", event => {

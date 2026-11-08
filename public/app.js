@@ -122,25 +122,38 @@ const FACES = [
 ];
 
 /* ================= Carta ================= */
-/* Cada película tiene su propia paleta: a mano para las que importan, y para el resto
-   se genera a partir del id (siempre sale igual). c = 5 tonos de arriba abajo. */
-const PALETAS = {
-  az030:{bg:"#0a1b33", ink:"#fff4e0", hi:"#ffb95e", c:["#0f2f5c","#2a5f9e","#d7855a","#ff9a4d","#ffd68a"]},
-  az117:{bg:"#0c0a1c", ink:"#f2f6ff", hi:"#ff7a1a", c:["#0c0a1c","#1b1f6b","#2467c9","#2fb8ff","#ff7a1a"]},
-  am128:{bg:"#0f2233", ink:"#fff3d6", hi:"#fcbf49", c:["#7a1010","#d62828","#e8702a","#fcbf49","#ffe08a"]},
-  az006:{bg:"#04283a", ink:"#e8fbff", hi:"#ff4d5a", c:["#bff0f7","#38b6d0","#1a7f9e","#0b5a78","#04283a"]},
-  az031:{bg:"#150c2e", ink:"#fff3d0", hi:"#ff9f1c", c:["#150c2e","#3a2478","#8d4fb0","#d9708f","#ff9f1c"]}
-};
+/* Cada película tiene su paleta de 5 colores (public/paletas.js, sacada de su cartel o estimada): la usan su cinta VHS
+   (CintaVHS, modelo C) y las piezas que van con sus colores (lomos de la estantería, tira del duelo).
+   Las retiradas no tienen: se inventa una a partir del id (siempre sale igual). */
+const PAL_VHS = typeof PALETAS_VHS !== "undefined" && PALETAS_VHS && typeof PALETAS_VHS === "object" ? PALETAS_VHS : {};
+const HAS_CINTA = typeof CintaVHS !== "undefined";
+if(HAS_CINTA) CintaVHS.usar(PAL_VHS);
+function hslHex(h, s, l){
+  s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  return [0, 8, 4].map(n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, "0")).join("");
+}
+function palHex(f){
+  const v = PAL_VHS[f.id];
+  if(v && Array.isArray(v.p) && v.p.length === 5) return v.p;
+  let h = 2166136261; for(const ch of f.id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const hue = (h >>> 0) % 360;
+  return [hslHex(hue, 40, 4), hslHex(hue, 45, 12), hslHex((hue + 30) % 360, 75, 52), hslHex((hue + 45) % 360, 80, 62), hslHex((hue + 55) % 360, 85, 82)];
+}
+/* Contraste WCAG entre dos colores hex (#rrggbb) */
+function relLum(hex){ const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function contrast(a, b){ const x = relLum(a), y = relLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+function darken(hex, t){ return "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join(""); }
 const palCache = {};
+/* Para las piezas de la web: fondo (bg) oscuro sacado de la cinta, texto crema (ink) y acento (hi) con 4,5:1 o más, y las 5 rayas (c) de oscuro a claro */
 function paleta(f){
   if(palCache[f.id]) return palCache[f.id];
-  let p = PALETAS[f.id];
-  if(!p){
-    let h = 2166136261; for(const ch of f.id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-    const hue = (h >>> 0) % 360, hs = (d, sat, l) => `hsl(${(hue + d) % 360} ${sat}% ${l}%)`;
-    p = {bg:hs(0,45,9), ink:hs(40,70,94), hi:hs(45,90,66), c:[hs(0,60,22), hs(15,65,36), hs(30,75,50), hs(45,85,62), hs(55,92,74)]};
-  }
-  return palCache[f.id] = p;
+  const p = palHex(f);
+  const rs = HAS_CINTA ? CintaVHS.rayas(p).map(h => "#" + h) : p.map(h => "#" + h);
+  let bg = "#" + (HAS_CINTA ? CintaVHS.base(p) : p[1]);
+  for(let i = 0; i < 12 && contrast(bg, "#f8efe0") < 7; i++) bg = darken(bg, .82);
+  const ink = "#f8efe0";
+  const hi = rs.find(c => contrast(c, bg) >= 4.5) || "#ffd68a";
+  return palCache[f.id] = {bg, ink, hi, c:rs.slice().reverse()};
 }
 function paletteStyle(f){
   const p = paleta(f);
@@ -148,7 +161,6 @@ function paletteStyle(f){
 }
 function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)*10; return "Años " + (d < 2000 ? String(d).slice(2) : d); }
 function decClass(y){ if(y<1970) return "dec-cl"; if(y<1980) return "dec-70"; if(y<1990) return "dec-80"; if(y<2000) return "dec-90"; if(y<2010) return "dec-00"; if(y<2020) return "dec-10"; return "dec-20"; }
-function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1 : 0)) % 3]; }
 /* Tamaño del título (en % del ancho de la carta): se mide el texto con la tipografía real,
    así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
 let measureCtx = null; const emCache = {};
@@ -176,38 +188,19 @@ function fitTitle(t, boxW, boxH, maxFs){
 /* Carta vertical: 88 de ancho y 40 de alto. Tira apaisada del duelo: 58 de ancho y 26 de alto (en % del ancho). */
 const titleSize = t => fitTitle(t, 88, 40, 25);
 const titleSizeWide = t => fitTitle(t, 52, 24, 12);
+/* La carátula de cada película es su cinta VHS (modelo C de Diego), dentro de la caja .vhs de siempre:
+   así no cambian los tamaños, la selección del duelo ni el brillo de plástico. */
+function cintaData(f){
+  return {id:f.id, titulo:f.t, anio:f.y, director:f.d, numero:String(f.n).padStart(3, "0"), decada:decName(f.y), serie:f.s, oscar:f.o, paleta:palHex(f), fs:cintaSize(f.t)};
+}
+/* Tamaño del título de la cinta (en cqw): medido con la letra real, 87 de ancho y 46 de alto como mucho, hasta 16 */
+const cintaSize = t => fitTitle(t, 87, 46, 16);
 function cardHTML(f, extra){
-  const osc = f.o > 0 ? `<span class="seal" title="${f.o} Óscar">${I.trophy}${f.o}</span>` : "<span></span>";
-  return `<div class="vhs ${variant(f)} s-${f.s} ${extra||""}" style="${paletteStyle(f)}">
-    <div class="vhs-art" aria-hidden="true"></div>
-    <div class="vhs-top"><span>movieRetos</span><b>${esc(decName(f.y))}</b></div>
-    <span class="sticker" aria-hidden="true"><small>Nº</small>${String(f.n).padStart(3,"0")}</span>
-    <div class="vhs-band">
-      <h3 class="vhs-title" style="--fs:${titleSize(f.t)}cqw;--fsw:${titleSizeWide(f.t)}cqw">${esc(f.t)}</h3>
-      <div class="vhs-meta">${f.y} · <b>${esc(f.d)}</b></div>
-      <div class="vhs-foot"><span class="fmt">VHS · PAL</span>${osc}</div>
-    </div>
-  </div>`;
+  return `<div class="vhs cv s-${f.s} ${extra||""}">${CintaVHS.html(cintaData(f))}</div>`;
 }
-/* Carteles minimalistas: id → ruta (por ejemplo "az030": "/carteles/az030.svg"). Si hay cartel, sustituye al dibujo del estuche. */
-const CARTELES = {};
 const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
-/* Estuche de VHS (estilo crema): franjas con los colores de la película, número de carta como el «T-120» de las cintas */
-function sleeveSVG(f){
-  const p = paleta(f), cols = [p.c[1], p.c[2], p.c[3], p.c[4], p.hi];
-  const cartel = CARTELES[f.id];
-  const art = cartel
-    ? `<image href="${esc(cartel)}" x="0" y="0" width="100" height="143" preserveAspectRatio="xMidYMid slice"/>`
-    : `<text x="7" y="46" class="sv-u" font-style="italic" font-size="7.5" fill="#3a2f30">${esc(decName(f.y))}</text>
-       <text x="5" y="76" class="sv-d" font-size="34" fill="#17141c" letter-spacing="-.5">Nº${String(f.n).padStart(3,"0")}</text>
-       ${cols.map((c, i) => `<rect x="0" y="${86 + i*9.6}" width="100" height="9.6" fill="${c}"/>`).join("")}
-       <path d="M100 82 L100 146 L66 126 Q62 122 66 112 Z" fill="#1b1a1f"/><rect x="70" y="106" width="8" height="10" rx="1.5" fill="#d8d2c4"/>`;
-  return `<svg viewBox="0 0 100 165" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="100" height="165" fill="#f4ecd6"/>
-    ${art}
-    <text x="7" y="13" class="sv-t" font-size="5" fill="#3a2f30" letter-spacing=".4">MOVIERETOS</text>
-    <rect x="7" y="146" width="22" height="11" fill="none" stroke="#17141c" stroke-width="1"/><text x="18" y="154.4" text-anchor="middle" class="sv-d" font-size="8" fill="#17141c">VHS</text>
-    <text x="33" y="150.4" class="sv-u" font-size="5" fill="#17141c">VIDEO CASSETTE</text><text x="33" y="156.6" class="sv-t" font-size="3.4" fill="#5d4d55">${f.y} · ${esc(clip(f.d.toUpperCase(), 22))}</text></svg>`;
-}
+/* La cinta en pequeño: tira del duelo en el móvil y miniaturas de la clasificación */
+function sleeveSVG(f){ return CintaVHS.html(cintaData(f)); }
 /* Tira panorámica del duelo en vertical: estuche a la izquierda, título e información a la derecha */
 function stripHTML(f){
   const x = fichaOf(f.id);
@@ -1049,44 +1042,12 @@ async function champImage(g){
   x.fillStyle = "#f8efe0"; x.fillText("movieRetos", W/2, 164);
   ["#8c0027","#dd4111","#f1a512","#a1d4b1","#2baf90"].forEach((c, i) => { x.fillStyle = c; x.fillRect(W/2 - 150 + i*60, 196, 60, 9); });
   x.font = '400 50px "VT323", monospace'; x.fillStyle = "#f4b41a"; x.fillText("▶ MI MEJOR PELÍCULA", W/2, 252);
-  // Carátula
-  const pal = paleta(f), sc = cssVars(`vhs s-${f.s}`, ["--sc"]);
-  const v = {"--cov":pal.bg, "--ink":pal.ink, "--sub":pal.ink, "--sc":sc["--sc"]};
+  // Carátula: la cinta VHS de la película (la misma que en la web), con el marco y el brillo dorados de la campeona
+  const sc = cssVars(`vhs s-${f.s}`, ["--sc"]);
   const cw = 500, ch = 825, cx = (W - cw)/2, cy = 280;
-  x.save(); x.shadowColor = "#f4b41a"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = v["--cov"]; x.fill(); x.restore();
+  x.save(); x.shadowColor = "#f4b41a"; x.shadowBlur = 60; rrect(x, cx, cy, cw, ch, 12); x.fillStyle = "#dfe2e2"; x.fill(); x.restore();
   x.save(); rrect(x, cx, cy, cw, ch, 12); x.clip();
-  x.fillStyle = v["--cov"]; x.fillRect(cx, cy, cw, ch);
-  // Degradado con los colores de la película
-  const artH = ch * .64, g2 = x.createLinearGradient(cx, cy, cx + cw * .4, cy + artH);
-  pal.c.forEach((c, i) => g2.addColorStop(i / 4, c)); x.fillStyle = g2; x.fillRect(cx, cy, cw, artH);
-  const fade = x.createLinearGradient(0, cy, 0, cy + artH); fade.addColorStop(0, "#000a"); fade.addColorStop(.22, "#0000"); fade.addColorStop(.5, "#0000"); fade.addColorStop(1, v["--cov"]);
-  x.fillStyle = fade; x.fillRect(cx, cy, cw, artH);
-  x.textAlign = "left"; x.font = '400 34px "VT323", monospace'; x.fillStyle = v["--ink"]; x.fillText("MOVIERETOS", cx + 30, cy + 54);
-  const dl = decName(f.y).toUpperCase(); const dw = x.measureText(dl).width + 20;
-  x.fillRect(cx + cw - 30 - dw, cy + 26, dw, 38); x.fillStyle = v["--cov"]; x.fillText(dl, cx + cw - 20 - dw, cy + 55);
-  const ay = cy + 84, ah = 360;
-  // Título
-  x.fillStyle = v["--ink"];
-  const tTop = ay + ah + 22, tBottom = cy + ch - 124;
-  let fs = 110, lines, lh;
-  for(;;){
-    x.font = `900 ${fs}px "Big Shoulders Display", Impact, sans-serif`;
-    lines = wrapLines(x, f.t.toUpperCase(), cw - 60); lh = fs * .92;
-    if((lines.every(l => x.measureText(l).width <= cw - 60) && lines.length * lh <= tBottom - tTop) || fs <= 34) break;
-    fs -= 4;
-  }
-  let ty = tTop + fs * .82;
-  lines.forEach(l => { x.fillText(l, cx + 30, ty); ty += lh; });
-  x.font = '400 30px "Courier Prime", monospace'; x.fillStyle = pal.hi;
-  const dirTxt = f.y + " · " + f.d;
-  x.fillText(dirTxt.length > 34 ? dirTxt.slice(0, 33) + "…" : dirTxt, cx + 30, Math.min(ty - lh + fs * .2 + 40, cy + ch - 92));
-  // Pie
-  x.font = '400 30px "VT323", monospace'; x.fillStyle = v["--ink"]; x.strokeStyle = v["--ink"]; x.lineWidth = 2;
-  x.strokeRect(cx + 30, cy + ch - 70, 150, 40); x.fillText("VHS · PAL", cx + 44, cy + ch - 40);
-  if(f.o > 0){ const t = `${f.o} ÓSCAR`; x.font = '900 32px "Big Shoulders Display", Impact, sans-serif'; const w = x.measureText(t).width + 34; rrect(x, cx + cw - 30 - w, cy + ch - 72, w, 44, 22); x.fillStyle = "#f4b41a"; x.fill(); x.fillStyle = "#2a1a00"; x.fillText(t, cx + cw - 13 - w, cy + ch - 40); }
-  // Pegatina del videoclub
-  x.save(); x.translate(cx + cw - 82, cy + 150); x.rotate(.2); x.beginPath(); x.arc(0, 0, 54, 0, Math.PI*2); x.fillStyle = v["--sc"]; x.fill();
-  x.fillStyle = "#1a0c10"; x.textAlign = "center"; x.font = '400 22px "VT323", monospace'; x.fillText("Nº", 0, -14); x.font = '900 40px "Big Shoulders Display", Impact, sans-serif'; x.fillText(String(f.n).padStart(3, "0"), 0, 24); x.restore();
+  CintaVHS.pintar(x, cx, cy, cw, ch, {...cintaData(f), anillo:sc["--sc"] || null});
   x.restore();
   x.strokeStyle = "#f4b41a"; x.lineWidth = 6; rrect(x, cx, cy, cw, ch, 12); x.stroke();
   // Texto final

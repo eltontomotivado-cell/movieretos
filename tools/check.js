@@ -17,7 +17,7 @@ const errors = [], warns = [];
 const fail = m => errors.push(m), warn = m => warns.push(m);
 
 // 1. Que el código se pueda leer (un error de sintaxis deja la web en blanco)
-for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "src/worker.js", "tools/reto.js", "tools/add_series.js"]) {
+for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "public/paletas.js", "public/cinta-vhs.js", "src/worker.js", "tools/paletas.js", "tools/reto.js", "tools/add_series.js"]) {
   if (!fs.existsSync(path.join(ROOT, f))) continue;
   try { execFileSync(process.execPath, ["--check", path.join(ROOT, f)], { stdio: "pipe" }); }
   catch (e) { fail(`${f}: error de sintaxis\n    ${String(e.stderr || e.message).split("\n").slice(0, 4).join("\n    ")}`); }
@@ -80,6 +80,20 @@ try {
   (R.duel || []).forEach((d, i) => { if (!Array.isArray(d) || !ids.has(d[0]) || !ids.has(d[1])) fail(`reto.json: el duelo del día ${i} no es válido`); });
   if ((R.neon || []).length - from < 30) warn(`reto.json: quedan menos de 30 días de retos (ejecuta node tools/reto.js)`);
 } catch (e) { fail("public/reto.json: " + e.message); }
+
+// 3b. Cintas VHS (modelo C): cada película en juego necesita su paleta de 5 colores; public/paletas.js sale de cintas-vhs/paletas.json
+try {
+  const ctx = {};
+  vm.runInNewContext(rd("public/paletas.js") + ";this.V = PALETAS_VHS;", ctx);
+  const V = ctx.V, ret = new Set(RET);
+  for (const id of ids) if (!ret.has(id) && !(V[id] && Array.isArray(V[id].p) && V[id].p.length === 5)) warn(`${id}: sin paleta de cinta VHS (sale con colores inventados)`);
+  for (const id of Object.keys(V)) if (!ids.has(id)) warn(`paletas.js: ${id} no es ninguna película`);
+  if (fs.existsSync(path.join(ROOT, "cintas-vhs/paletas.json"))) {
+    const src = JSON.parse(rd("cintas-vhs/paletas.json")); const S = src.peliculas || src;
+    const diff = Object.keys(S).filter(id => !V[id] || V[id].p.join() !== S[id].p.map(h => h.toLowerCase()).join());
+    if (diff.length) warn(`public/paletas.js no está al día con cintas-vhs/paletas.json (${diff.slice(0, 5).join(", ")}${diff.length > 5 ? "…" : ""}): ejecuta node tools/paletas.js`);
+  }
+} catch (e) { fail("public/paletas.js no se puede cargar: " + e.message); }
 
 // 4. Personajes: ids únicos y retratos que existen
 try {
