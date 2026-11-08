@@ -5,7 +5,8 @@
    Uso:
      CintaVHS.usar(PALETAS_VHS);                       // una vez
      el.innerHTML = CintaVHS.html({id:'az001', titulo:'Moulin Rouge', anio:2001, director:'Baz Luhrmann',
-                                   numero:'001', decada:'Años 2000', serie:'az', oscar:2, fs:14.2});
+                                   numero:'001', decada:'Años 2000', serie:'az', oscar:2, fs:14.2, rec:true});
+     rec: lleva la estrella «Recomendada por el videoclub».
      CintaVHS.pintar(ctx, x, y, ancho, alto, {…lo mismo…});   // la misma cinta en un canvas (imagen de la campeona)
    paleta = [oscuro, base, acento, acento2, claro] en hex sin #. fs = tamaño del título en cqw (si no, se estima).
    Hace falta cinta-vhs.css. */
@@ -102,7 +103,7 @@
     var bars = S.map(function (c, i) { return '<rect x="0" y="' + (262 + i * 24) + '" width="300" height="24.2" fill="#' + c + '"/>'; }).join('');
     var ficha = [f.anio, f.director].filter(Boolean).join(' · ');
     var dec = f.decada || decada(f.anio);
-    return '<div class="cvhs' + (f.serie ? ' s-' + esc(f.serie) : '') + '" role="img" aria-label="' + esc(f.titulo || f.id) + '" style="--anillo:#' + S[1] + '">' +
+    return '<div class="cvhs' + (f.serie ? ' s-' + esc(f.serie) : '') + '" role="img" aria-label="' + esc(f.titulo || f.id) + (f.rec ? ', recomendada por el videoclub' : '') + '" style="--anillo:#' + S[1] + '">' +
       '<div class="cvhs-top"><div class="cvhs-fondo" style="background:' + fondo(p, f.id) + '"></div><div class="cvhs-vel"></div></div>' +
       '<svg class="cvhs-art" viewBox="0 0 300 495" preserveAspectRatio="none" aria-hidden="true">' + bars +
       '<path d="M300,272 L214,336 Q202,348 214,360 L300,402 Z" fill="#17171a" stroke="#34343a" stroke-width="1.2"/></svg>' +
@@ -110,8 +111,12 @@
       (num ? '<div class="cvhs-num" aria-hidden="true"><small>Nº</small>' + esc(num) + '</div>' : '') +
       '<div class="cvhs-tit" style="font-size:' + fs.toFixed(2) + 'cqw">' + esc(titulo) + '</div>' +
       (ficha ? '<div class="cvhs-ficha">' + esc(ficha) + '</div>' : '') +
-      '<div class="cvhs-pie" aria-hidden="true"><b>VIDEO CASSETTE</b>' + (f.oscar > 0 ? '<span class="cvhs-osc" title="' + f.oscar + ' Óscar">' + TROFEO + f.oscar + '</span>' : '') + '<i>VHS</i></div></div>';
+      '<div class="cvhs-pie" aria-hidden="true"><b>VIDEO CASSETTE</b>' + (f.oscar > 0 ? '<span class="cvhs-osc" title="' + f.oscar + ' Óscar">' + TROFEO + f.oscar + '</span>' : '') + '<i>VHS</i></div>' +
+      (f.rec ? '<div class="cvhs-rec" aria-hidden="true"><i></i><span><b>Recomen-<br>dada</b><small>POR EL VIDEOCLUB</small></span></div>' : '') + '</div>';
   }
+
+  /* Estrella de oferta de los videoclubs (24 puntas), en % de su caja: la usan el CSS (clip-path) y el canvas */
+  var ESTRELLA = [[50,0],[59,12],[74,5],[76,21],[92,21],[87,36],[100,46],[88,57],[95,72],[79,75],[77,91],[62,85],[50,98],[38,85],[23,91],[21,75],[5,72],[12,57],[0,46],[13,36],[8,21],[24,21],[26,5],[41,12]];
 
   /* La misma cinta en un canvas. x, y, w, h en píxeles; la cinta mide 300 × 495 unidades de diseño (1 cqw = w / 100).
      Las letras: las de la web (Big Shoulders Display, VT323, Courier Prime), que tienen que estar cargadas antes. */
@@ -197,6 +202,19 @@
       ctx.beginPath(); var rad = oh / 2;
       ctx.moveTo(ox + rad, pb - oh); ctx.arcTo(ox + ow, pb - oh, ox + ow, pb, rad); ctx.arcTo(ox + ow, pb, ox, pb, rad); ctx.arcTo(ox, pb, ox, pb - oh, rad); ctx.arcTo(ox, pb - oh, ox + ow, pb - oh, rad); ctx.closePath();
       ctx.fillStyle = '#f4b41a'; ctx.fill(); ctx.fillStyle = '#2a1a00'; ctx.fillText(t, ox + 2 * cq, pb - 1.6 * cq);
+    }
+    // Estrella «Recomendada por el videoclub»
+    if (f.rec) {
+      var sz = 32 * cq, sx = x + 1.5 * cq + sz / 2, sy = y + 14.5 * cq + sz / 2;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(-14 * Math.PI / 180);
+      ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2 * cq; ctx.shadowOffsetY = 1.3 * cq;
+      ctx.beginPath(); ESTRELLA.forEach(function (q, i) { var px = (q[0] / 100 - 0.5) * sz, py = (q[1] / 100 - 0.5) * sz; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath();
+      ctx.fillStyle = '#f4b41a'; ctx.fill(); ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#2a1a00'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = '900 ' + (5.6 * cq) + 'px "Big Shoulders Display", Impact, sans-serif';
+      ctx.fillText('RECOMEN-', 0, -2.2 * cq); ctx.fillText('DADA', 0, 3 * cq);
+      ctx.font = '400 ' + (3.8 * cq) + 'px "VT323", monospace'; ctx.fillText('POR EL VIDEOCLUB', 0, 7.6 * cq);
+      ctx.restore();
     }
     ctx.restore();
   }

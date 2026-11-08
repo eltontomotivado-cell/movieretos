@@ -32,6 +32,13 @@
 /* Sello de los Óscar, entre «VIDEO CASSETTE» y «VHS» */
 .cvhs-osc{display:inline-flex;align-items:center;gap:.6cqw;margin-left:auto;padding:.9cqw 2.2cqw .7cqw 1.6cqw;border-radius:999px;background:#f4b41a;color:#2a1a00;font:900 5cqw/1 var(--cvhs-f)}
 .cvhs-osc svg{width:1em;height:1em;flex:none}
+/* Estrella «Recomendada por el videoclub», torcida arriba a la izquierda como las de oferta de los videoclubs.
+   La sombra va en la caja (filter) y la forma en el hijo (clip-path), porque el clip-path recorta también la sombra. */
+.cvhs-rec{position:absolute;z-index:4;left:1.5cqw;top:14.5cqw;width:32cqw;height:32cqw;transform:rotate(-14deg);filter:drop-shadow(0 1.3cqw 2cqw rgba(0,0,0,.6));pointer-events:none}
+.cvhs-rec i{position:absolute;inset:0;background:#f4b41a;clip-path:polygon(50% 0%,59% 12%,74% 5%,76% 21%,92% 21%,87% 36%,100% 46%,88% 57%,95% 72%,79% 75%,77% 91%,62% 85%,50% 98%,38% 85%,23% 91%,21% 75%,5% 72%,12% 57%,0% 46%,13% 36%,8% 21%,24% 21%,26% 5%,41% 12%)}
+.cvhs-rec span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#2a1a00}
+.cvhs-rec b{display:block;font:900 5.6cqw/.9 var(--cvhs-f);text-transform:uppercase}
+.cvhs-rec small{display:block;margin-top:.7cqw;font:400 3.8cqw/1 var(--cvhs-m);white-space:nowrap}
 /* Pequeña (miniaturas, lista de voto): solo el cartel, las rayas, la cuña y el título; diminuta, ni el título */
-@container (max-width:120px){ .cvhs-marca,.cvhs-dec,.cvhs-ficha,.cvhs-pie{display:none} }
-@container (max-width:70px){ .cvhs-tit,.cvhs-num{display:none} }
+@container (max-width:120px){ .cvhs-marca,.cvhs-dec,.cvhs-ficha,.cvhs-pie,.cvhs-rec small{display:none} }
+@container (max-width:70px){ .cvhs-tit,.cvhs-num,.cvhs-rec{display:none} }
