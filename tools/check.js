@@ -97,7 +97,8 @@ try {
   // Frases de Matar, besar o casar (pjnotas.js): de personajes que existen y cortas
   vm.runInNewContext(rd("public/pjnotas.js") + ";this.N = PJ_NOTAS;", ctx);
   for (const [id, t] of Object.entries(ctx.N)) {
-    if (!seen.has(id)) fail(`pjnotas.js: ${id} no está en personajes.js`);
+    // Un personaje quitado del Excel deja su frase sin usar: no rompe nada, así que solo avisa (no para la publicación)
+    if (!seen.has(id)) warn(`pjnotas.js: ${id} ya no está en personajes.js (su frase no se usa)`);
     if (typeof t !== "string" || !t.trim()) fail(`pjnotas.js: ${id} sin frase`);
     else if (t.length > 110) warn(`pjnotas.js: la frase de ${id} es larga (${t.length} caracteres)`);
   }
