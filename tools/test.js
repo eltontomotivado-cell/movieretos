@@ -62,6 +62,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.$('[data-act="pick"]'), "el duelo no sale");
   });
 
+  await step("/reparar borra la copia sin conexión y deja las partidas y la racha", async () => {
+    const ctx = await browser.newContext(PHONE);  // con service worker, como un móvil de verdad
+    const p = await ctx.newPage();
+    p.on("pageerror", e => errs.push(`reparar: ${e.message}`));
+    await p.goto(BASE + "/"); await wait(2500);
+    await p.evaluate(() => { localStorage.setItem("mr.retohist", JSON.stringify({"2026-01-01": {n: 1}})); });
+    await p.goto(BASE + "/reparar"); await wait(2500);
+    ok((await p.$$("#pasos li.ok")).length === 3, "no se completan los tres pasos");
+    ok(await p.evaluate(() => caches.keys().then(k => !k.some(n => n.startsWith("movieretos")))), "queda la copia sin conexión");
+    ok(await p.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length === 0)), "queda el service worker");
+    ok(await p.evaluate(() => !!localStorage.getItem("mr.retohist")), "ha borrado la racha");
+    ok(/Copias guardadas/.test(await p.$eval("#detalle", e => e.textContent)), "no sale el detalle");
+    await ctx.close();
+  });
+
   await step("Cada juego con su fondo (y el inicio con el de siempre)", async () => {
     const p = await mk("fondos");
     const mode = () => p.evaluate(() => document.documentElement.dataset.mode || (document.documentElement.dataset.pj ? "pj" : ""));

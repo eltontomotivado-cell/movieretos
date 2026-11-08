@@ -604,6 +604,7 @@ function render(soft){
     main.innerHTML = `<section class="cr"><div class="cr-center"><p class="neon-hint">Algo ha fallado</p><h2 class="cr-big" style="font-size:34px">Esta pantalla no se ha podido abrir</h2>
       <p class="cr-lead">Recarga la web. Si vuelve a pasar con una partida guardada, bórrala y empieza otra.</p>
       <button class="btn primary" data-act="reload">Recargar la web</button>${S.view !== "home" ? `<button class="btn secondary" data-act="home">Volver al inicio</button>` : ""}${SAVED_OF[S.view] ? `<button class="link" data-act="reset-view" data-v="${S.view}">Borrar esta partida guardada</button>` : ""}
+      <a class="link" href="/reparar">¿Sigue sin cargar? Reparar la web en este móvil</a>
       ${why ? `<p class="hint" style="margin-top:14px;opacity:.8">Detalle para avisar: ${esc(S.view)} · ${esc(why)}</p>` : ""}</div></section>`;
   }
   if(keep) focusBack(keep);
