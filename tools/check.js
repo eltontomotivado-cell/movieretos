@@ -17,7 +17,7 @@ const errors = [], warns = [];
 const fail = m => errors.push(m), warn = m => warns.push(m);
 
 // 1. Que el código se pueda leer (un error de sintaxis deja la web en blanco)
-for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/peliculas.js", "public/personajes.js", "src/worker.js", "tools/reto.js", "tools/add_series.js"]) {
+for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "src/worker.js", "tools/reto.js", "tools/add_series.js"]) {
   if (!fs.existsSync(path.join(ROOT, f))) continue;
   try { execFileSync(process.execPath, ["--check", path.join(ROOT, f)], { stdio: "pipe" }); }
   catch (e) { fail(`${f}: error de sintaxis\n    ${String(e.stderr || e.message).split("\n").slice(0, 4).join("\n    ")}`); }
@@ -93,6 +93,13 @@ try {
     seen.add(id);
     if (r[8] && !fs.existsSync(path.join(ROOT, "public/pj", id + ".webp"))) fail(`personajes.js: ${id} dice tener retrato y no está public/pj/${id}.webp`);
     if (id[1] === "i" && r[7]) fail(`personajes.js: ${id} es infantil y sale en Matar, besar o casar`);
+  }
+  // Frases de Matar, besar o casar (pjnotas.js): de personajes que existen y cortas
+  vm.runInNewContext(rd("public/pjnotas.js") + ";this.N = PJ_NOTAS;", ctx);
+  for (const [id, t] of Object.entries(ctx.N)) {
+    if (!seen.has(id)) fail(`pjnotas.js: ${id} no está en personajes.js`);
+    if (typeof t !== "string" || !t.trim()) fail(`pjnotas.js: ${id} sin frase`);
+    else if (t.length > 110) warn(`pjnotas.js: la frase de ${id} es larga (${t.length} caracteres)`);
   }
 } catch (e) { fail("public/personajes.js no se puede cargar: " + e.message); }
 

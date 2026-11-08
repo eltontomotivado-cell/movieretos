@@ -1006,20 +1006,27 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .mbc{display:flex;flex-direction:column;gap:14px;padding-block:4px 20px}
 .mbc-q{font-size:clamp(22px,6vw,34px)}
 .mbc-trio{display:flex;flex-direction:column;gap:12px}
-.mbc-item{display:grid;grid-template-columns:min(30vw,128px) minmax(0,1fr);gap:12px;align-items:center;padding:10px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea)}
+.mbc-item{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:12px;align-items:stretch;padding:10px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea)}
+/* Retrato: ocupa toda la altura de la fila y se recorta por la cara; marco crema como el cromo */
+.mbc-pic{position:relative;min-height:156px;border-radius:10px;overflow:hidden;background:var(--sala-3);box-shadow:0 0 0 3px var(--crema),0 6px 16px #0008;container-type:inline-size;isolation:isolate}
+.mbc-pic .pjc-img{object-position:50% 16%}
+.mbc-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mbc-n{font-family:var(--f-display);font-weight:900;font-size:22px;line-height:.95;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
+.mbc-f{font-family:var(--f-type);font-weight:700;font-size:13px;line-height:1.2;color:var(--texto-2)}
+.mbc-f i{font-style:normal;white-space:nowrap}
+.mbc-nota{margin:2px 0 0;font-size:14px;line-height:1.3;color:var(--texto);text-wrap:pretty}
 .mbc-item.has-k{border-color:#f0645a88}.mbc-item.has-b{border-color:#f0929c88}.mbc-item.has-c{border-color:#f4b41a88}
-.mbc-card{position:relative}
-.mbc-badge{position:absolute;z-index:3;left:50%;bottom:-8px;transform:translateX(-50%) rotate(-4deg);display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tinta);white-space:nowrap;box-shadow:0 2px 6px #0008}
+.mbc-badge{position:absolute;z-index:3;left:50%;bottom:8px;transform:translateX(-50%) rotate(-4deg);display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tinta);white-space:nowrap;box-shadow:0 2px 6px #0008}
 .mbc-badge svg{width:14px;height:14px}
 .r-k{--rc:var(--ko)} .r-b{--rc:var(--rosa)} .r-c{--rc:var(--oro)}
 .mbc-badge{background:var(--rc)}
-.mbc-roles{display:flex;flex-direction:column;gap:8px}
-.mbc-role{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--linea);background:var(--sala-3);font-weight:800;font-size:15px;color:var(--texto);transition:background .15s,border-color .15s}
+.mbc-roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:auto;padding-top:8px}
+.mbc-role{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px 2px;border-radius:12px;border:1.5px solid var(--linea);background:var(--sala-3);font-weight:800;font-size:13px;line-height:1.1;color:var(--texto);transition:background .15s,border-color .15s}
 .mbc-role svg{width:20px;height:20px;color:var(--rc);flex:none}
 .mbc-role[aria-pressed="true"]{background:var(--rc);border-color:var(--rc);color:var(--tinta)}
 .mbc-role[aria-pressed="true"] svg{color:var(--tinta)}
 .mbc-role[disabled]{opacity:.5}
-.mbc-lines{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mbc-lines{display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:auto;padding-top:8px}
 .mbc-line{display:grid;grid-template-columns:20px auto minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px}
 .mbc-line svg{width:18px;height:18px;color:var(--rc)}
 .mbc-line b{font-weight:800;white-space:nowrap}
@@ -1049,8 +1056,12 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .pj-duel .vs{width:72px;height:72px;font-size:30px}
   body[data-view="mbc"]{--col:1060px}
   .mbc-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-  .mbc-item{grid-template-columns:1fr;align-items:start;padding:14px}
-  .mbc-card{max-width:260px;width:100%;margin:0 auto 6px}
+  .mbc-item{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-items:start;padding:14px}
+  .mbc-pic{min-height:0;aspect-ratio:4/3}   /* en el ordenador, apaisado arriba */
+  .mbc-info{height:100%;padding-top:6px}
+  .mbc-n{font-size:26px}
+  .mbc-f{font-size:14px}
+  .mbc-nota{font-size:15px}
   .mbc-foot{max-width:520px;width:100%;margin:0 auto}
   body[data-view="pjrank"]{--col:860px}
 }
