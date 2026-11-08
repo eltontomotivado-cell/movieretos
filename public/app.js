@@ -153,7 +153,7 @@ function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1
    así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
 let measureCtx = null; const emCache = {};
 /* Cuando termina de cargar la letra de los títulos, se vuelven a medir (la primera vez se estimaron) y se repinta lo que haya en pantalla */
-try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
+try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking|pjduel|pjchamp|mbc)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
 function emW(w){
   if(emCache[w] != null) return emCache[w];
   let ok = false; try{ ok = document.fonts && document.fonts.check('900 100px "Big Shoulders Display"'); }catch(e){}
@@ -2841,13 +2841,39 @@ function pjInitials(n){
   return (w.length ? w.slice(0, 2).map(x => x[0]).join("") : n.slice(0, 2)).toUpperCase();
 }
 /* Cromo del personaje: retrato 3:4 con marco crema, pegatina Nº con el color de su categoría y el nombre abajo */
+/* Bando de cada personaje (columna del Excel): una etiqueta pequeña en la carta para saber de un vistazo de qué lado está */
+const PJ_BANDO = {b:["Héroe", "Heroína"], m:["Villano", "Villana"], r:["Rival", "Rival"]};
+const PJB_ICO = {
+  b:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',
+  m:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 2.8c-.6 3.4.5 6 2.9 7.3M18 2.8c.6 3.4-.5 6-2.9 7.3"/><circle cx="12" cy="14.6" r="6.2"/><path d="M9.6 14h.01M14.4 14h.01" stroke-width="3"/></svg>',
+  r:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 4l10.5 10.5M19 4L8.5 14.5M4.5 15.5l4 4M19.5 15.5l-4 4M6 18l-2 2M18 18l2 2"/></svg>'
+};
+const pjBando = p => { const b = PJ_BANDO[p.b]; return b ? b[p.sx === "m" ? 1 : 0] : ""; };
+/* Tamaño del nombre en la placa (en cqw, 86 de ancho útil): una línea si cabe grande; si no, dos */
+const pjFitCache = new Map();
+function pjNameFit(n){
+  if(pjFitCache.has(n)) return pjFitCache.get(n);
+  const words = n.toUpperCase().split(/\s+/), sp = .25, W = 86;
+  let fs = Math.min(12.5, (W - 1) / Math.max(.5, ...words.map(emW))), lines = 1;
+  for(;;){
+    const per = W / fs; let cur = 0; lines = 1;
+    for(const w of words){ const wl = emW(w), need = cur ? cur + sp + wl : wl; if(need <= per) cur = need; else { lines++; cur = wl; } }
+    if(lines === 1 || (lines === 2 && fs <= 9.8) || fs <= 6) break;
+    fs -= .4;
+  }
+  const r = {fs:Math.round(fs * 10) / 10, lines};
+  if(document.fonts && document.fonts.check && document.fonts.check('900 100px "Big Shoulders Display"')) pjFitCache.set(n, r);
+  return r;
+}
+/* Cromo: marco crema, retrato, pegatina Nº en el color de la categoría y placa crema con el nombre y la película en oscuro (se leen bien sobre cualquier retrato) */
 function pjCardHTML(p, o){
   o = o || {};
   const art = p.img
     ? `<img class="pjc-img${o.mirror ? " mirror" : ""}" src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async" draggable="false">`
     : `<span class="pjc-fb" aria-hidden="true"><b>${esc(pjInitials(p.n))}</b><small>Retrato en camino</small></span>`;
-  return `<span class="pjc c-${p.cat}">${art}<span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
-    <span class="pjc-plate"><b class="pjc-n">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} · ${p.y}</span></span></span>`;
+  const fit = pjNameFit(p.n), band = pjBando(p);
+  return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}</span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
+    <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i></span></span></span>`;
 }
 function pjThumb(p){
   return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
