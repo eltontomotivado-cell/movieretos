@@ -151,10 +151,12 @@ function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1
 /* Tamaño del título (en % del ancho de la carta): se mide el texto con la tipografía real,
    así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
 let measureCtx = null; const emCache = {};
+/* Cuando termina de cargar la letra de los títulos, se vuelven a medir (la primera vez se estimaron) y se repinta lo que haya en pantalla */
+try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
 function emW(w){
   if(emCache[w] != null) return emCache[w];
   let ok = false; try{ ok = document.fonts && document.fonts.check('900 100px "Big Shoulders Display"'); }catch(e){}
-  if(!ok) return w.length * .56;
+  if(!ok) return w.length * .62; // sin la letra cargada, una estimación prudente (las palabras anchas como «CORAZONES» no se parten)
   if(!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
   measureCtx.font = '900 100px "Big Shoulders Display"';
   return emCache[w] = measureCtx.measureText(w).width / 100;
@@ -588,6 +590,32 @@ function focusBack(k){
   if(!el || el.disabled) return;
   try{ el.focus({preventScroll:true}); if(k.end && el.setSelectionRange && /^(text|search|)$/.test(el.type || "")){ const n = el.value.length; el.setSelectionRange(n, n); } }catch(e){}
 }
+/* Cómo se juega cada modo, en tres pasos, desde su propia pantalla (la página «Cómo se juega» queda de referencia) */
+const MODE_HELP = {
+  bt:["Batalla", [
+    ["Salen dos películas", "Votad a mano alzada (o cada uno en su móvil) y tocad la que gana: pasa de ronda y la otra se elimina."],
+    ["Ronda a ronda", "Las que pasan se vuelven a barajar hasta que solo queda una: la mejor película de vuestra batalla."],
+    ["¿Empate?", "Decide la que tenga más Óscar, una moneda o el votante más veterano. Cada duelo cuenta en la clasificación de todo el mundo."]]],
+  ne:["Cartelera", [
+    ["Encended el cartel", "Las letras del título se encienden una a una, en desorden, como un neón que arranca."],
+    ["Quien lo sepa, que lo grite", "Pulsa «¡La tengo!» y dice el título en alto. Con varios móviles, cada uno lo puede escribir en el suyo."],
+    ["Puntos", "Si acierta, gana tantos puntos como letras quedaban apagadas. Si falla, esa ronda se queda sin puntos."]]],
+  cr:["Creativo", [
+    ["Tu carta y el dado", "En tu turno ves una película (que nadie más la vea) y el dado dice cómo representarla: teatro, dibujo, neón, vocales, preguntas o eres la estrella."],
+    ["Que la adivinen", "Los demás tienen que acertarla antes de que se acabe el tiempo. Si no la conoces, «No la conozco» te da otra."],
+    ["Puntos", "Suma un punto quien la adivina y, con tres jugadores o más, también quien la representa. Gana quien llega antes a los puntos acordados."]]],
+  rt:["Reto del día", [
+    ["Una película escondida", "La misma para todo el mundo, en el letrero. Cambia cada día a medianoche."],
+    ["Pon letras", "Ve poniendo letras de una en una. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título (da igual una tilde o una errata)."],
+    ["Puntos e intentos", "Ganas tantos puntos como letras quedaban por poner. Tienes tres intentos. Después, vota el duelo del día y mira qué ha votado la gente."]]]
+};
+const helpBtn = k => `<button class="icon-btn" data-act="mode-help" data-v="${k}" aria-label="Cómo se juega"><b class="q">?</b></button>`;
+function openModeHelp(k){
+  const h = MODE_HELP[k]; if(!h) return;
+  openSheet(`<h2>Cómo se juega · ${esc(h[0])}</h2>
+    <ol class="howto">${h[1].map(([t, d], i) => `<li><span class="howto-n">${i+1}</span><span><b>${esc(t)}</b><span>${esc(d)}</span></span></li>`).join("")}</ol>
+    <div class="btn-row" style="margin-top:14px"><button class="btn secondary" data-act="mode-help-all">Todas las reglas</button><button class="btn primary" data-act="close-layer">Entendido</button></div>`);
+}
 function topBack(title, sub, act){
   return `<button class="icon-btn" data-act="${act||"home"}" aria-label="Volver">${I.back}</button>
     <h1 class="tb-title">${sub ? `<span class="tb-sub">${esc(sub)}</span>` : ""}${esc(title)}</h1>`;
@@ -686,7 +714,7 @@ VIEWS.home = {
 
 /* ---------- Preparar batalla ---------- */
 VIEWS.btsetup = {
-  top: () => topBack("Batalla", "Preparar"),
+  top: () => topBack("Batalla", "Preparar") + helpBtn("bt"),
   body(){
     const su = S.setup;
     const max = poolFor(su).length;
@@ -852,6 +880,7 @@ function duelSideHTML(g){
 // Las carátulas tan grandes como quepan en alto, sin deformarse
 function fitDuel(){
   const d = $(".stage.wide .duel"); if(!d) return;
+  const stage = d.closest(".stage"); if(stage) stage.style.gridTemplateColumns = "";
   d.style.maxWidth = "none";
   const h = d.clientHeight, gap = parseFloat(getComputedStyle(d).columnGap) || 40;
   const colW = (d.clientWidth - gap) / 2;
@@ -859,6 +888,8 @@ function fitDuel(){
   const total = Math.round(w * 2 + gap) + "px";
   d.style.maxWidth = total;
   const ds = $(".duel-descs"); if(ds) ds.style.maxWidth = total;
+  // La primera columna mide lo que las carátulas: así el grupo (carátulas + panel) queda centrado y sin hueco
+  if(stage) stage.style.gridTemplateColumns = `${total} clamp(300px,24vw,400px)`;
 }
 window.addEventListener("resize", () => { if(S.view === "duel") fitDuel(); });
 function toggleFullscreen(){
@@ -1238,7 +1269,7 @@ function openFilm(id){
 
 /* ---------- Creativo: preparar ---------- */
 VIEWS.crsetup = {
-  top: () => topBack("Creativo", "Preparar"),
+  top: () => topBack("Creativo", "Preparar") + helpBtn("cr"),
   body(){
     const su = S.crSetup;
     if(su.goal == null) su.goal = 10;
@@ -1676,7 +1707,7 @@ function playersInputs(list, key, act){
     ${list.length < 12 ? `<button class="ghost" data-act="${act}-addp">+ Añadir jugador</button>` : ""}</div>`;
 }
 VIEWS.nesetup = {
-  top: () => topBack("Cartelera", "Preparar"),
+  top: () => topBack("Cartelera", "Preparar") + helpBtn("ne"),
   body(){
     const su = S.neSetup;
     return `<section class="setup">
@@ -1724,8 +1755,9 @@ function neCountText(ne){
 /* Tamaño del rótulo según la longitud de las palabras y del título */
 function neSize(t){
   const W = Math.max(...t.split(/\s+/).map(w => [...w].length)), L = [...t].length;
-  const vw = Math.min(118 / Math.max(W, 4), L > 30 ? 8 : L > 18 ? 9.5 : 11);
-  return `font-size:min(${vw.toFixed(2)}vw,${Math.round(vw * 4.8)}px)`;
+  // El cartel es un contenedor (cqw = % de su ancho): la palabra más larga ocupa casi todo el ancho; con títulos muy largos, algo menos
+  const cq = Math.min(88 / (Math.max(W, 3) * 0.66), 30) * (L > 30 ? 0.85 : 1);
+  return `font-size:min(${cq.toFixed(2)}cqw,130px)`;
 }
 let neTimer = null;
 /* Lo que ven los móviles de la sala: el rótulo con «_» en las letras apagadas (sin revelar las apagadas) */
@@ -1960,10 +1992,10 @@ function rtOrder(f, day){
 /* Tamaño de las letras del letrero: las más grandes en las que caben las palabras y las filas (medidas en % del ancho del panel) */
 function boardFit(t){
   const words = t.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w].reduce((a, c) => a + (isLetter(c) ? .82 : .42), 0));
-  for(let fs = 15; fs > 4.5; fs -= .5){
+  for(let fs = 19; fs > 4.5; fs -= .5){
     const cap = 100 / fs; let rows = 1, cur = 0, ok = true;
     for(const w of words){ if(w > cap){ ok = false; break; } const need = cur ? cur + .5 + w : w; if(need <= cap) cur = need; else { rows++; cur = w; } }
-    if(ok && rows * 1.4 * fs <= 66) return fs;
+    if(ok && rows * 1.4 * fs <= 80) return fs;
   }
   return 4.5;
 }
@@ -2121,7 +2153,7 @@ VIEWS.reto = {
   top(){
     const day = madridNow().day;
     let date = ""; try{ date = new Date(dayMs(day)).toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"long", timeZone:"UTC"}); }catch(e){}
-    return topBack("Reto del día", `Nº ${retoNum(day)}${date ? " · " + date : ""}`);
+    return topBack("Reto del día", `Nº ${retoNum(day)}${date ? " · " + date : ""}`) + helpBtn("rt");
   },
   body(){
     const r = retoState();
@@ -3543,6 +3575,8 @@ const A = {
     render(true);
   },
   "sala-help"(){ openSalaHelp(); },
+  "mode-help"(el){ openModeHelp(el.dataset.v); },
+  "mode-help-all"(){ closeSheet(); go("reglas"); },
   "sala-code"(){
     if(!SALA.code || SALA.role !== "host") return;
     ensureQR();
