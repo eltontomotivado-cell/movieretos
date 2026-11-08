@@ -1040,7 +1040,14 @@ const PELICULAS = [
 ["im",9,"Ex Machina",2014,"Alex Garland",1,"cf+dra"],
 ["im",10,"Rocketman",2019,"Dexter Fletcher",1,"mus+dra"],
 ["im",11,"El final de Oak Street",2026,"David Robert Mitchell",0,"cf+acc"],
-["im",12,"Las brujas",1990,"Nicolas Roeg",0,"cf+com+mie"]
+["im",12,"Las brujas",1990,"Nicolas Roeg",0,"cf+com+mie"],
+["im",13,"Risky Business",1983,"Paul Brickman",0,"com+rom"],
+["im",14,"10 razones para odiarte",1999,"Gil Junger",0,"com+rom"],
+["im",15,"Historias del Kronen",1995,"Montxo Armendáriz",0,"dra"],
+["im",16,"Juno",2007,"Jason Reitman",1,"com+dra"],
+["im",17,"Un día de furia",1993,"Joel Schumacher",0,"dra+cri"],
+["im",18,"Los extraños",2008,"Bryan Bertino",0,"mie"],
+["im",19,"Black Phone",2021,"Scott Derrickson",0,"mie"]
 ];
 
 // Películas retiradas del juego (secuelas de sagas que ya tienen su primera película). Siguen en PELICULAS para que
