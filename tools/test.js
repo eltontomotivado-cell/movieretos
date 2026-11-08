@@ -56,6 +56,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const mode = () => p.evaluate(() => document.documentElement.dataset.mode || (document.documentElement.dataset.pj ? "pj" : ""));
     await p.goto(BASE + "/"); await wait(600);
     ok(await mode() === "", "el inicio no tiene el fondo de siempre");
+    // Paleta «Ciruela noche»: el fondo general y la barra del navegador
+    ok(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sala").trim()) === "#1a1324", "el inicio no tiene el fondo ciruela");
+    ok(await p.$eval('meta[name="theme-color"]', e => e.content) === "#1a1324", "la barra del navegador no va en ciruela");
     for (const [to, m] of [["btsetup", "bt"], ["nesetup", "ne"], ["crsetup", "cr"]]) {
       await p.click(`[data-act="go"][data-to="${to}"]`); await wait(300);
       ok(await mode() === m, `${to} no tiene su fondo (${m})`);
