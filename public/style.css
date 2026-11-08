@@ -318,7 +318,7 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .stand li span{font-family:var(--f-display);font-weight:900;font-size:24px}
 
 /* ---------- Neón ---------- */
-.neon-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 14px;border-radius:var(--r);background:radial-gradient(ellipse at center,#3a140f 0%,#0c0508 72%);border:1px solid var(--linea);overflow:hidden;position:relative}
+.neon-stage{container-type:inline-size;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 14px;border-radius:var(--r);background:radial-gradient(ellipse at center,#3a140f 0%,#0c0508 72%);border:1px solid var(--linea);overflow:hidden;position:relative}
 .neon-stage::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff06 0 2px,transparent 2px 4px);pointer-events:none}
 .neon-text{position:relative;font-family:var(--f-tube);font-size:clamp(34px,10.5vw,64px);line-height:1.18;letter-spacing:.05em;color:#ffe9d6;overflow-wrap:anywhere;text-wrap:balance}
 .neon-text .w{display:inline-block;white-space:nowrap}
@@ -553,12 +553,14 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   body[data-view="duel"]{--col:calc(1680px - 2 * clamp(24px,3vw,56px));--gut:clamp(24px,3vw,56px)}
   body[data-view="duel"] .topbar .tb-title{font-size:30px}
   .fs-btn{display:grid}
-  .stage.wide{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,400px);grid-template-rows:minmax(0,1fr) auto;column-gap:clamp(24px,3vw,56px);row-gap:16px}
+  .stage.wide{display:grid;justify-content:center;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,400px);grid-template-rows:minmax(0,1fr) auto;column-gap:clamp(24px,3vw,56px);row-gap:16px}
   .stage.wide .duel{grid-column:1;grid-row:1;gap:clamp(28px,3vw,64px);width:100%;margin:0 auto;align-self:stretch;align-items:center}
   .stage.wide .vs{width:78px;height:78px;font-size:32px}
   .duel-descs{grid-column:1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,3vw,64px);width:100%;margin:0 auto}
   .duel-desc b{display:block;font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1;text-transform:uppercase}
   .duel-desc span{display:block;font-family:var(--f-type);font-size:13px;color:var(--texto-2);margin:3px 0 6px}
+  /* El título, el año y la dirección ya están en la carátula: debajo, solo «de qué va» */
+  .duel-desc > b,.duel-desc > span{display:none}
   .duel-desc p{font-size:15px;line-height:1.45;color:var(--texto-2);text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .stage-side{grid-column:2;grid-row:1 / 3;align-self:center;display:flex;flex-direction:column;gap:18px}
   .side-round{display:flex;flex-direction:column;gap:4px}
