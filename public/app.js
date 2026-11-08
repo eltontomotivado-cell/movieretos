@@ -384,13 +384,35 @@ function announceMove(m){
 
 async function fetchRanking(){
   try{
-    const r = await fetch("/api/ranking");
+    // Con tiempo máximo: durante un bloqueo de LaLiga la conexión se queda colgada hasta que el navegador se rinde
+    const ac = typeof AbortController !== "undefined" ? new AbortController() : null, t = ac ? setTimeout(() => ac.abort(), 8000) : 0;
+    const r = await fetch("/api/ranking", ac ? {signal:ac.signal} : undefined).finally(() => clearTimeout(t));
     if(!r.ok) throw new Error(String(r.status));
     const d = await r.json();
     if(!d || !Array.isArray(d.films)) throw new Error("datos");
     NET.data = d; NET.state = "live"; lsSet("mr.rk", d); bump();
   }catch(e){ NET.state = NET.data ? "stale" : "error"; }
   refreshStatus();
+}
+/* Sin conexión con el servidor de movieRetos. Si el móvil sí tiene internet, casi siempre es el bloqueo de LaLiga: durante
+   los partidos, algunas operadoras españolas bloquean direcciones de Cloudflare (donde está movieRetos) y caen miles de webs.
+   Se avisa con una línea y «¿Por qué?» lo explica. Mientras, se juega con la copia sin conexión (sw.js). */
+const netDown = () => NET.state === "stale" || NET.state === "error";
+function netNoteHTML(txt){
+  const off = navigator.onLine === false;
+  return `<p class="netnote" role="status"><i aria-hidden="true"></i><span>${txt || (off ? "Sin internet. Puedes seguir jugando: Batalla, Cartelera y Creativo funcionan sin conexión." : "No llegamos al servidor de movieRetos. Puedes seguir jugando: Batalla, Cartelera y Creativo funcionan sin conexión.")}</span><button class="link" data-act="net-why">¿Por qué?</button></p>`;
+}
+function openNetWhy(){
+  openSheet(`<h2>¿Por qué no conecta?</h2>
+    <p class="lead">Tu móvil no llega al servidor de movieRetos. Si es fin de semana y hay fútbol, casi seguro es el <b>bloqueo de LaLiga</b>: durante los partidos, algunas operadoras españolas bloquean direcciones de Cloudflare, donde está movieRetos, y caen miles de webs que no tienen nada que ver.</p>
+    <ol class="net-steps">
+      <li><b>Conéctate a una wifi</b> de otra compañía.</li>
+      <li>O instala la app gratuita <b>1.1.1.1</b> (de Cloudflare) y activa <b>WARP</b>.</li>
+      <li>O espera a que acabe el partido: vuelve solo.</li>
+    </ol>
+    <p class="hint">Mientras, puedes jugar a Batalla, Cartelera y Creativo sin conexión. Tus votos se guardan en el móvil y se suben solos cuando vuelva. El ranking, las salas y el Reto necesitan conexión.</p>
+    <p class="hint">No uses «Reparar la web» mientras dure: borraría la copia que te deja jugar sin conexión.</p>
+    <div class="btn-row" style="margin-top:14px"><button class="btn primary" data-act="close-layer">Entendido</button></div>`);
 }
 /* Señales de vida del inicio. Solo salen cifras que ayudan: «hoy lo han jugado 2 personas» hace que la web parezca vacía,
    así que por debajo de LIVE_MIN no se enseña el número (con 0 sí: «Estrénalo tú»). Solo con datos recién llegados del servidor. */
@@ -719,6 +741,7 @@ VIEWS.home = {
     return `<section class="home">
       <div class="logo"><img src="/logo/logo.svg" alt="movieRetos" width="1580" height="400" fetchpriority="high"></div>
       <div id="shelf-slot"></div>
+      ${netDown() ? netNoteHTML() : ""}
       <div class="hero">
         <div class="hero-main">
           <h1 class="hero-h">¿Cuál es la <em>mejor</em> película de la historia?</h1>
@@ -2453,7 +2476,7 @@ function salaPanelHTML(on){
   if(!(on === undefined ? S.setup.room : on) || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
   ensureQR();
   const link = salaLink(SALA.code);
-  return `<div id="sala-panel" class="sala-panel">
+  return `<div id="sala-panel" class="sala-panel">${!salaOpen() && SALA.retry >= 2 ? netNoteHTML("No llegamos al servidor de la sala. Seguimos intentándolo.") : ""}
     <div><span class="field-label">Tu nombre</span><input id="sala-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Anfitrión" value="${esc(lsGet("mr.name", "") || "")}"><p class="hint" style="margin-top:6px">Tú también votas, como uno más. Los demás escriben el suyo al entrar.</p></div>
     <div class="sala-code-row">
       <div class="sala-qr">${qrSVG(link)}</div>
@@ -2469,7 +2492,7 @@ function voteBarHTML(){
   const g = S.game;
   if(!g || !g.sala) return `<div id="votebar"></div>`;
   const st = SALA.state;
-  if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span></div>`;
+  if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span>${SALA.retry >= 2 ? ` <button class="link" data-act="net-why">¿Por qué?</button>` : ""}</div>`;
   const players = st.players || [];
   const live = st.duel && st.duel.id === duelKey(g);
   const mixed = !!g.sala.mixed;
@@ -2728,7 +2751,7 @@ VIEWS.sala = {
       inner = `<div class="cr-center"><p class="neon-hint">No has podido entrar</p><h2 class="cr-big" style="font-size:38px">${esc(JOIN_ERR[SALA.err])}</h2></div>
         <button class="btn primary" data-act="sala-retry">Volver a intentarlo</button>`;
     }else if(!st){
-      inner = `<div class="cr-center"><p class="neon-hint">Conectando…</p><h2 class="cr-big">Sala ${esc(SALA.code || "")}</h2></div>`;
+      inner = `<div class="cr-center"><p class="neon-hint">Conectando…</p><h2 class="cr-big">Sala ${esc(SALA.code || "")}</h2>${SALA.retry >= 2 ? netNoteHTML("No llegamos al servidor de la sala. Seguimos intentándolo.") : ""}</div>`;
     }else if(!st.host){
       inner = `<div class="cr-center"><p class="neon-hint">En pausa</p><h2 class="cr-big">Esperando a la pantalla principal</h2><p class="cr-lead">En cuanto vuelva, seguís votando.</p></div>`;
     }else if(st.mode === "cr" && st.cr){
@@ -3165,7 +3188,7 @@ function pjCoin(){
 /* Barra de votos de la sala en la pantalla principal (duelo de personajes y Matar, besar o casar) */
 function pjVoteBarHTML(liveId, kind){
   const st = SALA.state;
-  if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span></div>`;
+  if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span>${SALA.retry >= 2 ? ` <button class="link" data-act="net-why">¿Por qué?</button>` : ""}</div>`;
   const players = st.players || [];
   const live = kind === "mbc" ? !!(st.mbc && st.mbc.id === liveId) : !!(st.duel && st.duel.id === liveId);
   const voted = players.filter(p => p.voted).length;
@@ -3676,6 +3699,7 @@ const A = {
   },
   "tie-revote"(){ const g = S.game; if(!g || !g.sala) return; g.vtry = (g.vtry || 0) + 1; closeSheet(); salaSendDuel(); toast("Otra vez: ¡a votar!"); },
   "sala-help-join"(){ closeSheet(); go("join"); },
+  "net-why"(){ openNetWhy(); },
   "sala-new"(){ salaStart("host", newCode(), {key:newKey()}); render(true); },
   "sala-share"(){ shareOut(`Entra en mi sala de movieRetos para votar: código ${SALA.code}`, salaLink(SALA.code)); },
   "sala-close"(){ salaSend({t:"close"}); },
@@ -3939,6 +3963,16 @@ function start(){
   swSetup();
   // En el inicio, las fichas se piden cuando la portada ya está pintada y el móvil está libre
   window.addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || (f => f()))(needFichas), 4000));
+  window.addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || (f => f()))(prefetchOffline), 9000));
+}
+/* Para jugar durante un bloqueo o sin conexión: se piden en segundo plano los datos de Personajes, y el service worker los
+   guarda (las fichas ya se piden en cada visita). Los retratos se guardan según se ven. Nada si el móvil ahorra datos. */
+function prefetchOffline(){
+  try{
+    if(!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    if(navigator.connection && navigator.connection.saveData) return;
+    ["/personajes.js", "/pjnotas.js"].forEach(u => fetch(u).catch(() => {}));
+  }catch(e){}
 }
 /* Versión nueva publicada: cuando el service worker nuevo toma el mando, la web se recarga sola si estás en el inicio
    (sin ninguna hoja abierta); si estás jugando, al volver al inicio. Con la web abierta mucho rato (pestaña o app instalada

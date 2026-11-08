@@ -81,11 +81,48 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + "/"); await wait(2500);
     await p.evaluate(() => { localStorage.setItem("mr.retohist", JSON.stringify({"2026-01-01": {n: 1}})); });
     await p.goto(BASE + "/reparar"); await wait(2500);
-    ok((await p.$$("#pasos li.ok")).length === 3, "no se completan los tres pasos");
+    ok((await p.$$("#pasos li.ok")).length === 4, "no se completan los cuatro pasos");
     ok(await p.evaluate(() => caches.keys().then(k => !k.some(n => n.startsWith("movieretos")))), "queda la copia sin conexión");
     ok(await p.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length === 0)), "queda el service worker");
     ok(await p.evaluate(() => !!localStorage.getItem("mr.retohist")), "ha borrado la racha");
     ok(/Copias guardadas/.test(await p.$eval("#detalle", e => e.textContent)), "no sale el detalle");
+    await ctx.close();
+  });
+
+  // Bloqueo de LaLiga: durante los partidos, el móvil no llega al servidor (Cloudflare)
+  await step("Bloqueo: con el móvil sin conexión, la web abre desde su copia y se puede jugar", async () => {
+    const ctx = await browser.newContext(PHONE);
+    await ctx.addInitScript(() => { try { localStorage.setItem("mr.seen", "true"); } catch (e) {} });
+    const p = await ctx.newPage();
+    p.on("pageerror", e => errs.push(`bloqueo: ${e.message}`));
+    await p.goto(BASE + "/"); await wait(3000); await p.reload(); await wait(2000);
+    ok(await p.evaluate(() => !!navigator.serviceWorker.controller), "el modo sin conexión no se ha instalado");
+    await ctx.setOffline(true);
+    await p.reload(); await wait(4500);
+    ok((await p.evaluate(() => document.body.dataset.view)) === "home", "sin conexión no abre el inicio");
+    ok((await p.$$(".tape")).length > 0, "sin conexión no salen las cintas");
+    // (el aviso de «no llegamos al servidor» lo comprueba el paso siguiente: aquí el ranking aún sale de la caché de 15 s del navegador)
+    await p.click('[data-act="quick"]'); await wait(800);
+    const go = await p.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(400); }
+    ok(await p.$('[data-act="pick"]'), "sin conexión no se puede jugar la partida rápida");
+    await ctx.close();
+  });
+
+  await step("Bloqueo: sin servidor, el inicio avisa y explica, y /reparar no borra la copia", async () => {
+    const ctx = await browser.newContext(PHONE);
+    await ctx.addInitScript(() => { try { localStorage.setItem("mr.seen", "true"); } catch (e) {} });
+    const p = await ctx.newPage();
+    p.on("pageerror", e => errs.push(`sin-servidor: ${e.message}`));
+    await p.goto(BASE + "/"); await wait(3000); await p.reload(); await wait(1500);
+    await ctx.route("**/api/**", r => r.abort("timedout"));
+    await p.reload(); await wait(2500);
+    ok(await p.$(".netnote"), "el inicio no avisa de que no llega al servidor");
+    await p.click('[data-act="net-why"]'); await wait(400);
+    ok(/LaLiga/.test(await text(p, "#layer")), "«¿Por qué?» no explica el bloqueo");
+    await p.goto(BASE + "/reparar"); await wait(3500);
+    ok(await p.$("#bloqueo:not([hidden])"), "/reparar no explica que no llega al servidor");
+    ok(await p.evaluate(() => caches.keys().then(k => k.some(n => n.startsWith("movieretos")))), "/reparar ha borrado la copia sin servidor");
+    ok(await p.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length > 0)), "/reparar ha quitado el modo sin conexión sin servidor");
     await ctx.close();
   });
 
