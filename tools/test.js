@@ -62,6 +62,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.$('[data-act="pick"]'), "el duelo no sale");
   });
 
+  await step("Si la web no arranca, nunca queda una pantalla vacía: sale el aviso con /reparar y el error", async () => {
+    const p = await mk("sin-arrancar");
+    await p.route("**/app.js", r => r.abort());
+    await p.goto(BASE + "/"); await wait(1000);
+    ok(/cargando movieretos/i.test(await text(p, "#view")), "no sale «Cargando movieRetos…»");
+    await wait(7500);
+    ok(/no ha terminado de cargar/i.test(await text(p, "#view")), "no sale el aviso");
+    ok(await p.$('#view a[href="/reparar"]'), "no sale el enlace a /reparar");
+    ok(/No ha cargado \/app\.js/.test(await text(p, "#view")), "no dice qué ha fallado");
+    ok(/app\.js/.test(await p.evaluate(() => localStorage.getItem("mr.errs") || "")), "no apunta el error en mr.errs");
+  });
+
   await step("/reparar borra la copia sin conexión y deja las partidas y la racha", async () => {
     const ctx = await browser.newContext(PHONE);  // con service worker, como un móvil de verdad
     const p = await ctx.newPage();

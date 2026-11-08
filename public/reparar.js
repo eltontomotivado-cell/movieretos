@@ -5,6 +5,7 @@
   const $ = id => document.getElementById(id);
   const mark = (id, ok, txt) => { const li = $(id); li.className = ok ? "ok" : "ko"; li.querySelector("b").textContent = ok ? "✓" : "✗"; if(txt) li.querySelector("span").textContent = txt; };
   const lines = [];
+  let data = [];
   const add = (k, v) => lines.push(k + ": " + v);
   async function run(){
     add("Fecha", new Date().toISOString());
@@ -23,6 +24,16 @@
     try{ mr = Object.keys(localStorage).filter(k => k.startsWith("mr.")); }catch(e){ add("Datos", "error " + e.message); }
     add("Datos guardados", mr.length ? mr.sort().join(", ") : "ninguno");
     try{ const h = sessionStorage.getItem("mr.heal"); if(h) add("Última recarga automática", new Date(+h).toISOString()); }catch(e){}
+    // Los últimos errores que ha apuntado la web en este móvil (arranque.js)
+    try{
+      const errs = JSON.parse(localStorage.getItem("mr.errs") || "[]");
+      if(Array.isArray(errs) && errs.length) errs.slice(-8).forEach(x => add("Error " + new Date(+x.t || 0).toISOString().slice(5, 19).replace("T", " "), x.m));
+      else add("Errores", "ninguno apuntado");
+    }catch(e){}
+    // Para copiar: el detalle y los datos guardados (los grandes, solo su tamaño), para poder reproducirlo tal cual
+    try{
+      data = mr.sort().map(k => { const v = localStorage.getItem(k) || ""; return k + " = " + (v.length <= 4000 ? v : "(" + v.length + " caracteres)"); });
+    }catch(e){}
     mark("p1", true, "Versión de este móvil: " + (names.filter(n => n.startsWith("movieretos")).map(n => n.replace("movieretos-", "")).join(", ") || "ninguna guardada"));
     // Primero se quita el service worker (la próxima vez se instala el de la versión publicada)…
     try{
@@ -42,6 +53,13 @@
     }catch(e){ mark("p3", false, "No se ha podido borrar la copia: " + e.message); }
     $("detalle").textContent = lines.join("\n");
     const a = $("abrir"); a.removeAttribute("aria-disabled"); a.focus();
+    const c = $("copiar"), full = lines.join("\n") + "\n\nDatos guardados:\n" + data.join("\n");
+    c.hidden = false;
+    c.addEventListener("click", () => {
+      const done = () => { c.textContent = "Copiado: pégalo en el chat"; };
+      const manual = () => { const t = $("copia"); t.hidden = false; t.value = full; t.focus(); t.select(); c.textContent = "Mantén pulsado el texto para copiarlo"; };
+      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done, manual); else manual();
+    });
   }
   // Se espera a que la página haya bajado todo (fuentes incluidas), para que no se vuelva a guardar nada después de borrar
   const ready = () => Promise.all([

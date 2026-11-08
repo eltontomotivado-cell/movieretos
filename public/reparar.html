@@ -30,6 +30,10 @@
   details{margin-top:22px;padding:12px 16px;border-radius:14px;background:var(--sala-2);border:1px solid var(--linea);font-size:14px;color:var(--texto-2)}
   summary{cursor:pointer;font-weight:700;color:var(--texto);min-height:28px}
   pre{white-space:pre-wrap;word-break:break-word;font:13px/1.45 'Courier Prime',ui-monospace,monospace;margin:10px 0 0;color:var(--texto-2)}
+  .btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:12px;padding:12px 18px;border-radius:14px;background:var(--sala-2);border:1.5px solid var(--linea);color:var(--texto);font:700 16px/1.2 'Figtree',system-ui,sans-serif;cursor:pointer}
+  .btn2[hidden],textarea[hidden]{display:none}
+  .btn2:focus-visible{outline:2px solid var(--neon);outline-offset:3px}
+  textarea{width:100%;margin-top:10px;padding:10px;border-radius:10px;background:var(--sala-2);color:var(--texto-2);border:1px solid var(--linea);font:12px/1.4 'Courier Prime',ui-monospace,monospace}
   .note{font-size:14px;color:var(--texto-3);text-align:center;margin:16px 0 0}
 </style>
 </head>
@@ -50,6 +54,8 @@
     <summary>Detalle para avisar (si sigue sin cargar, haz una captura de esto)</summary>
     <pre id="detalle">…</pre>
   </details>
+  <button class="btn2" id="copiar" type="button" hidden>Copiar el detalle para mandarlo</button>
+  <textarea id="copia" hidden readonly rows="8" aria-label="Detalle para copiar"></textarea>
 </main>
 <script src="/reparar.js"></script>
 </body>

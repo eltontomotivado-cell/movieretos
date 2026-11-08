@@ -597,7 +597,8 @@ function render(soft){
     if(v.mount) v.mount();
   }catch(e){
     console.error(e);
-    if(healOnce()) return;
+    if(window.__mrErr) window.__mrErr("Pantalla " + S.view + ": " + ((e && e.message) || e));
+    healOnce();
     $("#topbar").innerHTML = "";
     main.className = "";
     const why = String((e && e.message) || e || "").slice(0, 140);
@@ -610,17 +611,16 @@ function render(soft){
   if(keep) focusBack(keep);
 }
 /* Si una pantalla falla, casi siempre es una mezcla de versiones: el modo sin conexión ha dado un archivo de la versión
-   anterior y otro de la nueva (pasa con la red lenta justo después de publicar). Se recarga sola una vez, como mucho
-   cada 2 minutos (mr.heal, solo mientras la pestaña está abierta), pidiendo antes al service worker que se actualice. */
+   anterior y otro de la nueva (pasa con la red lenta justo después de publicar). Se pinta la pantalla de error (nunca
+   en blanco) y se recarga sola una vez a los 1,5 s, como mucho cada 2 minutos (mr.heal, solo mientras la pestaña está
+   abierta). Se pide al service worker que mire si hay versión nueva, pero sin esperarle: con la red lenta puede tardar. */
 function healOnce(){
   try{
-    if(Date.now() - (+sessionStorage.getItem("mr.heal") || 0) < 120000) return false;
+    if(Date.now() - (+sessionStorage.getItem("mr.heal") || 0) < 120000) return;
     sessionStorage.setItem("mr.heal", String(Date.now()));
-  }catch(e){ return false; }
-  const again = () => location.reload();
-  const sw = navigator.serviceWorker;
-  if(sw && sw.getRegistration) sw.getRegistration().then(r => r && r.update()).catch(() => {}).then(again); else again();
-  return true;
+  }catch(e){ return; }
+  try{ const sw = navigator.serviceWorker; if(sw && sw.getRegistration) sw.getRegistration().then(r => r && r.update()).catch(() => {}); }catch(e){}
+  setTimeout(() => location.reload(), 1500);
 }
 /* Las partidas guardadas de cada pantalla, para poder borrar una que esté rota */
 const SAVED_OF = {duel:"mr.current", champ:"mr.current", cr:"mr.cr", ne:"mr.ne", pjduel:"mr.pjcur", pjchamp:"mr.pjcur"};
