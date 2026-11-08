@@ -28,11 +28,11 @@ for (const f of ["public/fichas.json", "public/reto.json", "public/manifest.webm
 
 // 2. Películas
 const app = rd("public/app.js"), worker = rd("src/worker.js");
-let P = [], RET = [], NUC = [];
+let P = [], RET = [], NUC = [], REC = {};
 try {
   const ctx = {};
-  vm.runInNewContext(rd("public/peliculas.js") + `;this.P = PELICULAS; this.R = typeof RETIRADAS !== "undefined" ? RETIRADAS : []; this.N = typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : [];`, ctx);
-  P = ctx.P; RET = ctx.R; NUC = ctx.N;
+  vm.runInNewContext(rd("public/peliculas.js") + `;this.P = PELICULAS; this.R = typeof RETIRADAS !== "undefined" ? RETIRADAS : []; this.N = typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : []; this.C = typeof RECOMENDADAS !== "undefined" ? RECOMENDADAS : {};`, ctx);
+  P = ctx.P; RET = ctx.R; NUC = ctx.N; REC = ctx.C || {};
 } catch (e) { fail("public/peliculas.js no se puede cargar: " + e.message); }
 const TAGS = new Set(["fam", "ani", "com", "acc", "mie", "rom", "cf", "dra", "his", "cri", "mus"]);
 const seriesApp = new Set(((app.match(/const SERIES = \{([^}]*)\}/) || [])[1] || "").match(/"?([a-z]{2})"?\s*:/g)?.map(x => x.replace(/["\s:]/g, "")) || []);
@@ -61,6 +61,14 @@ for (const r of P) {
 }
 for (const id of RET) if (!ids.has(id)) fail(`RETIRADAS: ${id} no existe`);
 for (const id of NUC) if (!ids.has(id)) fail(`NUCLEO_EXTRA: ${id} no existe`);
+// Recomendadas por el videoclub: películas que existen y están en juego, con su frase
+for (const [id, t] of Object.entries(REC)) {
+  if (!ids.has(id)) fail(`RECOMENDADAS: ${id} no existe`);
+  else if (RET.includes(id)) warn(`RECOMENDADAS: ${id} está retirada (no sale en ningún sitio)`);
+  if (typeof t !== "string" || !t.trim()) fail(`RECOMENDADAS: ${id} sin frase`);
+  else if (t.length > 130) warn(`RECOMENDADAS: la frase de ${id} es larga (${t.length} caracteres)`);
+}
+if (Object.keys(REC).length > 60) warn(`RECOMENDADAS: hay ${Object.keys(REC).length}; si son muchas, la estrella deja de significar algo`);
 
 // 3. Fichas y calendario del Reto
 let F = {}; try { F = JSON.parse(rd("public/fichas.json")); } catch (e) {}

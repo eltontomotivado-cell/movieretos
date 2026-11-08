@@ -83,6 +83,12 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .status i{width:8px;height:8px;border-radius:50%;background:var(--texto-3);display:block}
 .status.live i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .status.warn i{background:var(--amarilla)}
+/* «El videoclub recomienda»: tarjeta pautada, a máquina, como las notas del dependiente */
+.rec-card{margin:4px 0 14px;padding:16px 18px 14px;border-radius:6px;background:#f6efdc repeating-linear-gradient(180deg,transparent 0 27px,#cfd8e8 27px 28px);background-position:0 40px;color:#241018;box-shadow:0 8px 20px #0009;transform:rotate(-.8deg)}
+.rec-k{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-family:var(--f-display);font-weight:900;font-size:19px;line-height:1;text-transform:uppercase;color:#8c0027}
+.rec-k span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--oro);color:#2a1a00;font-size:14px}
+.rec-t{margin:0;font-family:var(--f-type);font-weight:700;font-size:16px;line-height:28px}
+.rec-f{margin:2px 0 0;text-align:right;font-family:var(--f-osd);font-size:17px;color:#5c4335}
 /* ¿Falta alguna película? (inicio) */
 .suggest{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);border:1px dashed var(--linea);background:var(--sala-2)}
 .suggest-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--sala-3);color:var(--oro)}

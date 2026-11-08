@@ -9,6 +9,9 @@ const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), 
 const RETIRED = new Set(typeof RETIRADAS !== "undefined" ? RETIRADAS : []);
 /* Núcleo: las películas más populares (series Azul y Rosa y NUCLEO_EXTRA). El 60 % de cada sorteo sale de aquí. */
 const CORE_EXTRA = new Set(typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : []);
+/* Recomendadas por el videoclub (RECOMENDADAS en peliculas.js: id → la frase de Diego). Estrella en la cinta y tarjeta en la ficha,
+   pero nunca mientras se vota (duelos de la Batalla, voto en la sala, duelo del día del Reto), para no influir. */
+const RECOM = typeof RECOMENDADAS !== "undefined" && RECOMENDADAS && typeof RECOMENDADAS === "object" && !Array.isArray(RECOMENDADAS) ? RECOMENDADAS : {};
 const CORE_SHARE = .6;
 const isCore = id => { const f = BY_ID[id]; return !!f && (f.s === "az" || f.s === "ro" || CORE_EXTRA.has(id)); };
 const BY_ID = Object.create(null);
@@ -190,17 +193,18 @@ const titleSize = t => fitTitle(t, 88, 40, 25);
 const titleSizeWide = t => fitTitle(t, 52, 24, 12);
 /* La carátula de cada película es su cinta VHS (modelo C de Diego), dentro de la caja .vhs de siempre:
    así no cambian los tamaños, la selección del duelo ni el brillo de plástico. */
-function cintaData(f){
-  return {id:f.id, titulo:f.t, anio:f.y, director:f.d, numero:String(f.n).padStart(3, "0"), decada:decName(f.y), serie:f.s, oscar:f.o, paleta:palHex(f), fs:cintaSize(f.t)};
+function cintaData(f, noRec){
+  return {id:f.id, titulo:f.t, anio:f.y, director:f.d, numero:String(f.n).padStart(3, "0"), decada:decName(f.y), serie:f.s, oscar:f.o, paleta:palHex(f), fs:cintaSize(f.t), rec:!noRec && typeof RECOM[f.id] === "string"};
 }
 /* Tamaño del título de la cinta (en cqw): medido con la letra real, 87 de ancho y 46 de alto como mucho, hasta 16 */
 const cintaSize = t => fitTitle(t, 87, 46, 16);
-function cardHTML(f, extra){
-  return `<div class="vhs cv s-${f.s} ${extra||""}">${CintaVHS.html(cintaData(f))}</div>`;
+/* noRec: sin la estrella de recomendada (mientras se vota) */
+function cardHTML(f, extra, noRec){
+  return `<div class="vhs cv s-${f.s} ${extra||""}">${CintaVHS.html(cintaData(f, noRec))}</div>`;
 }
 const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 /* La cinta en pequeño: tira del duelo en el móvil y miniaturas de la clasificación */
-function sleeveSVG(f){ return CintaVHS.html(cintaData(f)); }
+function sleeveSVG(f, noRec){ return CintaVHS.html(cintaData(f, noRec)); }
 /* Tira panorámica del duelo en vertical: estuche a la izquierda, título e información a la derecha */
 function stripHTML(f){
   const x = fichaOf(f.id);
@@ -208,7 +212,7 @@ function stripHTML(f){
   if(x){ const sent = x.d.split(". "); hook = sent[0]; if(hook.length < 45 && sent[1]) hook += ". " + sent[1]; hook = clip(hook, 110); }
   return `<div class="vstrip" style="${paletteStyle(f)}">
     <div class="vs-wash"></div>
-    <div class="vs-sleeve">${sleeveSVG(f)}</div>
+    <div class="vs-sleeve">${sleeveSVG(f, true)}</div>
     ${f.o > 0 ? `<span class="vs-seal">${I.trophy}${f.o}</span>` : ""}
     <div class="vs-right"><span class="vs-kick">${esc(decName(f.y))} · ${f.y}</span>
       <h3 class="vs-title" style="font-size:${titleSizeWide(f.t)}cqw">${esc(f.t)}</h3>
@@ -276,11 +280,17 @@ function fichaHTML(f){
   const x = fichaOf(f.id); if(!x) return "";
   return `<div class="ficha"><p class="ficha-d">${esc(x.d)}</p>${typeof x.x === "string" && x.x ? `<p class="ficha-x"><span>Dato de videoclub</span>${esc(x.x)}</p>` : ""}</div>`;
 }
+/* «El videoclub recomienda»: la tarjeta que dejaba el dependiente en la estantería, con la frase de Diego */
+function recNoteHTML(f){
+  const t = RECOM[f.id]; if(typeof t !== "string" || !t) return "";
+  return `<div class="rec-card"><p class="rec-k"><span aria-hidden="true">★</span>El videoclub recomienda</p><p class="rec-t">${esc(t)}</p><p class="rec-f">— Diego, movieRetos</p></div>`;
+}
 function infoBtn(f){ return fichaOf(f.id) ? `<button class="info-btn" data-act="info" data-id="${f.id}" aria-label="De qué va ${esc(f.t)}">i · De qué va</button>` : ""; }
 function openInfo(id){
   const f = BY_ID[id]; if(!f) return;
-  openSheet(`<div class="info-head"><div class="info-cover">${cardHTML(f)}</div><div><h2>${esc(f.t)}</h2><p class="hint">${f.y} · ${esc(f.d)}</p></div></div>
-    ${fichaHTML(f)}
+  const voting = S.view === "duel" || S.view === "sala";   /* «De qué va» desde un duelo: sin recomendar nada */
+  openSheet(`<div class="info-head"><div class="info-cover">${cardHTML(f, "", voting)}</div><div><h2>${esc(f.t)}</h2><p class="hint">${f.y} · ${esc(f.d)}</p></div></div>
+    ${fichaHTML(f)}${voting ? "" : recNoteHTML(f)}
     <button class="btn secondary" data-act="close-layer">Cerrar</button>`);
 }
 
@@ -944,9 +954,9 @@ VIEWS.duel = {
     const coached = !!lsGet("mr.coached", false) || !!g.sala;
     return `<div class="stage${wide ? " wide" : ""}${g.sala ? " with-sala" : ""}">
       ${strip}<section class="duel ${coached ? "" : "nudge"}">
-        <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa)}${stripHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
+        <div class="slot"><button class="pick ${mine === 0 ? "mine" : ""}" data-act="pick" data-side="0" aria-label="Elegir ${esc(fa.t)}">${cardHTML(fa, "", true)}${stripHTML(fa)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fa)}</div>
         <div class="vs" aria-hidden="true">VS</div>
-        <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb)}${stripHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
+        <div class="slot"><button class="pick ${mine === 1 ? "mine" : ""}" data-act="pick" data-side="1" aria-label="Elegir ${esc(fb.t)}">${cardHTML(fb, "", true)}${stripHTML(fb)}<span class="stamp" aria-hidden="true"></span></button>${wide ? "" : infoBtn(fb)}</div>
       </section>
       ${wide ? `<div class="duel-descs">${desc(fa)}${desc(fb)}</div>${duelSideHTML(g)}` : ""}
       </div>
@@ -1243,7 +1253,7 @@ function openFilm(id){
   const pct = s && (s.w+s.l) ? Math.round(s.w/(s.w+s.l)*100) : 0;
   openSheet(`<div class="detail-card">${cardHTML(f)}</div>
     <h2 style="text-align:center">${esc(f.t)}</h2>
-    ${fichaHTML(f)}
+    ${fichaHTML(f)}${recNoteHTML(f)}
     ${s ? `<div class="stats">
       <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
       <div class="stat"><b>${s.w + s.l}</b><span>Duelos</span></div>
@@ -2114,7 +2124,7 @@ function retoDoneHTML(r){
     const d = BY_ID[r.duel[i]], voted = r.vote != null;
     const pct = dTotal ? Math.round(100 * v.duel[i] / dTotal) : 0;
     return `<button class="vote-btn${voted ? (r.vote === i ? " on" : " other") : ""}" data-act="rt-vote" data-c="${i}" ${voted ? "disabled" : ""}>
-      <span class="vote-cover">${cardHTML(d)}</span>
+      <span class="vote-cover">${cardHTML(d, "", true)}</span>
       <span class="vote-txt"><b>${esc(d.t)}</b><span>${d.y} · ${esc(d.d)}</span>${voted ? `<em>${pct} %${r.vote === i ? " · tu voto" : ""}</em><span class="rt-pbar"><i style="width:${pct}%"></i></span>` : ""}</span>
     </button>`;
   };
@@ -2226,6 +2236,7 @@ VIEWS.reglas = {
       <h3>La carta</h3>
       <p>Antes de jugar eliges el mazo: <strong>Normal</strong>, con las películas de siempre, o <strong>Infantil</strong>, con películas para jugar con niños. El torneo siempre es de 8, 16, 32 o más películas sacadas al azar, así que las rondas salen siempre exactas.</p>
       <p>Cada película es una cinta VHS con su número, la década, el año, la dirección y los Óscar que ganó. Los colores del cartel desenfocado y de las rayas salen del cartel de la película. El anillo de la pegatina Nº tiene el color de su colección (azul, amarilla, verde y rosa son las de la baraja original; naranja, la Infantil; lila, la de Estrenos 2020–2026).</p>
+      <p>Algunas cintas llevan la estrella <strong>«Recomendada por el videoclub»</strong>: son las imprescindibles de la casa, con una nota en su ficha. Mientras se vota no sale, para que cada uno elija la suya.</p>
       <button class="btn primary" data-act="go" data-to="btsetup" style="margin-top:6px">Jugar una batalla</button>
     </section>`;
   }
@@ -2711,7 +2722,7 @@ VIEWS.sala = {
       const fa = BY_ID[d.a], fb = BY_ID[d.b];
       const res = st.result;
       const btn = (f, c) => `<button class="vote-btn ${mine === c ? "on" : ""} ${res && res.w === f.id ? "won" : ""} ${res && res.w && res.w !== f.id ? "lost" : ""}" data-act="sala-vote" data-c="${c}" ${st.open && mine == null && !st.pclosed ? "" : "disabled"}>
-          <span class="vote-cover">${cardHTML(f)}</span><span class="vote-txt"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${mine === c ? `<em>Tu voto</em>` : ""}${res && res.names ? `<span class="voters">${res.names[c].length ? res.names[c].map(esc).join(", ") : "Nadie"}</span>` : ""}</span></button>`;
+          <span class="vote-cover">${cardHTML(f, "", true)}</span><span class="vote-txt"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span>${mine === c ? `<em>Tu voto</em>` : ""}${res && res.names ? `<span class="voters">${res.names[c].length ? res.names[c].map(esc).join(", ") : "Nadie"}</span>` : ""}</span></button>`;
       let status;
       const left = Math.max(0, st.players.length - st.nvotes);
       const late = mine == null && (st.pclosed || (SALA.dlEnd && Date.now() > SALA.dlEnd));
