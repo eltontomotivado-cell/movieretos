@@ -1,0 +1,29 @@
+/* MovieRetos · Cinta VHS · modelo C  (cartel desenfocado arriba + rayas + cuña)
+   Se escala sola al ancho de su contenedor (unidades cqw): pon la tarjeta donde quieras
+   y dale el ancho que quieras (width o grid). Proporción 600x990. */
+.cvhs{
+  --cvhs-f:'Inter Display','Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --cvhs-m:'JetBrains Mono','DejaVu Sans Mono',ui-monospace,Menlo,Consolas,monospace;
+  position:relative;display:block;width:100%;aspect-ratio:300/495;container-type:inline-size;
+  overflow:hidden;border-radius:1.2% / .7%;background:#dfe2e2;color:#fff;
+  font-family:var(--cvhs-f);box-shadow:0 .4rem 1rem rgba(0,0,0,.35);isolation:isolate}
+.cvhs *{box-sizing:border-box;margin:0;padding:0}
+.cvhs-top{position:absolute;left:0;top:0;width:100%;height:52.93%;overflow:hidden}
+.cvhs-fondo{position:absolute;inset:0}
+.cvhs-vel{position:absolute;inset:0;
+  background:
+   repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 .33cqw,transparent .33cqw 1cqw),
+   linear-gradient(to bottom,rgba(0,0,0,.20) 0%,rgba(0,0,0,.28) 42%,rgba(0,0,0,.76) 100%)}
+.cvhs-art{position:absolute;inset:0;width:100%;height:100%}
+.cvhs-marca{position:absolute;left:5cqw;top:5.33cqw;font:600 3cqw/1 var(--cvhs-m);letter-spacing:.2cqw}
+.cvhs-dec{position:absolute;left:5cqw;top:10cqw;font:700 2.67cqw/1 var(--cvhs-m);letter-spacing:.17cqw;opacity:.72;text-transform:uppercase}
+.cvhs-num{position:absolute;right:4.67cqw;top:4cqw;width:13.33cqw;height:13.33cqw;border-radius:50%;
+  background:#f4f4f4;color:#101010;border:1cqw solid var(--anillo,#888);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 4cqw/1 var(--cvhs-f)}
+.cvhs-num small{font:600 2cqw/1 var(--cvhs-m);margin-bottom:.33cqw}
+.cvhs-tit{position:absolute;left:5cqw;right:4cqw;bottom:86.33cqw;font-weight:900;text-transform:uppercase;
+  line-height:.92;letter-spacing:-.03em;text-shadow:0 .67cqw 4cqw rgba(0,0,0,.7);text-wrap:balance;overflow-wrap:break-word}
+.cvhs-ficha{position:absolute;left:5.33cqw;top:80cqw;font:500 2.83cqw/1.1 var(--cvhs-m);color:rgba(255,255,255,.82);right:5cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvhs-pie{position:absolute;left:5cqw;right:5cqw;bottom:5cqw;display:flex;justify-content:space-between;align-items:flex-end;color:#1b1b1f}
+.cvhs-pie b{font:900 4.67cqw/1 var(--cvhs-f);letter-spacing:-.01em}
+.cvhs-pie i{font:900 5.33cqw/1 var(--cvhs-f);font-style:normal;border:.73cqw solid #1b1b1f;padding:0 2cqw}
