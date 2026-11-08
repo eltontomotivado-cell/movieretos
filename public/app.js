@@ -153,7 +153,7 @@ function variant(f){ return ["v-diag","v-sun","v-bars"][(f.n + (f.s === "am" ? 1
    así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
 let measureCtx = null; const emCache = {};
 /* Cuando termina de cargar la letra de los títulos, se vuelven a medir (la primera vez se estimaron) y se repinta lo que haya en pantalla */
-try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
+try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking|pjduel|pjchamp|mbc)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
 function emW(w){
   if(emCache[w] != null) return emCache[w];
   let ok = false; try{ ok = document.fonts && document.fonts.check('900 100px "Big Shoulders Display"'); }catch(e){}
@@ -2802,7 +2802,7 @@ const PJ_KIND = {
   p:{q:"¿Quién ganaría una pelea?", short:"Pelea", win:"¡Gana!", lose:"K.O.", champ:"El más duro", rank:"Más duro", beat:"tumbó a"}
 };
 const PJ_SIZES = [8, 16, 32, 64];
-const MBC_R = [{k:"k", v:"Matar", n:"Muerte"}, {k:"b", v:"Besar", n:"Beso"}, {k:"c", v:"Casarme", n:"Boda"}];
+const MBC_R = [{k:"k", v:"Matar", n:"Muerte"}, {k:"b", v:"Besar", n:"Beso"}, {k:"c", v:"Casar", n:"Boda"}];
 const MBC_N = {k:"Muerte", b:"Beso", c:"Boda"};
 const PJI = {
   heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.2a4.3 4.3 0 017.5 2.6C19.5 15.4 12 20 12 20z"/></svg>',
@@ -2824,6 +2824,7 @@ function ensurePJ(){
         PJ.list = (typeof PERSONAJES !== "undefined" ? PERSONAJES : []).map(r => ({id:r[0], n:r[1], sub:r[2], f:r[3], y:r[4], b:r[5], sx:r[6], mbc:!!r[7], img:!!r[8], arr:!!r[9], noto:r[10] || 2, cat:r[0][1]}));
       }catch(e){ PJ.list = []; }
       PJ.list.forEach(p => { PJ.by[p.id] = p; });
+      loadPjNotas();
       done();
     };
     sc.onerror = () => { PJ.loading = null; PJ.err = true; sc.remove(); done(); };
@@ -2831,6 +2832,16 @@ function ensurePJ(){
   });
   return PJ.loading;
 }
+/* Frases de los personajes (pjnotas.js): llegan después y sin bloquear; si no cargan, las filas salen sin frase */
+function loadPjNotas(){
+  if(PJ.notas) return;
+  PJ.notas = {};
+  const sc = document.createElement("script"); sc.src = "/pjnotas.js";
+  sc.onload = () => { PJ.notas = typeof PJ_NOTAS !== "undefined" && PJ_NOTAS && typeof PJ_NOTAS === "object" ? PJ_NOTAS : {}; if(S.view === "mbc") render(true); else if(S.view === "sala") salaRefresh(); };
+  sc.onerror = () => sc.remove();
+  document.head.appendChild(sc);
+}
+const pjNota = id => (PJ.notas && typeof PJ.notas[id] === "string" ? PJ.notas[id] : "");
 function pjNeed(){ if(PJ.list) return true; if(!PJ.err) ensurePJ().then(() => render(true)); return false; }
 /* Si no se han podido cargar (sin conexión la primera vez), se avisa y se reintenta solo al tocar: nada de reintentos en bucle */
 const pjErrInner = () => `<p class="neon-hint">No se han podido cargar los personajes</p><p class="cr-lead">Comprueba la conexión y vuelve a intentarlo.</p><button class="btn secondary" data-act="pj-retry">Reintentar</button>`;
@@ -2841,13 +2852,42 @@ function pjInitials(n){
   return (w.length ? w.slice(0, 2).map(x => x[0]).join("") : n.slice(0, 2)).toUpperCase();
 }
 /* Cromo del personaje: retrato 3:4 con marco crema, pegatina Nº con el color de su categoría y el nombre abajo */
+/* Bando de cada personaje (columna del Excel): una etiqueta pequeña en la carta para saber de un vistazo de qué lado está */
+const PJ_BANDO = {b:["Héroe", "Heroína"], m:["Villano", "Villana"], r:["Rival", "Rival"]};
+const PJB_ICO = {
+  b:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',
+  m:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 2.8c-.6 3.4.5 6 2.9 7.3M18 2.8c.6 3.4-.5 6-2.9 7.3"/><circle cx="12" cy="14.6" r="6.2"/><path d="M9.6 14h.01M14.4 14h.01" stroke-width="3"/></svg>',
+  r:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 4l10.5 10.5M19 4L8.5 14.5M4.5 15.5l4 4M19.5 15.5l-4 4M6 18l-2 2M18 18l2 2"/></svg>'
+};
+/* Personajes con giro: decir «Villano» destriparía la película (Frozen, Coco, Perdida, Prisioneros…). Sin etiqueta. */
+const PJ_SORPRESA = new Set(["pi068", "pi070", "pi072", "pi082", "pi084", "pi094", "pi096", "pc022", "pc103", "pt012", "pt045", "ps010", "ps041", "ps174", "ps176"]);
+const pjBando = p => { const b = PJ_BANDO[p.b]; return b && !PJ_SORPRESA.has(p.id) ? b[p.sx === "m" ? 1 : 0] : ""; };
+/* Tamaño del nombre en la placa (en cqw, 86 de ancho útil): una línea si cabe grande; si no, dos */
+const pjFitCache = new Map();
+function pjNameFit(n){
+  if(pjFitCache.has(n)) return pjFitCache.get(n);
+  const words = n.toUpperCase().split(/\s+/), sp = .25, W = 86;
+  let fs = Math.min(12.5, (W - 1) / Math.max(.5, ...words.map(emW))), lines = 1;
+  for(;;){
+    const per = W / fs; let cur = 0; lines = 1;
+    for(const w of words){ const wl = emW(w), need = cur ? cur + sp + wl : wl; if(need <= per) cur = need; else { lines++; cur = wl; } }
+    if(lines === 1 || (lines === 2 && fs <= 9.8) || fs <= 6) break;
+    fs -= .4;
+  }
+  const r = {fs:Math.round(fs * 10) / 10, lines};
+  if(document.fonts && document.fonts.check && document.fonts.check('900 100px "Big Shoulders Display"')) pjFitCache.set(n, r);
+  return r;
+}
+const pjArt = (p, mirror) => p.img
+  ? `<img class="pjc-img${mirror ? " mirror" : ""}" src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async" draggable="false">`
+  : `<span class="pjc-fb" aria-hidden="true"><b>${esc(pjInitials(p.n))}</b><small>Retrato en camino</small></span>`;
+/* Cromo: marco crema, retrato, pegatina Nº en el color de la categoría y placa crema con el nombre y la película en oscuro (se leen bien sobre cualquier retrato) */
 function pjCardHTML(p, o){
   o = o || {};
-  const art = p.img
-    ? `<img class="pjc-img${o.mirror ? " mirror" : ""}" src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async" draggable="false">`
-    : `<span class="pjc-fb" aria-hidden="true"><b>${esc(pjInitials(p.n))}</b><small>Retrato en camino</small></span>`;
-  return `<span class="pjc c-${p.cat}">${art}<span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
-    <span class="pjc-plate"><b class="pjc-n">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} · ${p.y}</span></span></span>`;
+  const art = pjArt(p, o.mirror);
+  const fit = pjNameFit(p.n), band = pjBando(p);
+  return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}</span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
+    <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i></span></span></span>`;
 }
 function pjThumb(p){
   return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
@@ -3262,12 +3302,19 @@ function mbcAssign(pick, trio, id, r){
   const free = trio.filter(o => !pick[o]);
   if(free.length === 1){ const used = new Set(trio.map(o => pick[o]).filter(Boolean)); const left = ["k", "b", "c"].find(x => !used.has(x)); if(left) pick[free[0]] = left; }
 }
+/* Una fila por personaje: retrato grande a la izquierda (en el ordenador, apaisado arriba) y, al lado, quién es, una frase y tres botones estrechos */
+function mbcPicHTML(p, r){
+  return `<div class="mbc-pic c-${p.cat}">${pjArt(p)}${r ? `<span class="mbc-badge r-${r}">${PJI[r]}${MBC_N[r]}</span>` : ""}</div>`;
+}
+const mbcWhoHTML = (p, nota) => `<b class="mbc-n">${esc(p.n)}</b><span class="mbc-f">${esc(p.f)} <i>(${p.y})</i></span>${nota && pjNota(p.id) ? `<p class="mbc-nota">${esc(pjNota(p.id))}</p>` : ""}`;
 function mbcPickHTML(trio, pick, ctx, locked){
   return `<div class="mbc-trio">${trio.map(id => {
     const p = PJ.by[id], r = pick[id];
     return `<div class="mbc-item ${r ? "has-" + r : ""}">
-      <div class="mbc-card">${pjCardHTML(p)}${r ? `<span class="mbc-badge r-${r}">${PJI[r]}${MBC_N[r]}</span>` : ""}</div>
-      <div class="mbc-roles" role="group" aria-label="Qué haces con ${esc(p.n)}">${MBC_R.map(o => `<button class="mbc-role r-${o.k}" data-act="mbc-role" data-ctx="${ctx}" data-id="${id}" data-r="${o.k}" aria-pressed="${r === o.k}" ${locked ? "disabled" : ""}>${PJI[o.k]}<span>${o.v}</span></button>`).join("")}</div>
+      ${mbcPicHTML(p, r)}
+      <div class="mbc-info">${mbcWhoHTML(p, true)}
+        <div class="mbc-roles" role="group" aria-label="Qué haces con ${esc(p.n)}">${MBC_R.map(o => `<button class="mbc-role r-${o.k}" data-act="mbc-role" data-ctx="${ctx}" data-id="${id}" data-r="${o.k}" aria-pressed="${r === o.k}" ${locked ? "disabled" : ""}>${PJI[o.k]}<span>${o.v}</span></button>`).join("")}</div>
+      </div>
     </div>`;
   }).join("")}</div>`;
 }
@@ -3286,8 +3333,8 @@ function mbcResultHTML(trio, res, mine, bare){
     }
     const r = mine ? ["k", "b", "c"][mine.indexOf(id)] : null;
     return `<div class="mbc-item">
-      <div class="mbc-card">${pjCardHTML(p)}${r ? `<span class="mbc-badge r-${r}">${PJI[r]}${MBC_N[r]}</span>` : ""}</div>
-      <div class="mbc-lines">${lines}</div></div>`;
+      ${mbcPicHTML(p, r)}
+      <div class="mbc-info">${mbcWhoHTML(p, bare)}<div class="mbc-lines">${lines}</div></div></div>`;
   }).join("")}</div>`;
 }
 VIEWS.mbc = {
