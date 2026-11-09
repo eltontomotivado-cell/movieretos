@@ -134,7 +134,10 @@ Juego de películas para jugar en casa desde el móvil, en **movieretos.com**. N
   - **Sin vídeo, o si no se puede reproducir:** el retrato se enciende con un parpadeo de tubo (`.enciende`, solo CSS). Pasa en un iPhone en ahorro de batería, si el móvil ahorra datos o si el vídeo no ha llegado a los 2,5 s.
   - **«Reducir movimiento»:** ni apagado ni vídeo.
   - **Dónde están los vídeos:** `public/pj/v/<id>.av1.mp4` (AV1, unos 150 KB) y `<id>.mp4` (H.264, unos 250 KB, el que leen todos). La lista, `{id: {intro}}`, está en `public/pj/videos.json`.
-  - **Cómo se hacen:** `python3 tools/videos.py <vídeo o carpeta> [--id pt123]` (necesita ffmpeg). Deja la entrada en la que se enciende la luz y detrás hasta 4 s del tramo estable en ida y vuelta. Quita el fundido a negro del final, porque en bucle apagaría la carta. Lo deja a 480 × 640.
+  - **Cómo se hacen:** `python3 tools/videos.py <vídeo o carpeta> [--id pt123] [--bucle a-b]` (necesita ffmpeg). Diego manda el vídeo tal cual sale del generador, sin montar, y la herramienta decide midiendo el brillo y el movimiento de cada fotograma. Lo deja todo a 480 × 640.
+    - **Con gesto** (un pico de movimiento con la luz estable: el susto de La Monja, un golpe…): la entrada es el vídeo entero, con su gesto y su apagón, más 0,4 s de vuelta de luz. El bucle son los 2–3 s más quietos de antes del gesto, en ida y vuelta.
+    - **Sin gesto** (Bateman): la entrada es el encendido, con sus parpadeos de tubo, y el bucle hasta 4 s del tramo estable. Se quita el fundido a negro del final.
+    - **Cada personaje tiene su momento:** la idea es que la gente quiera ver qué hace cada uno si gana. Ideas de gestos y pendiente: un álbum de campeones vistos y tocar la carta para repetirlo.
   - **Sin conexión:** el service worker no guarda vídeos, porque se piden a trozos (Range); sin conexión sale el retrato encendiéndose.
   - **Comprobaciones:** `check.js` mira la lista, la entrada y el peso. La prueba completa comprueba que el campeón cobra vida, con el vídeo de Bateman y la versión AV1, porque el Chromium de las pruebas no lee H.264.
   - **Si gusta:** el siguiente paso serían los dos personajes del duelo. Nunca en listas ni en la clasificación.
