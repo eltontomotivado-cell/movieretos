@@ -89,6 +89,9 @@ async function route(request, env, ctx) {
       url.hostname = CANON; url.protocol = "https:"; url.port = "";
       return Response.redirect(url.toString(), 301);
     }
+    // Vídeos de los retratos animados: los archivos estáticos de Cloudflare no atienden «Range» (piden un trozo y dan el
+    // archivo entero) y Safari, en el iPhone, no reproduce un vídeo sin eso. Pasan por aquí para servir los trozos.
+    if (url.pathname.startsWith("/pj/v/")) return rangeAsset(request, env, url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     // Otras webs no pueden mandar votos ni abrir salas desde el navegador de sus visitantes: los envíos tienen que venir de
     // esta misma web (cabecera Origin) y en JSON (con JSON el navegador pregunta antes a este servidor, que no le deja)
@@ -187,6 +190,26 @@ async function route(request, env, ctx) {
       return res;
     }
     return json({ error: "No encontrado" }, 404);
+}
+
+// Un archivo estático servido por trozos (Range: bytes=a-b, a-, -n): 206 con su Content-Range, o el archivo entero
+// si no se pide un trozo. Los vídeos pesan unos cientos de KB, así que se leen enteros y se cortan aquí.
+async function rangeAsset(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405 });
+  const res = await env.ASSETS.fetch(new Request(url.origin + url.pathname, { method: "GET" }));
+  const range = request.headers.get("Range");
+  const h = new Headers(res.headers);
+  h.set("Accept-Ranges", "bytes");
+  if (!res.ok || !range) return new Response(request.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
+  const buf = await res.arrayBuffer(), size = buf.byteLength;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  let start = -1, end = -1;
+  if (m && m[1] !== "") { start = +m[1]; end = m[2] === "" ? size - 1 : Math.min(+m[2], size - 1); }
+  else if (m && m[2] !== "") { start = Math.max(0, size - +m[2]); end = size - 1; }
+  if (start < 0 || start > end || start >= size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  h.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  h.set("Content-Length", String(end - start + 1));
+  return new Response(request.method === "HEAD" ? null : buf.slice(start, end + 1), { status: 206, headers: h });
 }
 
 function sameHost(origin, url) {
