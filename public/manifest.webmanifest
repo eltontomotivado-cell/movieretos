@@ -8,13 +8,58 @@
   "scope": "/",
   "id": "/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#1a1324",
   "theme_color": "#1a1324",
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/capturas/inicio.webp",
+      "sizes": "720x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "El inicio: partida rápida, el reto del día y los cuatro juegos"
+    },
+    {
+      "src": "/capturas/duelo.webp",
+      "sizes": "720x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Batalla: de cada dos películas, elige la que gana"
+    },
+    {
+      "src": "/capturas/cartelera.webp",
+      "sizes": "720x1560",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Cartelera: adivina el título mientras se enciende"
+    },
+    {
+      "src": "/capturas/ordenador.webp",
+      "sizes": "1366x768",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "movieRetos en el ordenador o la tele"
+    }
   ]
 }
