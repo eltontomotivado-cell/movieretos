@@ -911,6 +911,9 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .pjc-pic{position:relative;display:block;flex:1;min-height:0;border-radius:2.6cqw;overflow:hidden;background:var(--sala-2);box-shadow:inset 0 0 0 1px #0005}
 .pjc-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;user-select:none;-webkit-user-drag:none}
 .pjc-img.mirror{transform:scaleX(-1)}
+/* Retrato animado del campeón (prueba): encima del retrato, aparece con un fundido cuando ya se mueve */
+.pjc-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;opacity:0;transition:opacity .6s ease;pointer-events:none}
+.pjc-vid.on{opacity:1}
 /* Sello «mR» en la esquina del retrato, como la marca de los cromos de verdad */
 .pjc-mr{position:absolute;z-index:1;right:3.2cqw;bottom:3.4cqw;width:17cqw;height:auto;opacity:.92;filter:drop-shadow(0 .4cqw .8cqw #000c);pointer-events:none;user-select:none}
 .pjc-fb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;background:radial-gradient(90% 70% at 30% 20%,#4a1d30 0%,transparent 70%),repeating-linear-gradient(135deg,#2a1320 0 12cqw,#231019 12cqw 24cqw)}

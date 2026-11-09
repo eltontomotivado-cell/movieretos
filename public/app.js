@@ -3153,6 +3153,31 @@ function pjCardHTML(p, o){
   return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}<img class="pjc-mr" src="/logo/mr-letras.svg" alt="" aria-hidden="true" draggable="false"></span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
     <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i></span></span></span>`;
 }
+/* Retratos animados (prueba): el personaje campeón cobra vida si tiene vídeo. Los vídeos están en /pj/v/<id>.av1.mp4 (AV1,
+   el más ligero) y /pj/v/<id>.mp4 (H.264, para todos), y la lista en /pj/videos.json: los hace tools/videos.py. El vídeo
+   va encima del retrato de siempre, que se queda debajo mientras carga y si no se puede reproducir (iPhone en ahorro de
+   batería, sin conexión: el modo sin conexión no guarda vídeos). Nunca con «reducir movimiento» ni si el móvil ahorra datos. */
+const PJV = {list:null, loading:false};
+function pjVideoOk(){ try{ return !reduceMotion() && !(navigator.connection && navigator.connection.saveData); }catch(e){ return false; } }
+function pjVideoMount(){
+  const g = S.pjg, box = $(".pj-champ-card .pjc-pic");
+  if(!g || !g.champion || !box || box.querySelector("video") || !pjVideoOk()) return;
+  if(!PJV.list){
+    if(!PJV.loading){ PJV.loading = true; fetch("/pj/videos.json").then(r => r.ok ? r.json() : []).catch(() => []).then(l => { PJV.list = Array.isArray(l) ? l : []; PJV.loading = false; pjVideoMount(); }); }
+    return;
+  }
+  const id = g.champion; if(!PJV.list.includes(id) || !/^p[a-z]\d{3}$/.test(id)) return;
+  const v = document.createElement("video");
+  v.className = "pjc-vid"; v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+  for(const a of ["muted", "loop", "autoplay", "playsinline", "disablepictureinpicture"]) v.setAttribute(a, "");
+  v.setAttribute("aria-hidden", "true"); v.setAttribute("tabindex", "-1");
+  v.innerHTML = `<source src="/pj/v/${id}.av1.mp4" type='video/mp4; codecs="av01.0.05M.08"'><source src="/pj/v/${id}.mp4" type="video/mp4">`;
+  // Aparece con un fundido cuando de verdad se mueve; si ninguna versión se puede leer, se quita y queda el retrato
+  v.addEventListener("playing", () => v.classList.add("on"), {once:true});
+  v.lastElementChild.addEventListener("error", () => v.remove());
+  box.insertBefore(v, box.querySelector(".pjc-mr"));
+  const pr = v.play(); if(pr && pr.catch) pr.catch(() => {});
+}
 function pjThumb(p){
   return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
 }
@@ -3488,7 +3513,7 @@ VIEWS.pjchamp = {
       <button class="link" data-act="pj-undo" style="margin:0 auto">Deshacer el último duelo</button>
     </section>`;
   },
-  mount(){ if(!S.pjg || !S.pjg.champion) return; confetti(); sfx("win"); lsDel("mr.pjcur"); if(S.pjg.sala && SALA.role === "host") salaSend({t:"champ", id:S.pjg.champion}); }
+  mount(){ if(!S.pjg || !S.pjg.champion) return; pjVideoMount(); confetti(); sfx("win"); lsDel("mr.pjcur"); if(S.pjg.sala && SALA.role === "host") salaSend({t:"champ", id:S.pjg.champion}); }
 };
 
 /* ---------- Clasificación de personajes ---------- */
