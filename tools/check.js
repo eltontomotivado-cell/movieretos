@@ -106,7 +106,7 @@ try {
 // 4. Personajes: ids únicos y retratos que existen
 try {
   const ctx = {};
-  vm.runInNewContext(rd("public/personajes.js") + ";this.L = PERSONAJES;", ctx);
+  vm.runInNewContext(rd("public/personajes.js") + ";this.L = PERSONAJES; this.A = typeof PJ_ACTORES === 'object' ? PJ_ACTORES : null;", ctx);
   const seen = new Set();
   for (const r of ctx.L) {
     const id = r[0];
@@ -115,6 +115,21 @@ try {
     seen.add(id);
     if (r[8] && !fs.existsSync(path.join(ROOT, "public/pj", id + ".webp"))) fail(`personajes.js: ${id} dice tener retrato y no está public/pj/${id}.webp`);
     if (id[1] === "i" && r[7]) fail(`personajes.js: ${id} es infantil y sale en Matar, besar o casar`);
+  }
+  // Quién interpreta a cada personaje (PJ_ACTORES, al final de personajes.js): de personajes que existen, sin el «Con» (lo
+  // pone la carta) y nunca en los que destriparían la película (el actor delata quién está detrás de la máscara)
+  const DESTRIPA = { pc013: "Keyser Söze", pc017: "John Doe", ps010: "Taskmaster", ps179: "Yokai", pt069: "el rey Paimon" };
+  if (!ctx.A) fail("personajes.js: falta el bloque PJ_ACTORES (entre /* ACTORES-INICIO */ y /* ACTORES-FIN */)");
+  else {
+    for (const [id, t] of Object.entries(ctx.A)) {
+      if (!seen.has(id)) fail(`personajes.js: PJ_ACTORES habla de ${id}, que no está en PERSONAJES`);
+      if (typeof t !== "string" || !t.trim()) fail(`personajes.js: PJ_ACTORES de ${id} vacío (quita la línea)`);
+      else if (/^con /i.test(t)) fail(`personajes.js: PJ_ACTORES de ${id} empieza por «Con» (ya lo pone la carta)`);
+      else if (t.length > 46) warn(`personajes.js: el intérprete de ${id} es largo (${t.length} caracteres): en la carta sale cortado`);
+      if (DESTRIPA[id]) fail(`personajes.js: ${id} (${DESTRIPA[id]}) no lleva intérprete: destriparía la película`);
+    }
+    const sin = [...seen].filter(id => !ctx.A[id] && !DESTRIPA[id]).length;
+    if (sin > 40) warn(`personajes.js: ${sin} personajes sin intérprete en PJ_ACTORES`);
   }
   // Frases de Matar, besar o casar (pjnotas.js): de personajes que existen y cortas
   vm.runInNewContext(rd("public/pjnotas.js") + ";this.N = PJ_NOTAS;", ctx);
