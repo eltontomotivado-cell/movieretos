@@ -638,6 +638,73 @@ const EMPTY_ROOM = () => ({ hostHash: null, hostName: "", names: {}, duel: null,
 const cleanName = n => String(n || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 18);
 const cleanGuess = g => String(g || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 60);
 
+/* La sala como máquina de estados (ESTADOS.md, generado con node tools/estados.js). El estado no se guarda en un solo
+   campo: sale de st.mode, st.open, st.duel, st.result, st.champ, st.cr y st.mbc (faseSala). La pantalla principal manda
+   y la sala obedece: casi cualquier mensaje suyo la lleva a otro estado. Cada estado se manda a todos los móviles en «fase»,
+   para las pruebas y para quien depure. PROTOCOLO es la lista de mensajes: quién puede mandarlos y cuándo cuentan. */
+/* SALA-INICIO */
+const SALA_MAQUINA = {
+  es: "Una sala (Durable Object Sala, uno por código). La pantalla principal la lleva de un estado a otro; los móviles solo votan, eligen su nombre y, en Creativo, juegan su turno.",
+  estados: {
+    "vacía": "Nadie la ha abierto (o se ha borrado tras 12 h sin uso)",
+    espera: "Abierta, sin nada que votar: «Esperando a que empiece»",
+    votando: "Un duelo abierto: cada móvil vota una vez y no se cambia; se cierra sola cuando han votado todos los apuntados",
+    cerrada: "Votación cerrada con su recuento (ganadora o empate): la pantalla principal decide",
+    decidida: "La pantalla principal ha elegido la ganadora del duelo",
+    campeona: "Batalla terminada: la campeona en todos los móviles",
+    creativo: "Turno de Creativo: la carta va en privado a quien representa (priv) y los trazos se reenvían al momento",
+    cartelera: "Ronda de Cartelera: el rótulo con huecos en todos los móviles",
+    "mbc votando": "Ronda de Matar, besar o casar abierta",
+    "mbc resultado": "Ronda de Matar, besar o casar cerrada: quién hizo qué"
+  },
+  va: {
+    "vacía": ["espera", "votando", "creativo", "cartelera", "mbc votando", "campeona"],
+    espera: ["votando", "creativo", "cartelera", "mbc votando", "campeona"],
+    votando: ["cerrada", "decidida", "votando", "espera", "campeona", "creativo", "cartelera", "mbc votando"],
+    cerrada: ["decidida", "votando", "espera", "campeona", "creativo", "cartelera", "mbc votando"],
+    decidida: ["votando", "espera", "campeona", "creativo", "cartelera", "mbc votando"],
+    campeona: ["votando", "espera", "creativo", "cartelera", "mbc votando"],
+    creativo: ["cartelera", "espera", "votando", "campeona", "mbc votando"],
+    cartelera: ["creativo", "espera", "votando", "campeona", "mbc votando"],
+    "mbc votando": ["mbc resultado", "mbc votando", "espera", "votando", "campeona", "creativo", "cartelera"],
+    "mbc resultado": ["mbc votando", "espera", "votando", "campeona", "creativo", "cartelera"]
+  }
+};
+const PROTOCOLO = {
+  ping: { de: "todos", es: "Sigo aquí. El exacto lo contesta el servidor sin despertar la sala; cualquier otro cuenta para el ritmo" },
+  hello: { de: "todos", es: "Presentarse: la pantalla principal con su clave (la primera la abre) y cada jugador con su pid y su nombre" },
+  duel: { de: "principal", es: "Abrir un duelo (películas o personajes). Con la misma clave que el actual se ignora: para repetir, otra clave" },
+  hand: { de: "principal y jugadores", es: "Principal: votos a mano alzada del duelo abierto. Jugador: «¡Yo lo sé!» en Creativo (solo en play, no quien representa)" },
+  hostvote: { de: "principal", es: "El voto del anfitrión en el duelo abierto (uno, no se cambia)" },
+  vote: { de: "jugadores", es: "Su voto en el duelo abierto (uno por persona y duelo, no se cambia)" },
+  close: { de: "principal", es: "Cerrar la votación ya (duelo o ronda de Matar, besar o casar)" },
+  result: { de: "principal", es: "La ganadora decidida del duelo actual (cierra la votación si seguía abierta)" },
+  champ: { de: "principal", es: "La campeona de la batalla" },
+  idle: { de: "principal", es: "Nada que votar ahora, con un texto para los móviles" },
+  hname: { de: "principal", es: "Cambiar el nombre del anfitrión" },
+  kick: { de: "principal", es: "Sacar a un jugador de la lista (solo la pantalla principal conoce los pid)" },
+  cr: { de: "principal", es: "El estado público del turno de Creativo o de la ronda de Cartelera (sin la película)" },
+  priv: { de: "principal", es: "Lo privado de quien representa (su carta, su dado, su vocal): solo en memoria, solo a su móvil" },
+  stroke: { de: "principal y quien representa", es: "Trazos de la pizarra, en tandas; se guardan en memoria para quien entra tarde" },
+  gres: { de: "principal", es: "La respuesta a lo que ha escrito un jugador en Cartelera (casi, no)" },
+  who: { de: "jugadores", es: "Quién soy de la lista de Creativo o Cartelera (no el anfitrión, no un nombre que tenga otro móvil conectado)" },
+  act: { de: "quien representa", es: "Sus pulsaciones en el turno de Creativo (ver carta, otra, cara, empezar, nadie la adivina, correcta, falla)" },
+  guess: { de: "jugadores", es: "Un título escrito en Cartelera (como mucho uno cada 0,7 s)" },
+  mbc: { de: "principal", es: "Abrir una ronda de Matar, besar o casar (la misma ronda otra vez se ignora)" },
+  hostmbc: { de: "principal", es: "La elección del anfitrión en la ronda abierta" },
+  mbcvote: { de: "jugadores", es: "Su elección en la ronda abierta (una por persona, no se cambia)" },
+  leave: { de: "jugadores", es: "Salir de la sala: deja libre su nombre" }
+};
+/* SALA-FIN */
+function faseSala(st) {
+  if (!st.hostHash) return "vacía";
+  if (st.mode === "cr" && st.cr) return st.cr.kind === "ne" ? "cartelera" : "creativo";
+  if (st.mode === "mbc" && st.mbc) return st.open ? "mbc votando" : "mbc resultado";
+  if (st.champ) return "campeona";
+  if (st.duel) return st.open ? "votando" : st.result && st.result.final ? "decidida" : "cerrada";
+  return "espera";
+}
+
 export class Sala extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -741,7 +808,11 @@ export class Sala extends DurableObject {
     const socks = this.sockets();
     const players = this.roster();
     const host = socks.some(s => s.att.role === "host");
-    const base = { t: "state", host, players, duel: st.duel, open: st.open, nvotes: players.filter(p => p.voted).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
+    // La sala como máquina de estados: un cambio que no está en SALA_MAQUINA se avisa en el registro (ESTADOS.md)
+    const fase = faseSala(st);
+    if (this.fase && fase !== this.fase && !(SALA_MAQUINA.va[this.fase] || []).includes(fase)) console.warn(`[estados] sala: ${this.fase} → ${fase}`);
+    this.fase = fase;
+    const base = { t: "state", fase, host, players, duel: st.duel, open: st.open, nvotes: players.filter(p => p.voted).length, hand: st.hand, result: st.result, champ: st.champ, idle: st.idle,
       mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [], mbc: st.mode === "mbc" ? st.mbc || null : null, mres: st.mode === "mbc" ? st.mres || null : null,
       act: [...new Set(this.connectedPlayers().map(pid => st.who[pid]).filter(i => Number.isInteger(i)))],
       dl: st.open && st.deadline ? Math.max(0, st.deadline - Date.now()) : 0, pclosed: !!st.phoneClosed };

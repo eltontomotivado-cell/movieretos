@@ -126,6 +126,33 @@ try {
 } catch (e) { fail("public/personajes.js no se puede cargar: " + e.message); }
 
 // 5. Service worker: lo que guarda al instalarse tiene que existir (si falta uno, no se instala nunca)
+// Máquinas de estado (ESTADOS.md): tablas coherentes, documento al día, fases del código en la tabla y protocolo completo
+{
+  const E = require("./estados.js");
+  let T = null;
+  try { T = E.leer(); } catch (e) { fail("Máquinas de estado: " + e.message); }
+  if (T) {
+    for (const [k, m] of Object.entries(T.MAQUINAS)) E.errores(m, k).forEach(fail);
+    E.errores(T.SALA_MAQUINA, "sala (servidor)").forEach(fail);
+    const appSrc = rd("public/app.js"), wSrc = rd("src/worker.js");
+    const views = [...appSrc.matchAll(/^VIEWS\.([a-z]+) = \{/gm)].map(x => x[1]).sort();
+    const pant = Object.keys(T.MAQUINAS.pantalla.estados).sort();
+    if (views.join() !== pant.join()) fail(`MAQUINAS.pantalla no coincide con las pantallas (VIEWS): ${views.filter(v => !pant.includes(v)).concat(pant.filter(v => !views.includes(v))).join(", ")}`);
+    const fases = new Set(["creativo", "cartelera", "mbc"].flatMap(k => Object.keys(T.MAQUINAS[k].estados)));
+    // Las fases de los juegos: lo que se asigna a .phase y lo que se pone al crear S.cr, S.ne o S.mbc («wait» es de la sala, no del juego)
+    for (const line of appSrc.split("\n")) {
+      const found = [...line.matchAll(/\.phase = "([a-z]+)"/g)].map(x => x[1]);
+      if (/S\.(cr|ne|mbc) = \{/.test(line)) found.push(...[...line.matchAll(/phase:"([a-z]+)"/g)].map(x => x[1]));
+      for (const f of found) if (!fases.has(f)) fail(`app.js usa la fase «${f}», que no está en MAQUINAS (creativo, cartelera o mbc)`);
+    }
+    const msgs = new Set([...wSrc.matchAll(/m\.t === "([a-z]+)"/g)].map(x => x[1]));
+    for (const t of msgs) if (!T.PROTOCOLO[t]) fail(`worker.js atiende el mensaje «${t}» y no está en PROTOCOLO`);
+    for (const t of Object.keys(T.PROTOCOLO)) if (!msgs.has(t)) fail(`PROTOCOLO habla del mensaje «${t}» y worker.js no lo atiende`);
+    let md = ""; try { md = fs.readFileSync(E.OUT, "utf8"); } catch (e) {}
+    if (md !== E.generar()) fail("ESTADOS.md no está al día con las tablas: ejecuta node tools/estados.js");
+  }
+}
+
 const sw = rd("public/sw.js");
 const core = ((sw.match(/const CORE = \[([\s\S]*?)\]/) || [])[1] || "").match(/"([^"]+)"/g) || [];
 for (const q of core) {
