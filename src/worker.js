@@ -90,6 +90,11 @@ async function route(request, env, ctx) {
       return Response.redirect(url.toString(), 301);
     }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    // Otras webs no pueden mandar votos ni abrir salas desde el navegador de sus visitantes: los envíos tienen que venir de
+    // esta misma web (cabecera Origin) y en JSON (con JSON el navegador pregunta antes a este servidor, que no le deja)
+    const origin = request.headers.get("Origin");
+    if ((request.method === "POST" || request.headers.get("Upgrade") === "websocket") && origin && !sameHost(origin, url)) return json({ error: "Origen no permitido" }, 403);
+    if (request.method === "POST" && !/^application\/json\b/i.test(request.headers.get("content-type") || "")) return json({ error: "Hace falta JSON" }, 415);
     const stub = env.RANKING.get(env.RANKING.idFromName("global"));
 
     if (request.method === "GET" && url.pathname === "/api/ranking") {
@@ -121,11 +126,14 @@ async function route(request, env, ctx) {
     const sala = /^\/api\/sala\/([A-Z]{4})\/ws$/.exec(url.pathname);
     if (sala) {
       if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Hace falta un WebSocket" }, 426);
-      return env.SALA.get(env.SALA.idFromName(sala[1])).fetch(request);
+      const h = new Headers(request.headers);
+      h.set("x-ip", (await sha256(ipKey(request.headers.get("cf-connecting-ip")) + "|movieretos")).slice(0, 16));
+      return env.SALA.get(env.SALA.idFromName(sala[1])).fetch(new Request(request.url, { headers: h }));
     }
     // Reto del día: GET /api/reto/2026-11-04 (resultados de ese día) y POST /api/reto (tu resultado)
     const retoDay = /^\/api\/reto\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname);
     if (request.method === "GET" && retoDay) {
+      if (!(Math.abs(Date.parse(retoDay[1] + "T12:00:00Z") - Date.now()) < 4 * 864e5)) return json({ error: "Día no válido" }, 404);
       const cache = caches.default;
       const key = new Request(url.origin + url.pathname, { method: "GET" });
       const hit = await cache.match(key);
@@ -179,6 +187,10 @@ async function route(request, env, ctx) {
       return res;
     }
     return json({ error: "No encontrado" }, 404);
+}
+
+function sameHost(origin, url) {
+  try { return new URL(origin).host === url.host; } catch { return false; }
 }
 
 // Para los límites por conexión: en IPv6 cada casa tiene un bloque /64 entero, así que se cuenta el bloque y no la dirección
@@ -334,6 +346,16 @@ export class RankingStore extends DurableObject {
     if (this.budget.size > 5000) for (const [k, v] of this.budget) if (now - v.t > 3600000) this.budget.delete(k);
     return false;
   }
+  // Matar, besar o casar: como mucho 300 rondas por hora y conexión (sin tope, se podía inflar a un personaje)
+  mbcCapped(ip) {
+    const now = Date.now();
+    if (!this.mbcIp) this.mbcIp = new Map();
+    let b = this.mbcIp.get(ip);
+    if (!b || now - b.t > 3600000) { b = { t: now, n: 0 }; this.mbcIp.set(ip, b); }
+    if (++b.n > 300) return true;
+    if (this.mbcIp.size > 5000) for (const [k, x] of this.mbcIp) if (now - x.t > 3600000) this.mbcIp.delete(k);
+    return false;
+  }
   // Reto: como mucho 20 resultados por tipo, día y conexión (el «who» lo pone el móvil y se podría inventar)
   retoCapped(ip, day, kind) {
     if (!this.retoIp) this.retoIp = new Map();
@@ -463,6 +485,8 @@ export class RankingStore extends DurableObject {
     const old = [...this.sql.exec("SELECT idx, w, l, k FROM pj_duelos WHERE torneo = ? ORDER BY idx", id)];
     let common = 0;
     while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
+    // El móvil reenvía el torneo tal cual (por ejemplo, al reintentar): no hay nada que escribir
+    if (row && common === old.length && common === duels.length) return json({ ok: true, n: duels.length });
     if (this.overBudget(ip, duels.length - common, !row)) return json({ error: "Demasiados votos en poco tiempo. Sigue dentro de un rato." }, 429);
     const touched = new Map();
     const touch = s => touched.set(s.id, s);
@@ -503,6 +527,7 @@ export class RankingStore extends DurableObject {
     if (!MBC_RID_RE.test(rid)) return json({ error: "Identificador no válido" }, 400);
     if (!Array.isArray(v) || v.length !== 3 || !v.every(isMbcPj) || new Set(v).size !== 3) return json({ error: "Ronda no válida" }, 422);
     const dup = [...this.sql.exec("SELECT rid FROM pj_mbc_rid WHERE rid = ?", rid)][0];
+    if (!dup && this.mbcCapped(ip)) return json({ error: "Demasiadas rondas en poco tiempo. Sigue dentro de un rato." }, 429);
     if (!dup) {
       this.sql.exec("INSERT INTO pj_mbc_rid (rid, at) VALUES (?, ?)", rid, Date.now());
       v.forEach((id, r) => {
@@ -540,9 +565,15 @@ export class RankingStore extends DurableObject {
     const old = [...this.sql.exec("SELECT idx, w, l, k FROM duelos WHERE torneo = ? ORDER BY idx", id)];
     let common = 0;
     while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
+    const lastWinner = duels.length ? duels[duels.length - 1].split(">")[0] : null;
+    // El móvil reenvía el torneo tal cual (por ejemplo, al reintentar): se contesta sin escribir nada
+    if (row && common === old.length && common === duels.length) {
+      const pos = lastWinner ? this.eloPos(lastWinner) : -1;
+      const total = [...this.stats.values()].filter(s => s.w + s.l > 0).length;
+      return json({ ok: true, n: duels.length, last: lastWinner ? { id: lastWinner, prev: pos, pos, total } : null });
+    }
     if (this.overBudget(ip, duels.length - common, !row)) return json({ error: "Demasiados votos en poco tiempo. Sigue dentro de un rato." }, 429);
 
-    const lastWinner = duels.length ? duels[duels.length - 1].split(">")[0] : null;
     const before = lastWinner ? this.eloPos(lastWinner) : -1;
     const touched = new Map();
     const touch = s => touched.set(s.id, s);
@@ -603,6 +634,7 @@ export class RankingStore extends DurableObject {
 const PID_RE = /^[a-z0-9]{8,24}$/;
 const MAX_PLAYERS = 24;
 const ROOM_TTL = 12 * 3600 * 1000;
+const EMPTY_ROOM = () => ({ hostHash: null, hostName: "", names: {}, duel: null, open: false, votes: {}, hand: [0, 0], result: null, champ: null, idle: "", who: {} });
 const cleanName = n => String(n || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 18);
 const cleanGuess = g => String(g || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 60);
 
@@ -612,10 +644,13 @@ export class Sala extends DurableObject {
     // El ping de cada móvil se contesta sin despertar la sala
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     ctx.blockConcurrencyWhile(async () => {
-      this.st = (await ctx.storage.get("st")) || { hostHash: null, hostName: "", names: {}, duel: null, open: false, votes: {}, hand: [0, 0], result: null, champ: null, idle: "" };
+      this.st = (await ctx.storage.get("st")) || EMPTY_ROOM();
       if (!Array.isArray(this.st.hand)) this.st.hand = [0, 0];
       if (!this.st.who) this.st.who = {};
       if (typeof this.st.hostName !== "string") this.st.hostName = "";
+      // Lo último guardado y la alarma puesta: así no se vuelve a escribir lo que no ha cambiado
+      this.savedTxt = JSON.stringify(this.st); this.savedAt = 0;
+      this.alarmAt = await ctx.storage.getAlarm();
     });
     // Creativo: los trazos del dibujo del turno actual solo viven en memoria
     this.strokes = []; this.strokesId = null; this.strokePts = 0; this.lastGuess = new Map(); this.lastAct = new Map(); this.priv = null;
@@ -623,21 +658,43 @@ export class Sala extends DurableObject {
   }
 
   async fetch(request) {
-    if (this.ctx.getWebSockets().length >= 40) return new Response("Sala llena", { status: 429 });
+    const now = Date.now(), ip = request.headers.get("x-ip") || "0";
+    // Quien se conecta y en 10 s no dice quién es (hello) se va: si no, 40 conexiones vacías dejaban la sala sin sitio
+    for (const { ws, att } of this.sockets()) if (!att.role && now - (att.at || 0) > 10000) { try { ws.close(4001, "hola"); } catch (e) {} }
+    const open = this.sockets();
+    if (open.length >= 40) return new Response("Sala llena", { status: 429 });
+    // Una misma conexión (una casa, un móvil) no puede ocupar media sala
+    if (open.filter(s => s.att.ip === ip).length >= 20) return new Response("Demasiadas conexiones", { status: 429 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ role: null });
+    server.serializeAttachment({ role: null, at: now, ip });
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // Un voto solo guarda el estado; la alarma de limpieza se renueva en el resto de cambios
+  // Un voto solo guarda el estado; la alarma de limpieza se renueva en el resto de cambios.
+  // Cada escritura gasta del cupo diario gratuito (unas 100.000 filas para toda la web): no se guarda lo que no ha cambiado,
+  // se guarda como mucho una vez por segundo (lo último gana: el resto llega a todos al momento por el WebSocket)
+  // y la alarma de limpieza solo se mueve si ha pasado media hora.
   async save(light) {
-    await this.ctx.storage.put("st", this.st);
+    const txt = JSON.stringify(this.st);
+    if (txt !== this.savedTxt) {
+      const wait = 1000 - (Date.now() - this.savedAt);
+      if (wait <= 0) await this.flush(txt);
+      else if (!this.flushT) this.flushT = setTimeout(() => { this.flushT = null; this.flush().catch(() => {}); }, wait);
+    }
     // La alarma sirve para dos cosas: cerrar la votación cuando se acaba el tiempo (si el anfitrión lo activa) y borrar la sala si nadie la usa
     if (light) return;
-    const st = this.st;
-    await this.ctx.storage.setAlarm(st.open && st.deadline ? st.deadline : Date.now() + ROOM_TTL);
+    const st = this.st, timed = !!(st.open && st.deadline), at = timed ? st.deadline : Date.now() + ROOM_TTL;
+    if (timed ? this.alarmAt !== at : (!this.alarmAt || this.alarmTimed || at - this.alarmAt > 1800000)) {
+      await this.ctx.storage.setAlarm(at); this.alarmAt = at; this.alarmTimed = timed;
+    }
+  }
+  async flush(txt) {
+    txt = txt || JSON.stringify(this.st);
+    if (txt === this.savedTxt) return;
+    this.savedTxt = txt; this.savedAt = Date.now();
+    await this.ctx.storage.put("st", this.st);
   }
 
   async alarm() {
@@ -647,8 +704,11 @@ export class Sala extends DurableObject {
       if (st.mode === "mbc") this.closeMbc(); else if (st.duel && st.duel.mixed) { st.phoneClosed = true; st.deadline = 0; } else this.closeVoting();
       await this.save(); this.broadcast(); return;
     }
-    if (this.ctx.getWebSockets().length) { await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL); return; }
+    if (this.ctx.getWebSockets().length) { this.alarmAt = Date.now() + ROOM_TTL; this.alarmTimed = false; await this.ctx.storage.setAlarm(this.alarmAt); return; }
     await this.ctx.storage.deleteAll();
+    // Lo de la memoria también: si no, una conexión antes de que se apague la sala la volvía a guardar tal cual (con su anfitrión)
+    this.st = EMPTY_ROOM(); this.savedTxt = JSON.stringify(this.st); this.alarmAt = null; this.priv = null;
+    this.strokes = []; this.strokesId = null; this.strokePts = 0;
   }
 
   sockets() {
@@ -685,11 +745,14 @@ export class Sala extends DurableObject {
       mode: st.mode || "bt", cr: st.cr || null, roster: st.roster || [], mbc: st.mode === "mbc" ? st.mbc || null : null, mres: st.mode === "mbc" ? st.mres || null : null,
       act: [...new Set(this.connectedPlayers().map(pid => st.who[pid]).filter(i => Number.isInteger(i)))],
       dl: st.open && st.deadline ? Math.max(0, st.deadline - Date.now()) : 0, pclosed: !!st.phoneClosed };
+    // El identificador de cada móvil solo lo ve la pantalla principal (lo usa para sacar a alguien de la sala): con él,
+    // otro jugador podía entrar haciéndose pasar por él, ver su carta secreta y votar por él
+    const pub = { ...base, players: players.map(({ pid, ...p }) => p) };
     for (const { ws, att } of socks) {
       if (!att.role) continue;
       const key = att.role === "host" ? "host" : att.pid;
       const you = { pid: key, vote: st.votes[key] ?? null, ri: att.role === "player" ? (st.who[att.pid] ?? null) : null };
-      try { ws.send(JSON.stringify({ ...base, you })); } catch (e) {}
+      try { ws.send(JSON.stringify({ ...(att.role === "host" ? base : pub), you })); } catch (e) {}
     }
   }
 
@@ -782,7 +845,6 @@ export class Sala extends DurableObject {
     const st = this.st;
     const err = (e, close) => { try { ws.send(JSON.stringify({ t: "error", e })); if (close) ws.close(4000, e); } catch (x) {} };
 
-    if (m.t === "ping") { try { ws.send('{"t":"pong"}'); } catch (e) {} return; }
     // Ritmo por conexión: los trazos llegan en tandas cada 50 ms y van aparte. El resto, como mucho 60 cada 5 s;
     // lo que pase se ignora y, si alguien manda el triple, se le corta (cada mensaje gasta del cupo diario gratuito).
     {
@@ -792,6 +854,8 @@ export class Sala extends DurableObject {
       if (m.t === "stroke") { if (++r.s > 250) return; }
       else if (++r.n > 60) { if (r.n > 180) { try { ws.close(1008, "demasiados"); } catch (e) {} } return; }
     }
+    // El ping normal lo contesta el servidor sin despertar la sala; uno distinto también, pero cuenta para el ritmo
+    if (m.t === "ping") { try { ws.send('{"t":"pong"}'); } catch (e) {} return; }
 
     if (m.t === "hello") {
       let changed = false;
@@ -804,19 +868,25 @@ export class Sala extends DurableObject {
         if (st.hostHash !== h || (hn && hn !== st.hostName)) changed = true;
         st.hostHash = h;
         if (hn) st.hostName = hn;
-        ws.serializeAttachment({ role: "host" });
+        ws.serializeAttachment({ role: "host", ip: att.ip });
       } else {
         const pid = String(m.pid || "");
         const name = cleanName(m.name);
         if (!PID_RE.test(pid) || !name) return err("datos", true);
         if (!st.hostHash) return err("noexiste", true);
-        if (!(pid in st.names) && Object.keys(st.names).length >= MAX_PLAYERS) return err("llena", true);
+        if (!(pid in st.names) && Object.keys(st.names).length >= MAX_PLAYERS) {
+          // Llena: deja sitio quien se apuntó y ya no está conectado (si no, entrar y salir 24 veces la llenaba para siempre)
+          const on = new Set(this.connectedPlayers());
+          const gone = Object.keys(st.names).find(p => !on.has(p));
+          if (!gone) return err("llena", true);
+          delete st.names[gone]; delete st.votes[gone]; delete st.who[gone];
+        }
         // Un nombre, una persona: no se puede entrar dos veces con el mismo nombre desde otro móvil o navegador
         const low = name.toLowerCase();
         if (low === (st.hostName || "").toLowerCase() || this.connectedPlayers().some(o => o !== pid && (st.names[o] || "").toLowerCase() === low)) return err("nombre", true);
         if (st.names[pid] !== name) changed = true;
         st.names[pid] = name;
-        ws.serializeAttachment({ role: "player", pid });
+        ws.serializeAttachment({ role: "player", pid, ip: att.ip });
       }
       if (changed) await this.save();
       this.broadcast();
@@ -871,7 +941,7 @@ export class Sala extends DurableObject {
           res: c.res && typeof c.res === "object" ? { w: c.res.w == null ? null : cleanName(c.res.w), title: String(c.res.title || "").slice(0, 80) } : null,
           goal: Math.max(0, Math.min(99, Math.floor(+c.goal || 0))),
         };
-        if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; }
+        if (this.strokesId !== st.cr.id) { this.strokesId = st.cr.id; this.strokes = []; this.strokePts = 0; }
         await this.save(); this.broadcast(); return;
       }
       if (m.t === "mbc" && Array.isArray(m.trio) && m.trio.length === 3 && m.trio.every(isMbcPj) && new Set(m.trio).size === 3 && typeof m.id === "string" && m.id.length <= 64) {
