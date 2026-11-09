@@ -12,6 +12,8 @@ const PJ_NOTAS = {
 "pa031":"Piloto y asesina que disfruta demasiado de su trabajo. Ojo con sus piernas.",
 "pa033":"Bárbaro de pocas palabras y espada enorme que vive para vengarse.",
 "pa034":"Reina hechicera que contrata a Conan para escoltar a su sobrina por medio mundo.",
+"pa035":"Policía de gafas de sol, cerilla en la boca y cero paciencia. Lo llaman cuando ya nadie sabe qué hacer.",
+"pa036":"Policía de película de acción, sonrisa de cartel y una frase para cada explosión.",
 "pa037":"Boxeador de Filadelfia que encaja golpes como nadie y nunca tira la toalla.",
 "pa047":"Policía de Nueva York, descalzo y en camiseta, contra una banda entera.",
 "pa055":"Veterano de Vietnam al que un sheriff no deja en paz. Mala idea, sheriff.",
