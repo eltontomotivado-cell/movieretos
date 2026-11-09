@@ -9,6 +9,8 @@ const { chromium, devices } = require("playwright");
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const PHONE = devices["Pixel 7"];
 const errs = [], results = [];
+// Todos los ids de personajes (para el retrato animado de la prueba de Personajes)
+const PJ_IDS = [...require("fs").readFileSync(require("path").join(__dirname, "..", "public/personajes.js"), "utf8").matchAll(/\["(p[a-z]\d{3})",/g)].map(m => m[1]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
@@ -275,6 +277,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   await step("Personajes: batalla de 8 y una ronda de Matar, besar o casar", async () => {
     const p = await mk("personajes");
+    const fsm = require("fs"), pathm = require("path");
+    const intro = JSON.parse(fsm.readFileSync(pathm.join(__dirname, "..", "public/pj/videos.json"), "utf8")).pt123.intro;
+    await p.route("**/pj/videos.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.fromEntries(PJ_IDS.map(id => [id, { intro }]))) }));
+    await p.route(/\/pj\/v\/p[a-z]\d{3}(\.av1)?\.mp4$/, r => r.fulfill({ contentType: "video/mp4", body: fsm.readFileSync(pathm.join(__dirname, "..", "public/pj/v/pt123" + (r.request().url().includes(".av1.") ? ".av1.mp4" : ".mp4"))) }));
     await p.goto(BASE + "/?personajes"); await wait(1200);
     await p.click('[data-act="pj-setup"][data-k="g"]'); await wait(400);
     await p.click('[data-act="pj-size"][data-v="8"]'); await p.click('[data-act="pj-start"]'); await wait(700);
@@ -283,6 +289,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const pick = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(950); }
     }
     ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
+    // Retrato animado (prueba): el campeón cobra vida si está en /pj/videos.json. Como el campeón sale al azar, aquí la lista
+    // dice que lo tiene y cualquier vídeo se sirve con el de Patrick Bateman (pt123). Chromium de pruebas lee AV1, no H.264.
+    ok(await p.evaluate(() => !!document.querySelector(".pj-champ-card .pjc-img, .pj-champ-card .pjc-fb")), "el campeón sale sin su retrato de siempre");
+    await p.waitForSelector(".pj-champ-card .pjc-vid.on", { timeout: 6000 }).catch(() => {});
+    ok(await p.$(".pj-champ-card .pjc-vid.on"), "el campeón no cobra vida (el vídeo no se reproduce)");
+    ok(await p.$(".pj-champ-card .pjc-img, .pj-champ-card .pjc-fb"), "con el vídeo, el retrato de siempre ya no está debajo");
     await p.click('[data-act="pj-back"]'); await wait(400);
     await p.click('[data-act="go"][data-to="mbcsetup"]'); await wait(400);
     await p.click('[data-act="mbc-rounds"][data-v="5"]'); await p.click('[data-act="mbc-start"]'); await wait(700);

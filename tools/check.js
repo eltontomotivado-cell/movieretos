@@ -123,6 +123,23 @@ try {
     if (typeof t !== "string" || !t.trim()) fail(`pjnotas.js: ${id} sin frase`);
     else if (t.length > 110) warn(`pjnotas.js: la frase de ${id} es larga (${t.length} caracteres)`);
   }
+  // Retratos animados (prueba, tools/videos.py): cada id de la lista existe, tiene su vídeo H.264 y no pesa demasiado
+  const vlist = path.join(ROOT, "public/pj/videos.json");
+  if (fs.existsSync(vlist)) {
+    let vids = null;
+    try { vids = JSON.parse(rd("public/pj/videos.json")); } catch (e) { fail("public/pj/videos.json no es JSON válido"); }
+    if (vids && (typeof vids !== "object" || Array.isArray(vids))) fail('public/pj/videos.json tiene que ser {"id": {"intro": segundos}} (lo escribe tools/videos.py)');
+    const vmap = vids && typeof vids === "object" && !Array.isArray(vids) ? vids : {};
+    for (const [id, e] of Object.entries(vmap)) {
+      if (!e || typeof e.intro !== "number" || e.intro < 0 || e.intro > 10) fail(`pj/videos.json: ${id} sin «intro» válida (segundos de la entrada antes del bucle)`);
+      if (!seen.has(id)) fail(`pj/videos.json: ${id} no está en personajes.js`);
+      const mp4 = path.join(ROOT, "public/pj/v", id + ".mp4");
+      if (!fs.existsSync(mp4)) { fail(`pj/videos.json: falta public/pj/v/${id}.mp4 (la versión que leen todos los móviles)`); continue; }
+      const kb = fs.statSync(mp4).size / 1024;
+      if (kb > 400) warn(`pj/v/${id}.mp4 pesa ${Math.round(kb)} KB: pásalo por tools/videos.py (unos 200 KB)`);
+      if (!fs.existsSync(path.join(ROOT, "public/pj/v", id + ".av1.mp4"))) warn(`pj/v/${id}.av1.mp4 no está: los móviles bajarán la versión H.264, más pesada`);
+    }
+  }
 } catch (e) { fail("public/personajes.js no se puede cargar: " + e.message); }
 
 // 5. Service worker: lo que guarda al instalarse tiene que existir (si falta uno, no se instala nunca)

@@ -3,7 +3,7 @@
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
 // Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v88";
+const CACHE = "movieretos-v89";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -86,6 +86,9 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  // Vídeos (retratos animados): el navegador los pide a trozos (Range) y la caché no guarda trozos. Van directos a la red y
+  // no entran en la copia sin conexión: sin red, la carta enseña su retrato de siempre.
+  if (req.headers.has("range") || /\.(mp4|webm)$/.test(url.pathname)) return;
   // Al abrir la web (con ?reto, ?sala… o sin nada) se sirve la portada guardada; el resto de páginas, cada una la suya
   const nav = req.mode === "navigate";
   const key = nav && url.pathname === "/" ? "/" : req;
