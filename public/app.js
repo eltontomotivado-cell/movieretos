@@ -1989,6 +1989,13 @@ function retoState(){
   }
   return r;
 }
+/* El reto que se está jugando. Si ha pasado la medianoche con el letrero en pantalla, lo que se toca era del reto de ayer:
+   se enseña el de hoy sin gastar intentos ni letras (antes un título escrito a las 23:59 se comprobaba con la película nueva) */
+function rtCur(){
+  const r = retoState(); if(!r) return null;
+  if(S.view === "reto" && S.rtDay && r.day !== S.rtDay){ S.rtDay = r.day; closeSheet(); toast("Ha empezado el reto de hoy: es otra película"); render(); return null; }
+  return r;
+}
 function retoHist(){ const h = lsGet("mr.retohist", {}); return h && typeof h === "object" ? h : {}; }
 function retoStreak(){ const h = retoHist(); let d = madridNow().day; if(!h[d]) d = addDays(d, -1); let n = 0; while(h[d]){ n++; d = addDays(d, -1); } return n; }
 function retoBest(){ let best = 0, run = 0, prev = null; for(const d of Object.keys(retoHist()).sort()){ run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; } return best; }
@@ -2234,6 +2241,7 @@ VIEWS.reto = {
   },
   body(){
     const r = retoState();
+    if(r) S.rtDay = r.day;
     if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Montando el letrero…</p></div></section>`;
     if(r.done) return retoDoneHTML(r);
     const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos;
@@ -2345,7 +2353,7 @@ function salaConnect(){
     else if(m.t === "gres"){ SALA.gmsg = m.r === "casi" ? "Casi: escribe el título completo." : `No es «${m.g}». Prueba otra.`; const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg no"; } vibrate(30); }
     else if(m.t === "error" && m.e === "cogido"){ toast("Ese nombre ya lo tiene otro móvil. Elige el tuyo."); }
     else if(m.t === "error"){
-      if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); if(S.game && S.game.sala) S.game.sala.code = SALA.code; return; }
+      if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); [S.game, S.cr, S.ne, S.pjg, S.mbc].forEach(x => { if(x && x.sala) x.sala.code = SALA.code; }); return; }
       SALA.err = m.e; salaRefresh();
     }
   };
@@ -2360,7 +2368,7 @@ function salaConnect(){
 }
 function salaStart(role, code, extra){
   salaStop();
-  Object.assign(SALA, {role, code, state:null, err:null, retry:0}, extra || {});
+  Object.assign(SALA, {role, code, state:null, err:null, retry:0, autoWho:false}, extra || {});
   salaConnect();
 }
 function salaStop(){
@@ -3914,7 +3922,7 @@ const A = {
   },
   "ne-end"(){ clearInterval(neTimer); closeSheet(); S.ne.phase = "end"; keepAwake(false); render(); },
   "rt-letter"(){
-    const r = retoState(); if(!r || r.done) return;
+    const r = rtCur(); if(!r || r.done) return;
     if(rtTotal(BY_ID[r.film]) - r.pos <= 1){
       openSheet(`<h2>¿Te rindes?</h2><p class="lead">Se enciende la última letra y el reto de hoy se queda sin puntos.</p>
         <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="rt-giveup">Me rindo</button></div>`);
@@ -3924,7 +3932,7 @@ const A = {
   },
   "rt-giveup"(){ retoFinish(false); },
   "rt-guess"(){
-    const r = retoState(); if(!r || r.done) return;
+    const r = rtCur(); if(!r || r.done) return;
     const left = rtTotal(BY_ID[r.film]) - r.pos;
     openSheet(`<h2>¿Qué película es?</h2>
       <p class="lead">Si aciertas, te llevas <b>${ptsWord(left)}</b>. Si fallas, gastas un intento${r.lives > 1 ? ` (te quedan ${r.lives})` : ": es el último"}.</p>
@@ -3934,7 +3942,7 @@ const A = {
     setTimeout(() => { const i = $("#rt-in"); if(i) i.focus(); }, 60);
   },
   "rt-check"(){
-    const r = retoState(), inp = $("#rt-in"); if(!r || r.done || !inp) return;
+    const r = rtCur(), inp = $("#rt-in"); if(!r || r.done || !inp) return;
     const g = inp.value.trim(), err = $("#rt-err");
     const res = matchTitle(g, r.film);
     if(res === "empty"){ err.textContent = "Escribe un título"; err.hidden = false; inp.focus(); return; }
@@ -3945,7 +3953,7 @@ const A = {
     sfx("wrong"); closeSheet(); toast(`No es esa. Te ${r.lives === 1 ? "queda 1 intento" : "quedan " + r.lives + " intentos"}`); render(true);
   },
   "rt-vote"(el){
-    const r = retoState(); if(!r || !r.done || r.vote != null) return;
+    const r = rtCur(); if(!r || !r.done || r.vote != null) return;
     r.vote = +el.dataset.c; lsSet("mr.reto", r);
     retoSend({day:r.day, kind:"duel", v:r.vote}); sfx("pick"); vibrate(15); render(true);
   },
