@@ -130,7 +130,7 @@ const sw = rd("public/sw.js");
 const core = ((sw.match(/const CORE = \[([\s\S]*?)\]/) || [])[1] || "").match(/"([^"]+)"/g) || [];
 for (const q of core) {
   const u = q.slice(1, -1);
-  const f = u === "/" ? "public/index.html" : "public" + u;
+  const f = u === "/" ? "public/index.html" : "public" + u + (/\.[a-z0-9]+$/i.test(u) ? "" : ".html");
   if (!fs.existsSync(path.join(ROOT, f))) fail(`sw.js: CORE pide ${u} y no existe`);
 }
 if (!/const CACHE = "movieretos-v\d+"/.test(sw)) fail("sw.js: no encuentro el número de CACHE");

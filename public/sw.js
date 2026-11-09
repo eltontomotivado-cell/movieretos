@@ -3,7 +3,7 @@
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
 // Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v85";
+const CACHE = "movieretos-v86";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -18,11 +18,17 @@ const CORE = [
   "/paletas.js",
   "/cinta-vhs.js",
   "/cinta-vhs.css",
-  "/arranque.js"
+  "/arranque.js",
+  // «Ver qué pasa en este móvil» tiene que abrir también durante un bloqueo
+  "/reparar",
+  "/reparar.js"
 ];
 // Los archivos principales se quedan con la copia de cuando se instaló esta versión: así lo guardado es siempre una
 // versión entera y coherente (portada, código y diseño de la misma publicación). El resto se guarda según llega.
 const CORE_SET = new Set(CORE);
+// De qué se abrió cada página (portada de la red o guardada). Se apunta también fuera de la memoria, porque el navegador
+// para el service worker cuando no hace nada y al volver lo habría olvidado.
+const MARKS = "movieretos-paginas";
 
 self.addEventListener("install", event => {
   // «no-cache»: se pregunta siempre al servidor si hay versión nueva, pero si el móvil ya tiene ese mismo archivo
@@ -30,17 +36,51 @@ self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(u => new Request(u, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 
+// Al estrenar versión, lo que no es de CORE (fuentes, retratos, fichas, Personajes…) pasa a la copia nueva antes de
+// borrar la antigua: si no, cada publicación dejaba la copia sin letras ni Personajes hasta volver a bajarlos con conexión.
+// Con conexión se renueva solo (el código y los datos van primero a la red y las imágenes se actualizan por detrás).
 self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const old = keys.filter(k => k.startsWith("movieretos-v") && k !== CACHE);
+    try {
+      const cache = await caches.open(CACHE);
+      for (const name of old) {
+        const prev = await caches.open(name);
+        for (const req of await prev.keys()) {
+          if (CORE_SET.has(new URL(req.url).pathname) || await cache.match(req)) continue;
+          const res = await prev.match(req);
+          if (res) await cache.put(req, res);
+        }
+      }
+    } catch (e) {}
+    await Promise.all(keys.filter(k => k !== CACHE && k !== MARKS).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
-// Páginas que se abrieron con la portada guardada (la red tardaba o no había): su código y su diseño salen también de
-// lo guardado, para no mezclar una portada antigua con un app.js nuevo (eso rompía la web justo después de publicar).
-const STALE = new Set();
+const marks = new Map();
+function mark(id, how) {
+  if (!id) return Promise.resolve();
+  marks.set(id, how);
+  if (marks.size > 50) marks.delete(marks.keys().next().value);
+  return caches.open(MARKS).then(async c => {
+    await c.put("/__pagina/" + id, new Response(how));
+    const all = await c.keys();
+    if (all.length > 50) await Promise.all(all.slice(0, all.length - 50).map(k => c.delete(k)));
+  }).catch(() => {});
+}
+async function markOf(id) {
+  if (!id) return "";
+  if (marks.has(id)) return marks.get(id);
+  try {
+    const hit = await (await caches.open(MARKS)).match("/__pagina/" + id);
+    const how = hit ? await hit.text() : "";
+    if (how) marks.set(id, how);
+    return how;
+  } catch (e) { return ""; }
+}
+const wait = (ms, why) => new Promise((_, no) => setTimeout(() => no(new Error(why)), ms));
 
 self.addEventListener("fetch", event => {
   const req = event.request;
@@ -49,15 +89,18 @@ self.addEventListener("fetch", event => {
   // Al abrir la web (con ?reto, ?sala… o sin nada) se sirve la portada guardada; el resto de páginas, cada una la suya
   const nav = req.mode === "navigate";
   const key = nav && url.pathname === "/" ? "/" : req;
-  if (!nav && event.clientId && STALE.has(event.clientId) && FRESH.test(url.pathname)) {
-    event.respondWith(caches.open(CACHE).then(async cache => {
-      const hit = await cache.match(req, { ignoreSearch: true });
-      return hit || fetch(req).catch(() => Response.error());
-    }));
-    return;
-  }
   if (nav || FRESH.test(url.pathname)) {
     event.respondWith(caches.open(CACHE).then(async cache => {
+      // Si la página se abrió con la portada guardada, su código y su diseño salen también de lo guardado: así no se mezcla
+      // una portada antigua con un app.js nuevo (eso rompía la web justo después de publicar)
+      const how = nav ? "" : await markOf(event.clientId);
+      if (how === "guardada") {
+        const hit = await cache.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+      }
+      // Si la portada llegó de la red, su código también tiene que llegar de la red aunque tarde (hasta 15 s): con los
+      // 3 s de siempre, un app.js lento salía de la copia antigua junto a la portada nueva
+      const limit = how === "red" ? 15000 : 3000;
       // Si el servidor responde con un error (5xx, por ejemplo si se agota el cupo gratuito), se usa lo guardado
       let got = null;
       const net = fetch(req).then(res => {
@@ -67,11 +110,13 @@ self.addEventListener("fetch", event => {
         return res;
       });
       try {
-        return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error("lenta")), 3000))]);
+        const res = await Promise.race([net, wait(limit, "lenta")]);
+        if (nav) event.waitUntil(mark(event.resultingClientId, "red"));
+        return res;
       } catch (e) {
         const hit = await cache.match(key, { ignoreSearch: true });
         if (hit) {
-          if (nav && event.resultingClientId) { STALE.add(event.resultingClientId); if (STALE.size > 50) STALE.delete(STALE.values().next().value); }
+          if (nav) event.waitUntil(mark(event.resultingClientId, "guardada"));
           event.waitUntil(net.catch(() => null)); return hit;
         }
         if (got) return got;
