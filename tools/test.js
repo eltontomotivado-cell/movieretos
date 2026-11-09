@@ -181,8 +181,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok((await p.$eval("#layer img", e => e.src).catch(() => "")).startsWith("data:image/png"), "no se genera la imagen de la campeona");
   });
 
+  await step("Servidor: los envíos solo valen desde la propia web y en JSON", async () => {
+    const p = await mk("servidor");
+    await p.goto(BASE + "/"); await wait(400);
+    const post = (headers) => p.request.post(BASE + "/api/torneo", { headers, data: "{}" }).then(r => r.status());
+    ok(await post({ "content-type": "text/plain" }) === 415, "acepta envíos que no son JSON (otra web podría votar sin preguntar)");
+    ok(await post({ "content-type": "application/json", origin: "https://otra-web.example" }) === 403, "acepta envíos de otra web");
+    ok(await post({ "content-type": "application/json", origin: BASE }) === 400, "rechaza los envíos de la propia web");
+  });
+
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
     const h = await mk("bt-anfitrion"), a = await mk("bt-ana");
+    // Lo que recibe el móvil de Ana: el identificador de cada móvil solo lo ve la pantalla principal
+    const leaks = [];
+    a.on("websocket", ws => ws.on("framereceived", f => { try { const m = JSON.parse(f.payload); if (m.t === "state" && (m.players || []).some(x => x.pid)) leaks.push(1); } catch (e) {} }));
     await h.goto(BASE + "/"); await wait(500);
     await h.click('[data-act="go"][data-to="btsetup"]'); await wait(400);
     await h.click('[data-act="bt-vote"][data-v="phones"]');
@@ -203,6 +215,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await a.click('[data-act="sala-vote"][data-c="1"]'); await wait(400);
     await h.click('[data-act="pick"][data-side="1"]'); await wait(1500);
     ok(/votos?|Gana/.test(await text(h, "#layer")), "tras deshacer, no sale el resultado de la votación repetida");
+    ok(!leaks.length, "los móviles reciben el identificador de los demás jugadores");
   });
 
   await step("Creativo con sala: turno en el móvil, mano alzada y validación", async () => {
