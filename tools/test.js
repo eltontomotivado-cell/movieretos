@@ -284,7 +284,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const p = await mk("personajes");
     const fsm = require("fs"), pathm = require("path");
     const intro = JSON.parse(fsm.readFileSync(pathm.join(__dirname, "..", "public/pj/videos.json"), "utf8")).pt123.intro;
-    await p.route("**/pj/videos.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.fromEntries(PJ_IDS.map(id => [id, { intro }]))) }));
+    // Todos «asustan» en el segundo 0,9: como la batalla no es de Terror, el susto se tiene que saltar (puede haber niños)
+    await p.route("**/pj/videos.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.fromEntries(PJ_IDS.map(id => [id, { intro, golpe: 0.9, susto: true }]))) }));
     await p.route(/\/pj\/v\/p[a-z]\d{3}(\.av1)?\.mp4$/, r => r.fulfill({ contentType: "video/mp4", body: fsm.readFileSync(pathm.join(__dirname, "..", "public/pj/v/pt123" + (r.request().url().includes(".av1.") ? ".av1.mp4" : ".mp4"))) }));
     await p.goto(BASE + "/?personajes"); await wait(1200);
     await p.click('[data-act="pj-setup"][data-k="g"]'); await wait(400);
@@ -300,6 +301,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.waitForSelector(".pj-champ-card .pjc-vid.on", { timeout: 6000 }).catch(() => {});
     ok(await p.$(".pj-champ-card .pjc-vid.on"), "el campeón no cobra vida (el vídeo no se reproduce)");
     ok(await p.$(".pj-champ-card .pjc-img, .pj-champ-card .pjc-fb"), "con el vídeo, el retrato de siempre ya no está debajo");
+    await p.waitForFunction(() => { const v = document.querySelector(".pj-champ-card .pjc-vid"); return v && v.dataset.gesto; }, null, { timeout: 5000 }).catch(() => {});
+    ok(await p.evaluate(() => (document.querySelector(".pj-champ-card .pjc-vid") || {}).dataset?.gesto) === "saltado", "en una batalla que no es de Terror, el susto no se salta");
     await p.click('[data-act="pj-back"]'); await wait(400);
     await p.click('[data-act="go"][data-to="mbcsetup"]'); await wait(400);
     await p.click('[data-act="mbc-rounds"][data-v="5"]'); await p.click('[data-act="mbc-start"]'); await wait(700);

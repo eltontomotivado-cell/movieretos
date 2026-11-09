@@ -3175,6 +3175,10 @@ function pjVideoMount(){
     const e = list && list[id];
     if(!e || !/^p[a-z]\d{3}$/.test(id) || (navigator.connection && navigator.connection.saveData)){ setTimeout(encender, 350); return; }
     const intro = Math.max(0, +e.intro || 0);
+    // El gesto («golpe», en segundos). Si es un susto (personajes de Terror), solo se ve en las batallas de Terror y con su
+    // sonido; en las demás (puede haber niños mirando), justo antes del gesto se salta al bucle tranquilo.
+    const golpe = e.golpe != null && isFinite(+e.golpe) ? +e.golpe : null;
+    const asusta = !!e.susto && g.cat === "t";
     const v = document.createElement("video");
     v.className = "pjc-vid"; v.muted = true; v.defaultMuted = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
     for(const a of ["muted", "autoplay", "playsinline", "disablepictureinpicture"]) v.setAttribute(a, "");
@@ -3188,6 +3192,21 @@ function pjVideoMount(){
     }, {once:true});
     // Bucle: al acabar, vuelve al principio del bucle (después de la entrada). Ida y vuelta: el salto no se nota.
     v.addEventListener("ended", () => { v.currentTime = intro; const p = v.play(); if(p && p.catch) p.catch(() => {}); });
+    if(golpe != null){
+      let hecho = false;
+      const mira = () => {
+        if(hecho || !v.isConnected) return;
+        if(v.currentTime >= intro){ hecho = true; return; }   // ya en el bucle (entró tarde): nada que hacer
+        if(v.currentTime >= golpe - (asusta ? 0.02 : 0.15)){
+          hecho = true;
+          if(e.susto && !asusta){ v.currentTime = intro; v.dataset.gesto = "saltado"; }
+          else { v.dataset.gesto = "visto"; if(asusta){ sfx("susto"); vibrate([60, 30, 140]); } }
+          return;
+        }
+        requestAnimationFrame(mira);
+      };
+      v.addEventListener("playing", () => requestAnimationFrame(mira), {once:true});
+    }
     v.lastElementChild.addEventListener("error", () => { v.remove(); encender(); });
     box.insertBefore(v, box.querySelector(".pjc-mr"));
     const p = v.play(); if(p && p.catch) p.catch(() => {});
@@ -3869,6 +3888,7 @@ function sfx(kind){
   const a = audio(); if(!a) return;
   try{
     if(kind === "pick"){ noise(a, .09, .35, 900); beep(a, 95, .16, "sine", .35); beep(a, 1400, .03, "square", .05, .05); }
+    else if(kind === "susto"){ noise(a, .5, .6, 3400); beep(a, 46, .8, "sawtooth", .42); beep(a, 1397, .4, "square", .1); beep(a, 1480, .4, "square", .1); beep(a, 2217, .3, "sawtooth", .06, .03); }
     else if(kind === "letter"){ beep(a, 2400, .015, "square", .04); beep(a, 118, .08, "sawtooth", .05); }
     else if(kind === "dice"){ beep(a, 1500 + Math.random()*500, .02, "square", .05); }
     else if(kind === "coin"){ beep(a, 1320, .08, "triangle", .15); beep(a, 1760, .18, "triangle", .12, .07); }
