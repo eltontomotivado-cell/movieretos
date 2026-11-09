@@ -195,6 +195,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await post({ "content-type": "text/plain" }) === 415, "acepta envíos que no son JSON (otra web podría votar sin preguntar)");
     ok(await post({ "content-type": "application/json", origin: "https://otra-web.example" }) === 403, "acepta envíos de otra web");
     ok(await post({ "content-type": "application/json", origin: BASE }) === 400, "rechaza los envíos de la propia web");
+    // Los vídeos de los retratos se sirven por trozos (Safari en el iPhone no reproduce un vídeo sin eso)
+    const part = await p.request.get(BASE + "/pj/v/pt123.mp4", { headers: { Range: "bytes=0-1" } });
+    ok(part.status() === 206 && (await part.body()).length === 2 && /^bytes 0-1\/\d+$/.test(part.headers()["content-range"] || ""), `los vídeos no se sirven por trozos (${part.status()})`);
+    const tail = await p.request.get(BASE + "/pj/v/pt123.mp4", { headers: { Range: "bytes=-10" } });
+    ok(tail.status() === 206 && (await tail.body()).length === 10, "los vídeos no sirven el final por trozos");
   });
 
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
