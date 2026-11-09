@@ -113,7 +113,11 @@ try {
     if (!/^p[sacthi]\d{3}$/.test(id)) fail(`personajes.js: id no válido ${id}`);
     if (seen.has(id)) fail(`personajes.js: ${id} repetido`);
     seen.add(id);
-    if (r[8] && !fs.existsSync(path.join(ROOT, "public/pj", id + ".webp"))) fail(`personajes.js: ${id} dice tener retrato y no está public/pj/${id}.webp`);
+    const webp = path.join(ROOT, "public/pj", id + ".webp");
+    if (r[8] && !fs.existsSync(webp)) fail(`personajes.js: ${id} dice tener retrato y no está public/pj/${id}.webp`);
+    // La versión del retrato tiene que ser la del archivo: si no, los móviles siguen enseñando el de antes
+    else if (r[8] && r[8] !== require("crypto").createHash("md5").update(fs.readFileSync(webp)).digest("hex").slice(0, 6)) fail(`personajes.js: la versión del retrato de ${id} (${r[8]}) no es la de public/pj/${id}.webp: vuelve a ejecutar tools/personajes.py`);
+    if (!r[8] && fs.existsSync(webp)) warn(`public/pj/${id}.webp existe, pero personajes.js dice que ${id} no tiene retrato`);
     if (id[1] === "i" && r[7]) fail(`personajes.js: ${id} es infantil y sale en Matar, besar o casar`);
   }
   // Retratos retenidos tras la revisión (RETENIDOS en tools/personajes.py): ni publicados ni marcados con retrato

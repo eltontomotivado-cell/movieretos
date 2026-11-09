@@ -120,7 +120,7 @@ const PJ_NOTAS = {
 "ps100":"Mutante que controla el tiempo: viento, lluvia y rayos a voluntad.",
 "ps104":"Mutante de piel azul que se convierte en quien quiera.",
 "ps122":"Millonario que de noche se pone una capucha. No tiene poderes: tiene una obsesión.",
-"ps123":"Payaso de alquiler y aspirante a cómico en una Gotham que no le hace ni caso.",
+"ps123":"Traje morado y sonrisa imborrable. ¿Has bailado alguna vez con el diablo a la pálida luz de la luna?",
 "ps124":"El del traje azul que vuela y ayuda a todos. Demasiado bueno, y por eso lo adoras.",
 "ps126":"Princesa amazona que sale de su isla para detener una guerra.",
 "ps142":"Prima de Superman que llega a la Tierra a recuperar un objeto muy poderoso.",
