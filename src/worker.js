@@ -729,9 +729,14 @@ export class Sala extends DurableObject {
     // Quien se conecta y en 10 s no dice quién es (hello) se va: si no, 40 conexiones vacías dejaban la sala sin sitio
     for (const { ws, att } of this.sockets()) if (!att.role && now - (att.at || 0) > 10000) { try { ws.close(4001, "hola"); } catch (e) {} }
     const open = this.sockets();
-    if (open.length >= 40) return new Response("Sala llena", { status: 429 });
-    // Una misma conexión (una casa, un móvil) no puede ocupar media sala
-    if (open.filter(s => s.att.ip === ip).length >= 20) return new Response("Demasiadas conexiones", { status: 429 });
+    // Llena (40 conexiones) o una misma conexión ocupando media sala (20): se acepta solo para decirlo y cerrar. Con un 429
+    // el navegador solo ve «no conecta», y el móvil reintentaba sin fin y hablaba del bloqueo de LaLiga.
+    if (open.length >= 40 || open.filter(s => s.att.ip === ip).length >= 20) {
+      const [client, server] = Object.values(new WebSocketPair());
+      server.accept();
+      try { server.send('{"t":"error","e":"llena"}'); server.close(4000, "llena"); } catch (e) {}
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -997,9 +1002,11 @@ export class Sala extends DurableObject {
         const oldR = st.roster || [], newR = Array.isArray(m.roster) ? m.roster.slice(0, 12).map(cleanName) : oldR;
         // Si la lista cambia (alguien se quita o se renombra), cada móvil sigue con su nombre y no con su posición
         if (oldR.join("\n") !== newR.join("\n")) {
+          const taken = new Set();
           for (const [p, j] of Object.entries(st.who)) {
-            const k = newR.findIndex(n => n.toLowerCase() === String(oldR[j] || "").toLowerCase());
-            if (k < 0) delete st.who[p]; else st.who[p] = k;
+            const low = String(oldR[j] || "").toLowerCase();
+            const k = newR.findIndex((n, x) => !taken.has(x) && n.toLowerCase() === low);
+            if (k < 0) delete st.who[p]; else { st.who[p] = k; taken.add(k); }
           }
         }
         st.roster = newR;
@@ -1061,10 +1068,11 @@ export class Sala extends DurableObject {
         st.result = { ...(st.result || { id: st.duel.id, votes: [0, 0] }), w: m.w, final: true };
       } else if (m.t === "champ" && isCard(m.id)) {
         st.champ = m.id; st.duel = null; st.open = false; st.result = null; st.idle = ""; st.mbc = null; st.mres = null;
-        if (st.mode === "mbc") st.mode = "bt";
+        st.mode = "bt"; st.cr = null; this.priv = null; st.votes = {}; st.hand = [0, 0]; st.deadline = 0; st.phoneClosed = false;
       } else if (m.t === "idle") {
         st.duel = null; st.open = false; st.result = null; st.champ = null; st.idle = String(m.m || "").slice(0, 80);
-        st.mode = "bt"; st.cr = null; st.mbc = null; st.mres = null;
+        st.mode = "bt"; st.cr = null; st.mbc = null; st.mres = null; this.priv = null;
+        st.votes = {}; st.hand = [0, 0]; st.deadline = 0; st.phoneClosed = false;
       } else return;
       await this.save(); this.broadcast(); return;
     }
@@ -1076,9 +1084,11 @@ export class Sala extends DurableObject {
       if (st.cr && Number.isInteger(st.cr.hi) && i === st.cr.hi) return; // el anfitrión juega en la pantalla principal
       // Un nombre, un móvil: si otro móvil conectado ya lo tiene, no; si era de alguien que se fue, se libera
       const on = new Set(this.connectedPlayers());
+      const turno = st.cr && st.cr.turn === i && (st.cr.phase === "card" || st.cr.phase === "play");
       for (const [p, j] of Object.entries(st.who)) {
         if (j !== i || p === att.pid) continue;
-        if (on.has(p)) return err("cogido");
+        // Si es quien está representando, su sitio le espera aunque se le haya caído el móvil (si no, otro veía su carta)
+        if (on.has(p) || turno) return err("cogido");
         delete st.who[p];
       }
       if (st.who[att.pid] === i) { this.sendPriv(ws); return; }

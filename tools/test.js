@@ -212,6 +212,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await a.click('[data-act="sala-vote"][data-c="0"]'); await wait(400);
     await h.click('[data-act="pick"][data-side="0"]'); await wait(1500);
     ok(/votos?|Gana/.test(await text(h, "#layer")), "no sale el resultado de la votación");
+    // Cerrar el resultado sin decidir (Esc) y tocar la ganadora: vuelve a salir (antes: «Espera: se está mandando el duelo» para siempre)
+    await h.keyboard.press("Escape"); await wait(400);
+    ok(!(await text(h, "#layer")), "Esc no cierra el resultado");
+    await h.click('[data-act="pick"][data-side="0"]'); await wait(600);
+    ok(/votos?|Gana/.test(await text(h, "#layer")), "con el resultado cerrado, tocar la ganadora no lo vuelve a enseñar");
     // Deshacer y volver a votar el mismo duelo: el resultado tiene que salir otra vez (antes se quedaba atascado)
     await h.click('[data-act="res-next"]'); await wait(1200);
     await h.click('[data-act="undo"]'); await wait(1500);
