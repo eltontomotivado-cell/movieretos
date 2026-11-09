@@ -128,8 +128,10 @@ try {
   if (fs.existsSync(vlist)) {
     let vids = null;
     try { vids = JSON.parse(rd("public/pj/videos.json")); } catch (e) { fail("public/pj/videos.json no es JSON válido"); }
-    if (vids && !Array.isArray(vids)) fail("public/pj/videos.json tiene que ser una lista de ids");
-    for (const id of Array.isArray(vids) ? vids : []) {
+    if (vids && (typeof vids !== "object" || Array.isArray(vids))) fail('public/pj/videos.json tiene que ser {"id": {"intro": segundos}} (lo escribe tools/videos.py)');
+    const vmap = vids && typeof vids === "object" && !Array.isArray(vids) ? vids : {};
+    for (const [id, e] of Object.entries(vmap)) {
+      if (!e || typeof e.intro !== "number" || e.intro < 0 || e.intro > 10) fail(`pj/videos.json: ${id} sin «intro» válida (segundos de la entrada antes del bucle)`);
       if (!seen.has(id)) fail(`pj/videos.json: ${id} no está en personajes.js`);
       const mp4 = path.join(ROOT, "public/pj/v", id + ".mp4");
       if (!fs.existsSync(mp4)) { fail(`pj/videos.json: falta public/pj/v/${id}.mp4 (la versión que leen todos los móviles)`); continue; }

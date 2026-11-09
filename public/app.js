@@ -3153,30 +3153,53 @@ function pjCardHTML(p, o){
   return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}<img class="pjc-mr" src="/logo/mr-letras.svg" alt="" aria-hidden="true" draggable="false"></span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
     <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i></span></span></span>`;
 }
-/* Retratos animados (prueba): el personaje campeón cobra vida si tiene vídeo. Los vídeos están en /pj/v/<id>.av1.mp4 (AV1,
-   el más ligero) y /pj/v/<id>.mp4 (H.264, para todos), y la lista en /pj/videos.json: los hace tools/videos.py. El vídeo
-   va encima del retrato de siempre, que se queda debajo mientras carga y si no se puede reproducir (iPhone en ahorro de
-   batería, sin conexión: el modo sin conexión no guarda vídeos). Nunca con «reducir movimiento» ni si el móvil ahorra datos. */
-const PJV = {list:null, loading:false};
-function pjVideoOk(){ try{ return !reduceMotion() && !(navigator.connection && navigator.connection.saveData); }catch(e){ return false; } }
+/* El campeón se enciende (prueba de retratos animados). Su carta aparece apagada y se enciende:
+   · si tiene vídeo, con la luz del propio vídeo: la entrada (se enciende) se ve una vez y después vuelve al principio del
+     bucle («intro», en segundos) para siempre. Vídeos en /pj/v/<id>.av1.mp4 (AV1, el más ligero) y /pj/v/<id>.mp4 (H.264,
+     para todos); la lista, {id: {intro}}, en /pj/videos.json. Los hace tools/videos.py;
+   · si no tiene vídeo, o no se puede reproducir (iPhone en ahorro de batería, sin conexión: el modo sin conexión no guarda
+     vídeos), el retrato de siempre se enciende con un parpadeo de tubo (.enciende, solo CSS).
+   Con «reducir movimiento», ni apagado ni vídeo; si el móvil ahorra datos, se enciende sin vídeo. */
+const PJV = {list:null, loading:false, lit:""};
 function pjVideoMount(){
   const g = S.pjg, box = $(".pj-champ-card .pjc-pic");
-  if(!g || !g.champion || !box || box.querySelector("video") || !pjVideoOk()) return;
-  if(!PJV.list){
-    if(!PJV.loading){ PJV.loading = true; fetch("/pj/videos.json").then(r => r.ok ? r.json() : []).catch(() => []).then(l => { PJV.list = Array.isArray(l) ? l : []; PJV.loading = false; pjVideoMount(); }); }
-    return;
-  }
-  const id = g.champion; if(!PJV.list.includes(id) || !/^p[a-z]\d{3}$/.test(id)) return;
-  const v = document.createElement("video");
-  v.className = "pjc-vid"; v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
-  for(const a of ["muted", "loop", "autoplay", "playsinline", "disablepictureinpicture"]) v.setAttribute(a, "");
-  v.setAttribute("aria-hidden", "true"); v.setAttribute("tabindex", "-1");
-  v.innerHTML = `<source src="/pj/v/${id}.av1.mp4" type='video/mp4; codecs="av01.0.05M.08"'><source src="/pj/v/${id}.mp4" type="video/mp4">`;
-  // Aparece con un fundido cuando de verdad se mueve; si ninguna versión se puede leer, se quita y queda el retrato
-  v.addEventListener("playing", () => v.classList.add("on"), {once:true});
-  v.lastElementChild.addEventListener("error", () => v.remove());
-  box.insertBefore(v, box.querySelector(".pjc-mr"));
-  const pr = v.play(); if(pr && pr.catch) pr.catch(() => {});
+  if(!g || !g.champion || !box || box.dataset.luz || reduceMotion()) return;
+  const id = g.champion, key = g.id + ":" + id;
+  // Se enciende una vez por campeón: si la pantalla se vuelve a pintar, la carta ya está encendida
+  let late = PJV.lit === key;
+  PJV.lit = key; box.dataset.luz = "1";
+  if(!late) box.classList.add("apagado");
+  const encender = () => { if(!box.isConnected || !box.classList.contains("apagado")) return; late = true; box.classList.remove("apagado"); box.classList.add("enciende"); };
+  const conVideo = list => {
+    const e = list && list[id];
+    if(!e || !/^p[a-z]\d{3}$/.test(id) || (navigator.connection && navigator.connection.saveData)){ setTimeout(encender, 350); return; }
+    const intro = Math.max(0, +e.intro || 0);
+    const v = document.createElement("video");
+    v.className = "pjc-vid"; v.muted = true; v.defaultMuted = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+    for(const a of ["muted", "autoplay", "playsinline", "disablepictureinpicture"]) v.setAttribute(a, "");
+    v.setAttribute("aria-hidden", "true"); v.setAttribute("tabindex", "-1");
+    v.innerHTML = `<source src="/pj/v/${id}.av1.mp4" type='video/mp4; codecs="av01.0.05M.08"'><source src="/pj/v/${id}.mp4" type="video/mp4">`;
+    v.addEventListener("playing", () => {
+      if(!v.isConnected) return;
+      // Si tardó y el retrato ya se encendió solo, el vídeo entra directamente en el bucle (sin volver a apagarse)
+      if(late && v.currentTime < intro) v.currentTime = intro;
+      v.classList.add("on"); box.classList.remove("apagado");
+    }, {once:true});
+    // Bucle: al acabar, vuelve al principio del bucle (después de la entrada). Ida y vuelta: el salto no se nota.
+    v.addEventListener("ended", () => { v.currentTime = intro; const p = v.play(); if(p && p.catch) p.catch(() => {}); });
+    v.lastElementChild.addEventListener("error", () => { v.remove(); encender(); });
+    box.insertBefore(v, box.querySelector(".pjc-mr"));
+    const p = v.play(); if(p && p.catch) p.catch(() => {});
+    setTimeout(encender, 2500);   // si a los 2,5 s no se mueve, se enciende el retrato
+  };
+  if(PJV.list){ conVideo(PJV.list); return; }
+  if(PJV.loading){ setTimeout(encender, 350); return; }
+  PJV.loading = true;
+  fetch("/pj/videos.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(l => {
+    PJV.list = l && typeof l === "object" ? (Array.isArray(l) ? Object.fromEntries(l.map(x => [x, {intro:0}])) : l) : {};
+    PJV.loading = false;
+    if(box.isConnected) conVideo(PJV.list);
+  });
 }
 function pjThumb(p){
   return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;

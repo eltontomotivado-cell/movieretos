@@ -278,7 +278,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await step("Personajes: batalla de 8 y una ronda de Matar, besar o casar", async () => {
     const p = await mk("personajes");
     const fsm = require("fs"), pathm = require("path");
-    await p.route("**/pj/videos.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify(PJ_IDS) }));
+    const intro = JSON.parse(fsm.readFileSync(pathm.join(__dirname, "..", "public/pj/videos.json"), "utf8")).pt123.intro;
+    await p.route("**/pj/videos.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.fromEntries(PJ_IDS.map(id => [id, { intro }]))) }));
     await p.route(/\/pj\/v\/p[a-z]\d{3}(\.av1)?\.mp4$/, r => r.fulfill({ contentType: "video/mp4", body: fsm.readFileSync(pathm.join(__dirname, "..", "public/pj/v/pt123" + (r.request().url().includes(".av1.") ? ".av1.mp4" : ".mp4"))) }));
     await p.goto(BASE + "/?personajes"); await wait(1200);
     await p.click('[data-act="pj-setup"][data-k="g"]'); await wait(400);

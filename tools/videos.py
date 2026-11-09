@@ -4,12 +4,13 @@
     python3 tools/videos.py <vídeo.mp4 o carpeta> [--id pt123]
 
 El id sale del nombre del archivo (pt123_patrick-bateman.mp4, pt123.mp4…) o de --id. Para cada vídeo:
-  1. Mide el brillo de cada fotograma y se queda con el tramo estable (fuera los fundidos a negro del principio y del
-     final, que en bucle apagarían la carta cada pocos segundos).
-  2. Toma hasta 4 s de ese tramo y lo pone en ida y vuelta: un bucle sin corte de hasta 8 s.
+  1. Mide el brillo de cada fotograma y encuentra el tramo estable (sin los fundidos a negro).
+  2. Deja la entrada tal cual (la luz que se enciende: se ve una vez, al aparecer el campeón) y detrás hasta 4 s del
+     tramo estable en ida y vuelta: el bucle. El fundido a negro del final se quita (en bucle apagaría la carta).
+     La web reproduce la entrada una vez y después vuelve al principio del bucle (los segundos de la entrada, «intro»).
   3. Lo deja al tamaño de los retratos (480 × 640, 24 fotogramas por segundo, sin sonido) en dos versiones:
      public/pj/v/<id>.av1.mp4 (AV1, la más ligera, para los móviles que la leen) y public/pj/v/<id>.mp4 (H.264, todos).
-  4. Apunta el id en public/pj/videos.json, la lista que lee la web.
+  4. Apunta el id y los segundos de la entrada en public/pj/videos.json ({"pt123": {"intro": 1.53}}), que lee la web.
 Necesita ffmpeg con libx264 (y libsvtav1 para la versión AV1; sin él, solo H.264). Después, sube CACHE en sw.js.
 """
 import json, os, re, statistics, subprocess, sys
@@ -60,12 +61,15 @@ def tiene(encoder):
 
 def convertir(path, pid):
     a, b = tramo(brillos(path))
-    graph = (f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS,scale=480:640:force_original_aspect_ratio=increase:flags=lanczos,"
-             f"crop=480:640,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1[v]")
+    size = "scale=480:640:force_original_aspect_ratio=increase:flags=lanczos,crop=480:640,fps=24"
+    # [entrada: del principio hasta el tramo estable] + [bucle: tramo estable hacia delante y hacia atrás]
+    graph = (f"[0:v]split[x][y];[x]trim=0:{a:.3f},setpts=PTS-STARTPTS,{size}[in];"
+             f"[y]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS,{size},split[f][g];[g]reverse[r];"
+             f"[in][f][r]concat=n=3:v=1[v]")
     os.makedirs(OUT, exist_ok=True)
     h264 = os.path.join(OUT, pid + ".mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-filter_complex", graph, "-map", "[v]", "-an",
-                    "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "28", "-force_key_frames", f"{a:.3f}", "-pix_fmt", "yuv420p",
                     "-movflags", "+faststart", h264], check=True)
     hechos = [h264]
     if tiene("libsvtav1"):
@@ -78,7 +82,8 @@ def convertir(path, pid):
         print("  ⚠ ffmpeg sin libsvtav1: solo la versión H.264")
     for f in hechos:
         print(f"  ✓ {os.path.relpath(f, ROOT)}: {os.path.getsize(f) // 1024} KB")
-    print(f"  tramo usado: {a:.2f}–{b:.2f} s, en ida y vuelta ({2 * (b - a):.1f} s)")
+    print(f"  entrada (se enciende): 0–{a:.2f} s · bucle: {a:.2f}–{b:.2f} s en ida y vuelta ({2 * (b - a):.1f} s)")
+    return round(a, 3)
 
 
 def main():
@@ -94,7 +99,9 @@ def main():
     try:
         lista = json.load(open(LISTA, encoding="utf-8"))
     except FileNotFoundError:
-        lista = []
+        lista = {}
+    if isinstance(lista, list):
+        lista = {k: {"intro": 0} for k in lista}
     for f in files:
         name = os.path.basename(f)
         m = ID_RE.match(forced or name)
@@ -106,12 +113,9 @@ def main():
             print(f"✗ {name}: {pid} no está en personajes.js")
             continue
         print(f"{pid} ← {name}")
-        convertir(f, pid)
-        if pid not in lista:
-            lista.append(pid)
-    lista = sorted(set(lista))
+        lista[pid] = {"intro": convertir(f, pid)}
     with open(LISTA, "w", encoding="utf-8") as fh:
-        json.dump(lista, fh)
+        json.dump(dict(sorted(lista.items())), fh)
         fh.write("\n")
     print(f"✓ public/pj/videos.json: {len(lista)} con vídeo. Sube el número de CACHE en public/sw.js.")
 
