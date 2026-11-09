@@ -9,6 +9,7 @@ Uso:
   en public/pj/<id>.webp (480×640, ligera para el móvil). Las carpetas que empiezan por «_»
   (_ALTERNATIVAS, _SIN IDENTIFICAR) se ignoran.
 - Un personaje sale con dibujo solo si existe public/pj/<id>.webp; si no, la web pinta su ficha.
+- Los retratos de RETENIDOS (revisados y pendientes de rehacer) no se publican aunque estén en DIBUJOS.
 - Conserva el bloque de quién interpreta a cada personaje (PJ_ACTORES, al final de personajes.js, entre
   /* ACTORES-INICIO */ y /* ACTORES-FIN */): no está en el Excel, se edita a mano en personajes.js.
 Después: sube CACHE en public/sw.js.
@@ -41,6 +42,16 @@ SHOW = {
     "pt033": ("Bughuul", ""),
     "pc036": ("Donnie Brasco", "Joe Pistone"),
 }
+# Retratos retenidos tras la revisión (no se publican aunque estén en DIBUJOS): sale la ficha de iniciales hasta que haya
+# uno nuevo. Al rehacerlo, quita su id de aquí. tools/check.js falla si alguno de estos tiene retrato publicado.
+RETENIDOS = {
+    "pa145": "lleva la serpiente de una escena concreta de la película",
+    "pi225": "sangre en el delantal (es Infantil)",
+    "pt004": "sangre en el cuchillo",
+    "pt005": "sangre en el cuchillo y el delantal",
+    "pt006": "sangre y las espirales de las mejillas de Billy, el muñeco de Saw",
+    "pt016": "es el Drácula de 1992 (sombrero de copa y gafas redondas), no el de 1931",
+}
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
 NOTO = {"Alta": 3, "Media": 2, "Baja": 1}
@@ -71,6 +82,9 @@ def convert_images(folder):
             pid = f[:5]
             if not f.lower().endswith(".png") or not ID_RE.match(pid):
                 continue
+            if pid in RETENIDOS:
+                print(f"  {pid}: retenido ({RETENIDOS[pid]}), no se publica")
+                continue
             im = Image.open(os.path.join(dirpath, f)).convert("RGB")
             w, h = im.size
             t = round(w * 4 / 3)
@@ -90,6 +104,11 @@ def main():
     xlsx = args[0]
     if "--dibujos" in args:
         convert_images(args[args.index("--dibujos") + 1])
+    for pid in RETENIDOS:
+        f = os.path.join(OUT_IMG, pid + ".webp")
+        if os.path.exists(f):
+            os.remove(f)
+            print(f"  {pid}: retrato retenido quitado de public/pj")
     ws = load_workbook(xlsx, data_only=True)["Personajes"]
     rows = list(ws.iter_rows(values_only=True))
     head = [str(h or "").strip() for h in rows[0]]
@@ -109,7 +128,7 @@ def main():
         g = lambda h: r[col[h]]
         spoiler = str(g("Spoiler") or "").strip() == "Sí"
         n, sub = split_name(pid, str(g("Personaje") or ""), spoiler)
-        img = 1 if os.path.exists(os.path.join(OUT_IMG, pid + ".webp")) else 0
+        img = 1 if pid not in RETENIDOS and os.path.exists(os.path.join(OUT_IMG, pid + ".webp")) else 0
         out.append([pid, n, sub, str(g("Película") or ""), int(g("Año") or 0), BANDO.get(str(g("Bando") or ""), "r"),
                     SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" else 0,
                     img, 1 if str(g("Arranque") or "") == "Sí" else 0, NOTO.get(str(g("Notoriedad") or ""), 2)])

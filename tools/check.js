@@ -116,6 +116,13 @@ try {
     if (r[8] && !fs.existsSync(path.join(ROOT, "public/pj", id + ".webp"))) fail(`personajes.js: ${id} dice tener retrato y no está public/pj/${id}.webp`);
     if (id[1] === "i" && r[7]) fail(`personajes.js: ${id} es infantil y sale en Matar, besar o casar`);
   }
+  // Retratos retenidos tras la revisión (RETENIDOS en tools/personajes.py): ni publicados ni marcados con retrato
+  const ret = (rd("tools/personajes.py").match(/^RETENIDOS = \{([\s\S]*?)^\}/m) || [, ""])[1].match(/"p[sacthi]\d{3}"/g) || [];
+  for (const q of ret) {
+    const id = q.slice(1, -1), r = ctx.L.find(x => x[0] === id);
+    if (fs.existsSync(path.join(ROOT, "public/pj", id + ".webp"))) fail(`public/pj/${id}.webp: es un retrato retenido (RETENIDOS en tools/personajes.py): quítalo, o quita el id de la lista si ya está rehecho`);
+    if (r && r[8]) fail(`personajes.js: ${id} es un retrato retenido y está marcado con retrato`);
+  }
   // Quién interpreta a cada personaje (PJ_ACTORES, al final de personajes.js): de personajes que existen, sin el «Con» (lo
   // pone la carta) y nunca en los que destriparían la película (el actor delata quién está detrás de la máscara)
   const DESTRIPA = { pc013: "Keyser Söze", pc017: "John Doe", ps010: "Taskmaster", ps179: "Yokai", pt069: "el rey Paimon" };
