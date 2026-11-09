@@ -298,6 +298,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
     ok(actor, "las cartas del duelo no dicen quién interpreta al personaje («Con …»)");
+    // Cada retrato se pide con su versión: si se cambia o se retira uno, el móvil no sigue enseñando el de antes
+    ok(await p.$$eval("img.pjc-img", e => e.every(x => /\/pj\/p[a-z]\d{3}\.webp\?v=[0-9a-f]{6}$/.test(x.getAttribute("src")))), "los retratos se piden sin su versión (?v=…)");
     // Retrato animado (prueba): el campeón cobra vida si está en /pj/videos.json. Como el campeón sale al azar, aquí la lista
     // dice que lo tiene y cualquier vídeo se sirve con el de Patrick Bateman (pt123). Chromium de pruebas lee AV1, no H.264.
     ok(await p.evaluate(() => !!document.querySelector(".pj-champ-card .pjc-img, .pj-champ-card .pjc-fb")), "el campeón sale sin su retrato de siempre");

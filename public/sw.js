@@ -1,9 +1,9 @@
 // movieRetos · modo sin conexión.
 // La portada y el código (HTML, JS, CSS, JSON) se piden primero a la red, con 3 s de margen: así una versión nueva se ve a la primera.
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
-// Imágenes y fuentes: lo guardado al momento y se actualiza por detrás.
+// Imágenes y fuentes: lo guardado al momento y se actualiza por detrás (los retratos, por versión: ?v=…).
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v94";
+const CACHE = "movieretos-v95";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -128,10 +128,18 @@ self.addEventListener("fetch", event => {
     }));
     return;
   }
+  // Los retratos llevan su versión (?v=…, cambia si cambia el dibujo): se busca esa versión exacta, para que un retrato
+  // sustituido o retirado no siga saliendo de lo guardado, y al guardar la nueva se borran las anteriores
+  const versioned = url.pathname.startsWith("/pj/") && url.searchParams.has("v");
   event.respondWith(caches.open(CACHE).then(async cache => {
-    const cached = await cache.match(key, { ignoreSearch: true });
+    const cached = await cache.match(key, { ignoreSearch: !versioned });
     const fresh = fetch(req).then(res => {
-      if (res.ok && !res.redirected) cache.put(key, res.clone());
+      if (res.ok && !res.redirected) {
+        cache.put(key, res.clone()).then(async () => {
+          if (!versioned) return;
+          for (const old of await cache.keys(url.pathname, { ignoreSearch: true })) if (new URL(old.url).search !== url.search) await cache.delete(old);
+        }).catch(() => {});
+      }
       return res;
     }).catch(() => null);
     if (cached) { event.waitUntil(fresh); return cached; }

@@ -3088,7 +3088,7 @@ function ensurePJ(){
       try{
         // Quién lo interpreta (PJ_ACTORES, al final de personajes.js): si falta el bloque, las cartas salen sin esa línea
         const A = typeof PJ_ACTORES !== "undefined" && PJ_ACTORES && typeof PJ_ACTORES === "object" ? PJ_ACTORES : {};
-        PJ.list = (typeof PERSONAJES !== "undefined" ? PERSONAJES : []).map(r => ({id:r[0], n:r[1], sub:r[2], f:r[3], y:r[4], b:r[5], sx:r[6], mbc:!!r[7], img:!!r[8], arr:!!r[9], noto:r[10] || 2, cat:r[0][1], act:typeof A[r[0]] === "string" ? A[r[0]] : ""}));
+        PJ.list = (typeof PERSONAJES !== "undefined" ? PERSONAJES : []).map(r => ({id:r[0], n:r[1], sub:r[2], f:r[3], y:r[4], b:r[5], sx:r[6], mbc:!!r[7], img:r[8] || 0, arr:!!r[9], noto:r[10] || 2, cat:r[0][1], act:typeof A[r[0]] === "string" ? A[r[0]] : ""}));
       }catch(e){ PJ.list = []; }
       PJ.list.forEach(p => { PJ.by[p.id] = p; });
       loadPjNotas();
@@ -3145,8 +3145,11 @@ function pjNameFit(n){
   if(document.fonts && document.fonts.check && document.fonts.check('900 100px "Big Shoulders Display"')) pjFitCache.set(n, r);
   return r;
 }
+/* Dirección del retrato con su versión (la cambia tools/personajes.py si cambia el dibujo): así el modo sin conexión no
+   enseña el retrato de antes cuando se sustituye o se retira uno */
+const pjSrc = p => `/pj/${p.id}.webp${typeof p.img === "string" ? "?v=" + encodeURIComponent(p.img) : ""}`;
 const pjArt = (p, mirror) => p.img
-  ? `<img class="pjc-img${mirror ? " mirror" : ""}" src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async" draggable="false">`
+  ? `<img class="pjc-img${mirror ? " mirror" : ""}" src="${pjSrc(p)}" alt="" loading="lazy" decoding="async" draggable="false">`
   : `<span class="pjc-fb" aria-hidden="true"><b>${esc(pjInitials(p.n))}</b><small>Retrato en camino</small></span>`;
 /* Quién lo interpreta, en una línea: «Con Arnold Schwarzenegger», «Con la voz de Tom Hanks» */
 const pjActor = p => p && p.act ? "Con " + p.act : "";
@@ -3226,7 +3229,7 @@ function pjVideoMount(){
   });
 }
 function pjThumb(p){
-  return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
+  return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="${pjSrc(p)}" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
 }
 const pjPool = cat => PJ.list.filter(p => cat === "all" || p.cat === cat);
 /* n personajes del mazo: primero los que tienen retrato, luego los del arranque y luego por notoriedad */

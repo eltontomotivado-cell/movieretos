@@ -14,7 +14,7 @@ Uso:
   /* ACTORES-INICIO */ y /* ACTORES-FIN */): no está en el Excel, se edita a mano en personajes.js.
 Después: sube CACHE en public/sw.js.
 """
-import json, os, re, sys
+import hashlib, json, os, re, sys
 
 from openpyxl import load_workbook
 
@@ -70,6 +70,15 @@ def split_name(pid, name, spoiler):
     else:
         main, sub = name.strip(), ""
     return main, ("" if spoiler else sub)
+
+
+def retrato(pid):
+    """Versión del retrato: 6 letras de la huella del archivo (cambian si cambia el dibujo), o 0 si no tiene. La web pide
+    /pj/<id>.webp?v=<versión>: así un retrato cambiado o retirado no se queda guardado en los móviles con el de antes."""
+    f = os.path.join(OUT_IMG, pid + ".webp")
+    if pid in RETENIDOS or not os.path.exists(f):
+        return 0
+    return hashlib.md5(open(f, "rb").read()).hexdigest()[:6]
 
 
 def convert_images(folder):
@@ -128,7 +137,7 @@ def main():
         g = lambda h: r[col[h]]
         spoiler = str(g("Spoiler") or "").strip() == "Sí"
         n, sub = split_name(pid, str(g("Personaje") or ""), spoiler)
-        img = 1 if pid not in RETENIDOS and os.path.exists(os.path.join(OUT_IMG, pid + ".webp")) else 0
+        img = retrato(pid)
         out.append([pid, n, sub, str(g("Película") or ""), int(g("Año") or 0), BANDO.get(str(g("Bando") or ""), "r"),
                     SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" else 0,
                     img, 1 if str(g("Arranque") or "") == "Sí" else 0, NOTO.get(str(g("Notoriedad") or ""), 2)])
@@ -144,13 +153,14 @@ def main():
         fh.write("/* Personajes de cine (beta). Lo genera tools/personajes.py a partir del Excel de Diego: no lo edites a mano\n")
         fh.write("   (salvo el bloque PJ_ACTORES del final, que no está en el Excel y el script conserva).\n")
         fh.write("   [id, nombre, segunda línea, película, año, bando (b bueno · m malo · r rival), sexo (h · m · x sin género),\n")
-        fh.write("    sale en Matar, besar o casar (1/0), tiene dibujo (1/0), arranque (1/0), notoriedad (3 alta · 2 media · 1 baja)]\n")
+        fh.write("    sale en Matar, besar o casar (1/0), retrato (su versión: 6 letras que cambian si cambia el dibujo, o 0 si no tiene),\n")
+        fh.write("    arranque (1/0), notoriedad (3 alta · 2 media · 1 baja)]\n")
         fh.write("   Categoría = segunda letra del id: s Superhéroes · a Acción y aventura · c Crimen y suspense · t Terror · h Comedia · i Infantil. */\n")
         fh.write("const PERSONAJES = [\n")
         fh.write(",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in out))
         fh.write("\n];\n")
         fh.write(actores + "\n")
-    print(f"{len(out)} personajes en {OUT_JS} · con dibujo: {sum(x[8] for x in out)} · en Matar, besar o casar: {sum(x[7] for x in out)}")
+    print(f"{len(out)} personajes en {OUT_JS} · con dibujo: {sum(1 for x in out if x[8])} · en Matar, besar o casar: {sum(x[7] for x in out)}")
 
 
 if __name__ == "__main__":
