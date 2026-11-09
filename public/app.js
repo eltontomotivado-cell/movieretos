@@ -321,6 +321,8 @@ for(const su of [S.setup, S.crSetup, S.neSetup]){
 if(!Array.isArray(S.setup.players) || S.setup.players.length < 2) S.setup.players = ["",""];
 if(!Array.isArray(S.crSetup.players) || S.crSetup.players.length < 2) S.crSetup.players = ["",""];
 if(!Array.isArray(S.neSetup.players) || S.neSetup.players.length < 2) S.neSetup.players = ["",""];
+// La sala no sobrevive a una recarga: una preparación guardada con «room» encendido saldría con el panel vacío
+S.crSetup.room = false; S.neSetup.room = false;
 
 /* ================= Almacenamiento: este móvil + ranking global ================= */
 let LOCAL = lsGet("mr.torneos", []);
@@ -342,6 +344,17 @@ if(!pending || typeof pending !== "object" || Array.isArray(pending)) pending = 
 let writing = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function queueGlobal(doc){ pending[doc.id] = doc; lsSet("mr.pending", pending); flush(); }
+/* Las tres colas de envíos (votos, reto, Personajes; ESTADOS.md, envios): si el servidor falla (5xx), dice que esperes
+   (429, en el reto) o no hay conexión, se vuelve a intentar sola un rato después (15 s, 30 s, 1 min… hasta 4 min).
+   Antes se paraba y solo seguía al volver la conexión o con el siguiente voto: la campeona se quedaba en «Subiendo…». */
+const RETRY = {};
+function retryLater(k, fn){
+  const r = RETRY[k] || (RETRY[k] = {t:null, n:0});
+  if(r.t) return;
+  r.n = Math.min(r.n + 1, 5);
+  r.t = setTimeout(() => { r.t = null; fn(); }, 15000 * Math.pow(2, r.n - 1));
+}
+function retryOk(k){ if(RETRY[k]) RETRY[k].n = 0; }
 async function flush(){
   if(writing) return;
   writing = true;
@@ -352,10 +365,11 @@ async function flush(){
       let res;
       try{
         res = await fetch("/api/torneo", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(doc)});
-      }catch(e){ NET.offline = true; refreshStatus(); break; }
+      }catch(e){ NET.offline = true; refreshStatus(); retryLater("torneo", flush); break; }
       NET.offline = false;
       if(res.status === 429){ await sleep(6000); continue; }
-      if(res.status >= 500) break; // el servidor falla (por ejemplo, mientras se publica): se queda pendiente y se reintenta
+      if(res.status >= 500){ retryLater("torneo", flush); break; } // el servidor falla (por ejemplo, mientras se publica): se queda pendiente y se reintenta
+      retryOk("torneo");
       if(pending[id] === doc){ delete pending[id]; lsSet("mr.pending", pending); }
       if(res.ok){
         const r = await res.json().catch(() => null);
@@ -602,6 +616,159 @@ function appTheme(){
   const c = MODE_C[m] || "#1a1324";
   if(c !== THEME_C){ THEME_C = c; const t = document.querySelector('meta[name="theme-color"]'); if(t) t.setAttribute("content", c); }
 }
+/* ================= Máquinas de estado (ver ESTADOS.md) =================
+   La web tiene varias máquinas de estado: en qué pantalla estás, en qué punto va cada juego, cómo está la sala… Casi
+   ninguna se guarda en un solo campo: su estado sale de varios datos a la vez. Aquí cada una tiene nombre y una tabla:
+   · lee: en qué estado está ahora (solo mira, nunca cambia nada);
+   · estados: cada estado con lo que significa;
+   · va: a qué estados se puede pasar desde cada uno (libre: de cualquiera a cualquiera).
+   Después de cada pintado y de cada mensaje de la sala, vigilarEstados() apunta los cambios y, si uno no está en la tabla,
+   lo avisa en la consola. No cambia el juego: solo lo mira. La prueba completa (tools/test.js) convierte esos avisos en
+   errores y ESTADOS.md se genera desde aquí (node tools/estados.js; npm run check avisa si no está al día).
+   Para agentes y pruebas: window.movieRetos.estado() y <body data-fase>. Sin datos secretos (ni películas ni respuestas). */
+/* MAQUINAS-INICIO */
+const MAQUINAS = {
+  pantalla: {
+    es: "En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del móvil cierra lo que haya encima, pregunta antes de salir de una partida o vuelve al inicio.",
+    libre: true,
+    lee: () => S.view,
+    estados: {home:"Inicio", btsetup:"Preparar la Batalla", duel:"Duelo de la Batalla", champ:"Campeona de la Batalla", ranking:"Clasificación",
+      reglas:"Cómo se juega", crsetup:"Preparar Creativo", cr:"Creativo", nesetup:"Preparar Cartelera", ne:"Cartelera", reto:"Reto del día",
+      join:"Unirse a una sala", sala:"Móvil de un jugador en una sala", pj:"Personajes", pjsetup:"Preparar la batalla de personajes",
+      pjduel:"Duelo de personajes", pjchamp:"Personaje campeón", pjrank:"Clasificación de personajes", mbcsetup:"Preparar Matar, besar o casar", mbc:"Matar, besar o casar"}
+  },
+  capa: {
+    es: "Lo que está abierto encima de la pantalla (#layer, un solo hueco): una hoja o el cartel de la ronda. Lo que se abre sustituye a lo que hubiera.",
+    libre: true,
+    lee: () => { const l = $("#layer"); return !l || !l.firstElementChild ? "nada" : l.querySelector(".round-card") ? "cartel" : "hoja"; },
+    estados: {nada:"No hay nada encima", hoja:"Una hoja abierta (ficha, ayuda, resultado, empate, salir…)", cartel:"El cartel de la ronda («Octavos de final…»)"}
+  },
+  batalla: {
+    es: "La Batalla de películas (S.game). Guardada en mr.current mientras dura.",
+    lee: () => { const g = S.game; if(!g) return "ninguna"; if(g.champion && !S.busy) return "campeona"; if(S.busy) return "eligiendo";
+      if(S.view !== "duel") return "pausa"; return $("#layer .round-card") ? "cartel" : "duelo"; },
+    estados: {ninguna:"No hay batalla empezada", cartel:"El cartel de la ronda está encima del duelo", duelo:"Dos películas en pantalla: se toca la que gana",
+      eligiendo:"Se acaba de elegir (0,7 s antes del siguiente duelo)", campeona:"Ha terminado: la campeona", pausa:"Guardada, con otra pantalla delante (se puede continuar)"},
+    va: {ninguna:["cartel", "duelo", "pausa"], cartel:["duelo", "pausa", "ninguna"], duelo:["eligiendo", "cartel", "campeona", "pausa", "ninguna"],
+      eligiendo:["duelo", "cartel", "campeona", "pausa", "ninguna"], campeona:["duelo", "cartel", "pausa", "ninguna"], pausa:["duelo", "cartel", "campeona", "ninguna"]}
+  },
+  votacion: {
+    es: "La votación de un duelo con sala, en la pantalla principal (Batalla y Personajes). La clave del duelo (duelKey, pjKey) cambia con cada duelo, «Repetir la votación» (vtry) y «Deshacer» (vn): el servidor ignora un duelo con la misma clave.",
+    lee: () => { const pj = S.view === "pjduel", g = pj ? S.pjg : S.game;
+      if(!g || !g.sala || !(pj || S.view === "duel")) return "fuera"; if(!salaOpen()) return "sin conexión";
+      const st = SALA.state, k = pj ? pjKey(g) : duelKey(g);
+      if(!st || !st.duel || st.duel.id !== k) return "sin mandar"; if(st.open) return "votando";
+      if(st.result && !st.result.final) return st.result.w ? "resultado" : "empate"; return "decidido"; },
+    estados: {fuera:"No hay un duelo con sala en pantalla", "sin conexión":"La sala no está conectada", "sin mandar":"El duelo aún no ha llegado a la sala (o es el cartel de la ronda)",
+      votando:"Los móviles están votando", resultado:"Han votado todos: hay ganadora y se enseña quién votó qué", empate:"Empate o nadie ha votado: repetir, Óscar, moneda o el más veterano",
+      decidido:"La pantalla principal ha decidido: pasa al siguiente duelo"},
+    va: {fuera:["sin mandar", "sin conexión", "votando", "resultado", "empate", "decidido"], "sin conexión":["fuera", "sin mandar", "votando", "resultado", "empate", "decidido"],
+      "sin mandar":["votando", "fuera", "sin conexión"], votando:["resultado", "empate", "decidido", "sin mandar", "fuera", "sin conexión"],
+      resultado:["decidido", "sin mandar", "fuera", "sin conexión"], empate:["sin mandar", "decidido", "fuera", "sin conexión"], decidido:["sin mandar", "votando", "fuera", "sin conexión"]}
+  },
+  sala: {
+    es: "La conexión de este móvil con una sala (SALA), como pantalla principal o como jugador. Se reconecta sola con esperas que crecen hasta 8 s.",
+    lee: () => !SALA.code ? "apagada" : (SALA.err && JOIN_ERR[SALA.err]) ? "rechazada" : !SALA.ws ? "reconectando" : SALA.ws.readyState !== 1 ? "conectando" : SALA.state ? "en directo" : "entrando",
+    estados: {apagada:"Sin sala", conectando:"Abriendo la conexión", entrando:"Conectado: esperando el estado de la sala", "en directo":"Recibiendo la sala al momento",
+      reconectando:"Se ha cortado: vuelve a intentarlo sola", rechazada:"La sala ha dicho que no (no existe, llena, nombre cogido, fuera…): espera a que la persona lo cambie"},
+    va: {apagada:["conectando", "reconectando"], conectando:["entrando", "en directo", "reconectando", "rechazada", "apagada"], entrando:["en directo", "reconectando", "rechazada", "apagada"],
+      "en directo":["reconectando", "rechazada", "apagada", "conectando"], reconectando:["conectando", "entrando", "en directo", "rechazada", "apagada"], rechazada:["conectando", "reconectando", "apagada"]}
+  },
+  creativo: {
+    es: "El turno de Creativo (S.cr.phase). Guardado en mr.cr. Con sala, el turno se juega en el móvil de quien representa (ver creativoMando).",
+    lee: () => S.cr ? S.cr.phase : "ninguna",
+    estados: {ninguna:"No hay partida", pass:"Le toca a alguien: aún no ha visto su carta", card:"Ve su carta y tira el dado (y la vocal)", play:"Representa la película, con el reloj en marcha", end:"Fin de la partida"},
+    va: {ninguna:["pass", "card", "play", "end"], pass:["card", "end", "ninguna"], card:["play", "pass", "end", "ninguna"], play:["pass", "end", "ninguna"], end:["pass", "ninguna"]}
+  },
+  creativoMando: {
+    es: "Quién lleva el turno de Creativo con sala: lo decide en cada pintado si el móvil de quien representa está en la sala (act). Cambia cuando entra o sale un móvil, así que es libre.",
+    libre: true,
+    lee: () => { const c = S.cr; if(!c || S.view !== "cr" || c.phase === "end") return "fuera"; if(!c.sala) return "este móvil";
+      return crDropped(c) ? "desconectado" : crWaiting(c) ? "esperando" : crRemote(c) ? "su móvil" : "este móvil"; },
+    estados: {fuera:"No hay un turno de Creativo en pantalla", "este móvil":"Se juega en este móvil (sin sala, el anfitrión o «Jugar su turno en este móvil»)",
+      "su móvil":"Se juega en el móvil de quien representa", esperando:"Le toca a alguien cuyo móvil no está en la sala: el turno empieza solo cuando entre",
+      desconectado:"El móvil de quien representa se ha caído con el turno empezado: no se enseña su carta y el reloj se para"}
+  },
+  creativoReloj: {
+    es: "El reloj del turno de Creativo (c.end, c.hand.left, c.drop.left).",
+    lee: () => { const c = S.cr; if(!c || c.phase !== "play" || !c.time) return "sin reloj"; if(c.hand) return "mano"; if(c.drop) return "caída"; return crLeft(c) > 0 ? "en marcha" : "agotado"; },
+    estados: {"sin reloj":"Fuera del turno o sin límite de tiempo", "en marcha":"Corriendo", mano:"Parado: alguien ha levantado la mano y responde en alto", caída:"Parado: el móvil de quien representa se ha desconectado", agotado:"Se ha acabado el tiempo"},
+    va: {"sin reloj":["en marcha", "mano", "caída", "agotado"], "en marcha":["mano", "caída", "agotado", "sin reloj"], mano:["en marcha", "caída", "agotado", "sin reloj"],
+      caída:["en marcha", "mano", "sin reloj"], agotado:["sin reloj"]}
+  },
+  cartelera: {
+    es: "La ronda de Cartelera (S.ne.phase). Guardada en mr.ne.",
+    lee: () => S.ne ? S.ne.phase : "ninguna",
+    estados: {ninguna:"No hay partida", ready:"Lista para encender el cartel", writing:"Las letras se van encendiendo", check:"Alguien ha dicho «¡La tengo!»: ¿es correcta?", judge:"¿Quién se lleva los puntos?", end:"Fin de la partida"},
+    va: {ninguna:["ready", "writing", "check", "judge", "end"], ready:["writing", "end", "ninguna"], writing:["check", "judge", "ready", "end", "ninguna"],
+      check:["judge", "writing", "ready", "end", "ninguna"], judge:["ready", "end", "ninguna"], end:["ready", "ninguna"]}
+  },
+  reto: {
+    es: "El Reto del día de este móvil (mr.reto). Cambia a medianoche de España: lo que se toque después enseña el reto nuevo sin gastar nada (rtCur).",
+    lee: () => { const r = lsGet("mr.reto", null); if(!r || typeof r !== "object" || r.day !== madridNow().day) return RETO.loading ? "cargando" : "sin empezar";
+      return !r.done ? "jugando" : r.vote == null ? "terminado" : "votado"; },
+    estados: {cargando:"Bajando el calendario de retos", "sin empezar":"Hoy aún no se ha abierto", jugando:"Poniendo letras e intentando el título (tres intentos)", terminado:"Acertado o perdido: falta el duelo del día", votado:"Hecho y votado el duelo del día"},
+    va: {cargando:["sin empezar", "jugando", "terminado", "votado"], "sin empezar":["jugando", "cargando"], jugando:["terminado", "sin empezar"], terminado:["votado", "sin empezar", "jugando"], votado:["sin empezar", "jugando"]}
+  },
+  personajes: {
+    es: "La batalla de personajes (S.pjg). Guardada en mr.pjcur.",
+    lee: () => { const g = S.pjg; if(!g) return "ninguna"; if(g.champion || S.view === "pjchamp") return "campeón"; if(S.view !== "pjduel") return "pausa";
+      return $("#layer .round-card") ? "cartel" : S.busy ? "eligiendo" : "duelo"; },
+    estados: {ninguna:"No hay batalla de personajes", cartel:"El cartel de la ronda", duelo:"Dos personajes en pantalla", eligiendo:"Se acaba de elegir", campeón:"Ha terminado", pausa:"Guardada, con otra pantalla delante"},
+    va: {ninguna:["cartel", "duelo", "pausa"], cartel:["duelo", "pausa", "ninguna"], duelo:["eligiendo", "cartel", "campeón", "pausa", "ninguna"],
+      eligiendo:["duelo", "cartel", "campeón", "pausa", "ninguna"], campeón:["duelo", "cartel", "pausa", "ninguna"], pausa:["duelo", "cartel", "campeón", "ninguna"]}
+  },
+  mbc: {
+    es: "Una partida de Matar, besar o casar (S.mbc, no se guarda). Con sala, el resultado de cada ronda llega del servidor (mres).",
+    lee: () => { const m = S.mbc; if(!m) return "ninguna";
+      if(m.phase === "pick" && m.sala && SALA.state && SALA.state.mres && SALA.state.mres.id === mbcKey(m)) return "resultado"; return m.phase; },
+    estados: {ninguna:"No hay partida", pick:"Elegir a quién matas, besas y con quién te casas", reveal:"Lo que ha hecho la gente (sin sala)", resultado:"Lo que ha elegido cada uno en la sala", end:"Fin de la partida"},
+    va: {ninguna:["pick"], pick:["reveal", "resultado", "end", "ninguna"], reveal:["pick", "end", "ninguna"], resultado:["pick", "end", "ninguna"], end:["ninguna", "pick"]}
+  },
+  red: {
+    es: "Si este móvil llega al servidor del ranking (NET.state). Sin servidor, el inicio lo avisa y se puede jugar sin conexión.",
+    lee: () => NET.state,
+    estados: {connecting:"Aún no lo ha intentado", live:"Datos recién llegados del servidor", stale:"No llega: se enseña la última copia guardada", error:"No llega y no hay copia"},
+    va: {connecting:["live", "stale", "error"], live:["stale", "error"], stale:["live", "error"], error:["live", "stale"]}
+  },
+  envios: {
+    es: "Votos, resultados del reto y rondas de Personajes que faltan por subir (mr.pending, mr.retoq, mr.pjq). Se suben solos al volver la conexión.",
+    libre: true,
+    lee: () => { const n = Object.keys(pending).length + retoQ.length + Object.keys(PJQ).length; return !n ? "al día" : NET.offline ? "sin conexión" : "pendientes"; },
+    estados: {"al día":"Todo subido", pendientes:"Hay algo por subir", "sin conexión":"Hay algo por subir y el último intento no llegó"}
+  }
+};
+/* MAQUINAS-FIN */
+/* Qué máquina describe la pantalla en la que estás (para <body data-fase>) */
+const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala"};
+const EST = {now:{}, log:[], avisos:[]};
+function vigilarEstados(por){
+  for(const k in MAQUINAS){
+    const m = MAQUINAS[k];
+    let s; try{ s = String(m.lee()); }catch(e){ s = "?"; }
+    const prev = EST.now[k];
+    if(prev === s) continue;
+    EST.now[k] = s;
+    if(prev === undefined) continue;
+    EST.log.push({t:Date.now(), m:k, de:prev, a:s, por:por || S.view}); if(EST.log.length > 80) EST.log.shift();
+    const ok = !!m.estados[s] && (m.libre || ((m.va && m.va[prev]) || []).includes(s));
+    if(!ok){
+      const msg = `${k}: ${prev} → ${s}`;
+      if(!EST.avisos.includes(msg)){ EST.avisos.push(msg); if(EST.avisos.length > 40) EST.avisos.shift(); try{ console.warn("[estados] transición no prevista: " + msg); }catch(e){} }
+    }
+  }
+  const f = FASE_DE[S.view];
+  if(f && EST.now[f] != null) document.body.dataset.fase = EST.now[f]; else delete document.body.dataset.fase;
+}
+try{
+  Object.defineProperty(window, "movieRetos", {value:Object.freeze({
+    /* Dónde está cada máquina ahora, los últimos cambios y los avisos de transiciones no previstas */
+    estado(){ vigilarEstados("consulta"); return {pantalla:S.view, maquinas:{...EST.now}, historial:EST.log.slice(-25), avisos:EST.avisos.slice()}; },
+    /* Las tablas: estados, a dónde se puede ir y qué significa cada uno */
+    maquinas(){ const o = {}; for(const k in MAQUINAS){ const m = MAQUINAS[k]; o[k] = {es:m.es, libre:!!m.libre, estados:{...m.estados}, va:m.va ? JSON.parse(JSON.stringify(m.va)) : null}; } return o; }
+  })});
+}catch(e){}
+
 function render(soft){
   const v = VIEWS[S.view] || VIEWS.home;
   if(S.view !== "home") needFichas();
@@ -632,6 +799,7 @@ function render(soft){
       ${why ? `<p class="hint" style="margin-top:14px;opacity:.8">Detalle para avisar: ${esc(S.view)} · ${esc(why)}</p>` : ""}</div></section>`;
   }
   if(keep) focusBack(keep);
+  vigilarEstados();
 }
 /* Si una pantalla falla, casi siempre es una mezcla de versiones: el modo sin conexión ha dado un archivo de la versión
    anterior y otro de la nueva (pasa con la red lenta justo después de publicar). Se pinta la pantalla de error (nunca
@@ -914,6 +1082,10 @@ function pick(side){
   persistGame(true);
   setTimeout(() => {
     S.busy = false;
+    // Si mientras tanto se ha salido de la batalla («atrás» → Salir o Abandonar), nadie se mueve de pantalla
+    // (antes llevaba a la campeona sin batalla y salía «Esta pantalla no se ha podido abrir»)
+    if(S.game !== g) return;
+    if(S.view !== "duel"){ if(g.champion) lsDel("mr.current"); return; }
     if(g.champion){ lsDel("mr.current"); go("champ"); }
     else render();
   }, reduceMotion() ? 250 : 720);
@@ -923,8 +1095,21 @@ function tapPick(side){
   const g = S.game; if(!g || S.busy || g.champion) return;
   if(!g.sala) return pick(side);
   const st = SALA.state;
-  if(!st || !st.open || !st.duel || st.duel.id !== duelKey(g)){ salaSendDuel(); toast("Espera: se está mandando el duelo"); return; }
+  const how = salaTapClosed(st, duelKey(g));
+  if(how === "result"){ const [a, b] = curPair(g); openResult(st.result, a, b); return; }
+  if(how === "pick") return pick(side);
+  if(!st || !st.open || !st.duel || st.duel.id !== duelKey(g)){ salaSendDuel(); toast(salaOpen() ? "Espera: se está mandando el duelo" : "Reconectando con la sala…"); return; }
   salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
+}
+/* La pantalla principal toca una carta con sala (Batalla y Personajes), según el estado de la votación (ESTADOS.md, votacion):
+   · resultado, pero su hoja se ha cerrado sin decidir (atrás, Esc, fuera): se vuelve a enseñar ("result");
+   · empate o nadie ha votado: decide quien toca (por ejemplo, «el votante más veterano») ("pick");
+   · sin conexión con la sala tras dos intentos (un bloqueo, sin cupo): decide quien toca, para no quedarse atascados ("pick").
+   Antes, en los dos primeros casos el servidor ignoraba el duelo repetido y salía «Espera: se está mandando el duelo» para siempre. */
+function salaTapClosed(st, key){
+  if(!salaOpen()){ if(SALA.retry >= 2){ toast("Sin conexión con la sala: gana la que toques"); return "pick"; } return ""; }
+  if(!st || !st.duel || st.duel.id !== key || st.open || !st.result || st.result.final) return "";
+  return st.result.w ? "result" : "pick";
 }
 function undo(){
   const g = S.game; if(!g || !g.stack.length || S.busy) return;
@@ -1025,7 +1210,7 @@ VIEWS.duel = {
     $("#view").classList.add("is-duel"); if(isWide()) $("#view").classList.add("is-wide");
     if(g.sala){
       if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
-      if(!showing) salaSendDuel();
+      if(!showing && !$("#layer .round-card")) salaSendDuel();
     }
     if(showing){ g.showRound = false; saveCurrent(); showRound(g); }
   }
@@ -1344,6 +1529,8 @@ function crStart(){
   lsSet("mr.seen", true);
   const su = S.crSetup;
   const ro = crRosterFor(su), names = ro.names;
+  // Con uno solo, nadie podría adivinar (la hoja «¿Quién la ha adivinado?» saldría vacía)
+  if(names.length < 2){ toast("Hacen falta al menos dos jugadores"); return; }
   S.cr = {hi:ro.hi, players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
@@ -1456,6 +1643,8 @@ function handHostHTML(c){
 function crHand(m){
   const c = S.cr; if(!c || !c.sala || c.phase !== "play" || S.view !== "cr" || c.hand) return;
   const i = m.ri; if(!Number.isInteger(i) || !c.players[i] || i === c.turn || (c.out || []).includes(i)) return;
+  // Con el tiempo agotado o el móvil de quien representa desconectado, nadie puede validar la respuesta: no se acepta
+  if((c.time && crLeft(c) <= 0) || crDropped(c)) return;
   c.hand = {ri:i, left:c.time ? crLeft(c) : 0};
   clearInterval(crTimer); sfx("pick"); vibrate([30,40,30]); render(true);
 }
@@ -2109,8 +2298,9 @@ async function retoFlush(){
   try{
     while(retoQ.length){
       const m = retoQ[0]; let res;
-      try{ res = await fetch("/api/reto", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(m)}); }catch(e){ break; }
-      if(res.status === 429 || res.status >= 500) break;
+      try{ res = await fetch("/api/reto", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(m)}); }catch(e){ retryLater("reto", retoFlush); break; }
+      if(res.status === 429 || res.status >= 500){ retryLater("reto", retoFlush); break; }
+      retryOk("reto");
       retoQ.shift(); lsSet("mr.retoq", retoQ);
       if(res.ok){ try{ retoGotStats(await res.json()); }catch(e){} }
     }
@@ -2340,11 +2530,12 @@ function salaConnect(){
     SALA.retry = 0; SALA.err = null; SALA.last = Date.now();
     ws.send(JSON.stringify(SALA.role === "host" ? {t:"hello", role:"host", key:SALA.key, name:hostName()} : {t:"hello", role:"player", pid:SALA.pid, name:SALA.name}));
     salaRefresh();
+    vigilarEstados("sala");
   };
   ws.onmessage = e => {
     SALA.last = Date.now();
     let m; try{ m = JSON.parse(e.data); }catch(x){ return; }
-    if(m.t === "state"){ salaNewState(m); salaOnState(); }
+    if(m.t === "state"){ salaNewState(m); salaOnState(); vigilarEstados("sala"); }
     else if(m.t === "stroke" || m.t === "strokes") salaStrokes(m);
     else if(m.t === "hand"){ crHand(m); }
     else if(m.t === "guess"){ if(S.ne && S.ne.sala && S.view === "ne") neGuess(m); else crGuess(m); }
@@ -2356,6 +2547,7 @@ function salaConnect(){
       if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); [S.game, S.cr, S.ne, S.pjg, S.mbc].forEach(x => { if(x && x.sala) x.sala.code = SALA.code; }); return; }
       SALA.err = m.e; salaRefresh();
     }
+    vigilarEstados("sala");
   };
   ws.onclose = () => {
     if(SALA.ws !== ws) return;
@@ -2364,12 +2556,22 @@ function salaConnect(){
     if(SALA.err && SALA.role === "player" && JOIN_ERR[SALA.err]){ salaRefresh(); return; }
     SALA.timer = setTimeout(salaConnect, Math.min(8000, 400 * Math.pow(2, SALA.retry++)));
     salaRefresh();
+    vigilarEstados("sala");
   };
 }
 function salaStart(role, code, extra){
   salaStop();
   Object.assign(SALA, {role, code, state:null, err:null, retry:0, autoWho:false}, extra || {});
   salaConnect();
+}
+/* Apagar la sala desde el interruptor de una preparación. La sala es una sola para todos los juegos: si cada preparación
+   guardaba su propio «room», al apagarla en una las demás seguían encendidas sin código (y Creativo empezaba con un
+   solo jugador). Así se apaga en todas a la vez. */
+function salaApagar(){
+  if(SALA.role === "host") salaStop();
+  for(const su of [S.setup, S.crSetup, S.neSetup, S.pjSetup, S.mbcSetup]) if(su) su.room = false;
+  for(const su of [S.crSetup, S.neSetup]) while(su.players.length < 2) su.players.push("");
+  lsSet("mr.crsetup", S.crSetup); lsSet("mr.nesetup", S.neSetup);
 }
 function salaStop(){
   clearTimeout(SALA.timer);
@@ -2393,7 +2595,7 @@ function salaApply(){
     if(S.view === "join"){ render(true); return; }
     if(S.view !== "sala") return;
     // En Creativo no se vuelve a dibujar la pantalla entera si no cambia el turno (así no se borra lo que estás escribiendo)
-    const key = salaKey(SALA.state);
+    const base = salaKey(SALA.state), key = base ? base + (salaOpen() ? "" : "|sin conexión") : "";
     if(key && key === SALA.renderKey && $("#sala-scores")){ $("#sala-scores").innerHTML = salaScoresHTML(SALA.state); salaNeUpdate(); salaHandUpdate(); return; }
     render(true); return;
   }
@@ -2820,11 +3022,14 @@ VIEWS.sala = {
         <p class="cr-lead">Cuando salga un duelo en la pantalla principal, aquí te aparecerán las dos películas para votar.</p>
         <div class="sala-players" style="justify-content:center">${players.map(p => `<span class="chip-name">${esc(p.name)}</span>`).join("")}</div></div>`;
     }
-    return `<section class="cr">${inner}</section>`;
+    // Con la conexión cortada, lo que se ve es lo último que llegó: se avisa y no se puede votar hasta que vuelva
+    const off = st && !(SALA.err && JOIN_ERR[SALA.err]) && !salaOpen()
+      ? `<p class="sala-off" role="status">Reconectando con la sala… Lo que toques ahora no llega: espera a que vuelva.</p>${SALA.retry >= 2 ? netNoteHTML("No llegamos al servidor de la sala. Seguimos intentándolo.") : ""}` : "";
+    return `<section class="cr">${off}${inner}</section>`;
   },
   mount(){
     const st = SALA.state;
-    SALA.renderKey = salaKey(st);
+    SALA.renderKey = salaKey(st) ? salaKey(st) + (salaOpen() ? "" : "|sin conexión") : "";
     SALA.board = null;
     const el = $("#sala-board");
     if(el && st && st.cr){
@@ -3004,9 +3209,10 @@ async function pjFlush(){
       const ks = Object.keys(PJQ); if(!ks.length) break;
       const k = ks[0], it = PJQ[k];
       let res;
-      try{ res = await fetch(it.url, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(it.body)}); }catch(e){ break; }
+      try{ res = await fetch(it.url, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(it.body)}); }catch(e){ retryLater("pj", pjFlush); break; }
       if(res.status === 429){ await sleep(6000); continue; }
-      if(res.status >= 500) break;
+      if(res.status >= 500){ retryLater("pj", pjFlush); break; }
+      retryOk("pj");
       if(PJQ[k] === it){ delete PJQ[k]; lsSet("mr.pjq", PJQ); }
       if(res.ok){ const d = await res.json().catch(() => null); if(d && Array.isArray(d.m)) pjMbcGot(d.m); PJ.rkAt = 0; }
     }
@@ -3189,13 +3395,16 @@ function pjPick(side){
     else { g.round = shuffle(g.next); g.next = []; g.idx = 0; g.showRound = true; }
   }
   pjSave(); pjPersist();
-  setTimeout(() => { S.busy = false; if(g.champion) go("pjchamp"); else render(); }, reduceMotion() ? 250 : 720);
+  setTimeout(() => { S.busy = false; if(S.pjg !== g || S.view !== "pjduel") return; if(g.champion) go("pjchamp"); else render(); }, reduceMotion() ? 250 : 720);
 }
 function pjTap(side){
   const g = S.pjg; if(!g || S.busy || g.champion) return;
   if(!g.sala) return pjPick(side);
   const st = SALA.state;
-  if(!st || !st.open || !st.duel || st.duel.id !== pjKey(g)){ pjSendDuel(); toast("Espera: se está mandando el duelo"); return; }
+  const how = salaTapClosed(st, pjKey(g));
+  if(how === "result"){ S.pjResShown = null; pjOnState(); return; }
+  if(how === "pick") return pjPick(side);
+  if(!st || !st.open || !st.duel || st.duel.id !== pjKey(g)){ pjSendDuel(); toast(salaOpen() ? "Espera: se está mandando el duelo" : "Reconectando con la sala…"); return; }
   salaSend({t:"hostvote", id:st.duel.id, c:side}); vibrate(15); sfx("pick");
 }
 function pjUndo(){
@@ -3507,7 +3716,7 @@ const PJA = {
   "pj-kind"(el){ S.pjSetup.kind = el.dataset.v === "p" ? "p" : "g"; render(true); },
   "pj-cat"(el){ S.pjSetup.cat = el.dataset.v; render(true); },
   "pj-size"(el){ S.pjSetup.size = +el.dataset.v; render(true); },
-  "pj-vote"(el){ const want = el.dataset.v === "phones", su = S.pjSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else if(SALA.role === "host") salaStop(); render(true); },
+  "pj-vote"(el){ const want = el.dataset.v === "phones", su = S.pjSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else salaApagar(); render(true); },
   "pj-start"(){ pjStart(); },
   "pj-resume"(){ const g = lsGet("mr.pjcur", null); if(!g || !Array.isArray(g.round) || !Array.isArray(g.duels)) return; if(!PJ_KIND[g.kind]) g.kind = "g"; S.pjg = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; if(g.sala && !(SALA.role === "host" && SALA.code === g.sala.code)) salaStart("host", g.sala.code, {key:g.sala.key}); go("pjduel"); },
   "pj-round-go"(){ closeSheet(); if(S.pjg && S.pjg.sala) pjSendDuel(); },
@@ -3533,7 +3742,7 @@ const PJA = {
   "mbc-who"(el){ S.mbcSetup.who = el.dataset.v; render(true); },
   "mbc-cat"(el){ S.mbcSetup.cat = el.dataset.v; render(true); },
   "mbc-rounds"(el){ S.mbcSetup.rounds = +el.dataset.v; render(true); },
-  "mbc-vote"(el){ const want = el.dataset.v === "phones", su = S.mbcSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else if(SALA.role === "host") salaStop(); render(true); },
+  "mbc-vote"(el){ const want = el.dataset.v === "phones", su = S.mbcSetup; if(!!su.room === want) return; su.room = want; if(want){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); } else salaApagar(); render(true); },
   "mbc-start"(){ mbcStart(); },
   "mbc-role"(el){
     const id = el.dataset.id, r = el.dataset.r;
@@ -3657,6 +3866,7 @@ window.addEventListener("appinstalled", () => { S.install = null; keepCopy(); to
 /* Lo que se abre encima (#layer: hojas y carteles de ronda) es un diálogo: el foco entra, el resto queda inerte y al cerrar vuelve */
 let LAYER_RET = null;
 new MutationObserver(() => {
+  vigilarEstados("capa");
   const layer = $("#layer"), open = !!layer.firstElementChild, app = document.getElementById("app");
   if(open){
     if(!app.inert){ LAYER_RET = document.activeElement; app.inert = true; }
@@ -3712,7 +3922,7 @@ const A = {
   home(){ closeSheet(); go("home"); },
   reload(){ location.reload(); },
   go(el){ go(el.dataset.to); },
-  resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; go("duel"); } },
+  resume(){ const g = lsGet("mr.current", null); if(g && g.round){ S.game = g; g.showRound = false; if(!Array.isArray(g.stack)) g.stack = []; if(g.champion){ lsDel("mr.current"); go("champ"); } else go("duel"); } },
   quick(){ if(S.homeAud === "fam") A["bt-quick-fam"](); else A["bt-quick"](); },
   "home-aud"(el){ S.homeAud = el.dataset.v === "fam" ? "fam" : "normal"; render(true); },
   "bt-quick"(){ startBattle({deck:"all", theme:"normal", size:16, tickets:false, players:[]}); },
@@ -3724,7 +3934,7 @@ const A = {
   "bt-room"(){
     S.setup.room = !S.setup.room;
     if(S.setup.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); }
-    else if(SALA.role === "host") salaStop();
+    else salaApagar();
     render(true);
   },
   "sala-help"(){ openSalaHelp(); },
@@ -3758,7 +3968,7 @@ const A = {
     const i = +el.dataset.s; g.hand[i] = Math.max(0, Math.min(99, g.hand[i] + (+el.dataset.d)));
     salaSend({t:"hand", id:duelKey(g), v:g.hand}); vibrate(10); salaRefresh();
   },
-  "sala-vote"(el){ const st = SALA.state; if(!st || !st.duel || !st.open || st.pclosed || (st.you && st.you.vote != null)) return; salaSend({t:"vote", id:st.duel.id, c:+el.dataset.c}); vibrate(15); sfx("pick"); },
+  "sala-vote"(el){ const st = SALA.state; if(!st || !st.duel || !st.open || st.pclosed || (st.you && st.you.vote != null)) return; if(!salaOpen()){ toast("Sin conexión con la sala: tu voto no ha salido. Espera a que vuelva."); return; } salaSend({t:"vote", id:st.duel.id, c:+el.dataset.c}); vibrate(15); sfx("pick"); },
   "join-go"(){
     const code = ($("#join-code").value || "").toUpperCase().replace(/[^A-Z]/g, "");
     const name = ($("#join-name").value || "").trim().slice(0, 18);
@@ -3808,7 +4018,7 @@ const A = {
   "bt-abandon"(){ lsDel("mr.current"); if(S.game && S.game.sala){ salaSend({t:"idle", m:"La batalla ha terminado"}); } S.game = null; closeSheet(); go("home"); },
   pick(el){ tapPick(+el.dataset.side); },
   undo(){ undo(); },
-  tie(){ openTie(); },
+  tie(){ const g = S.game; if(!g || S.busy || g.champion) return; openTie(); },
   "tie-oscars"(){ tieOscars(); },
   "tie-coin"(){ tieCoin(); },
   "tie-elder"(){ closeSheet(); toast("Que el más veterano toque su película"); },
@@ -3846,13 +4056,13 @@ const A = {
   "cr-hand-me"(){ const c = S.cr; if(c && c.hi >= 0) crHand({ri:c.hi}); },
   "cr-hand-ok"(){ crJudge(true); },
   "cr-hand-no"(){ crJudge(false); },
-  "p-hand"(){ const st = SALA.state; if(!st || !st.cr || st.cr.phase !== "play") return; salaSend({t:"hand", id:st.cr.id}); vibrate(20); },
+  "p-hand"(){ const st = SALA.state; if(!st || !st.cr || st.cr.phase !== "play") return; if(!salaOpen()){ toast("Sin conexión con la sala: espera a que vuelva."); return; } salaSend({t:"hand", id:st.cr.id}); vibrate(20); },
   "cr-skip"(){ if(S.cr) crNext(); },
   "cr-local"(){ const c = S.cr; if(!c) return; c.local = true; render(true); },
-  "cr-reveal"(){ crDraw(); S.cr.phase = "card"; S.cr.face = null; S.cr.swaps = 0; render(); },
-  "cr-other"(){ const c = S.cr; if((c.swaps || 0) >= CR_SWAPS) return; c.swaps = (c.swaps || 0) + 1; crDraw(); render(true); },
+  "cr-reveal"(){ if(!S.cr || S.cr.phase !== "pass") return; crDraw(); S.cr.phase = "card"; S.cr.face = null; S.cr.swaps = 0; render(); },
+  "cr-other"(){ const c = S.cr; if(!c || c.phase !== "card" || (c.swaps || 0) >= CR_SWAPS) return; c.swaps = (c.swaps || 0) + 1; crDraw(); render(true); },
   "cr-face"(el){ S.cr.face = +el.dataset.i; S.cr.star = true; S.cr.vowel = null; render(true); },
-  "cr-go"(){ const c = S.cr; c.phase = "play"; c.end = Date.now() + c.time*1000; render(); },
+  "cr-go"(){ const c = S.cr; if(!c || c.phase !== "card") return; c.phase = "play"; c.end = Date.now() + c.time*1000; render(); },
   "cr-hit"(){
     const c = S.cr; if(!c || c.phase !== "play") return;
     openSheet(`<h2 data-tn="${c.tn || 0}">¿Quién la ha adivinado?</h2><p class="lead">Era <b>${esc(BY_ID[c.film].t)}</b>.${c.players.length >= 3 ? ` ${esc(c.players[c.turn].n)} también suma un punto.` : ""}</p>
@@ -3867,18 +4077,18 @@ const A = {
   "ne-room"(){
     const su = S.neSetup; su.room = !su.room;
     if(su.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); crSetupSent = ""; }
-    else if(SALA.role === "host") salaStop();
+    else salaApagar();
     lsSet("mr.nesetup", su); render(true);
   },
   "cr-room"(){
     const su = S.crSetup; su.room = !su.room;
     if(su.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); crSetupSent = ""; }
-    else { if(SALA.role === "host") salaStop(); while(su.players.length < 2) su.players.push(""); }
+    else salaApagar();
     render(true);
   },
   "sala-who"(el){ salaSend({t:"who", i:+el.dataset.i}); vibrate(15); },
   "p-act"(el){ const st = SALA.state; if(!st || !st.cr || el.disabled) return; salaSend({t:"act", a:el.dataset.a, i:+el.dataset.i || 0, id:st.cr.id}); vibrate(12); },
-  "cr-fail"(){ clearInterval(crTimer); const c = S.cr; const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; c.last = `Nadie adivinó ${BY_ID[c.film].t}`; c.res = {w:null, title:BY_ID[c.film].t}; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
+  "cr-fail"(){ const c = S.cr; if(!c || c.phase !== "play" || !BY_ID[c.film]) return; clearInterval(crTimer); const me = c.players[c.turn]; let msg = `Era ${BY_ID[c.film].t}`; c.last = `Nadie adivinó ${BY_ID[c.film].t}`; c.res = {w:null, title:BY_ID[c.film].t}; if(c.penalty && me.c > 0){ me.c--; msg += ` · ${me.n} pierde una carta`; } toast(msg); crNext(); },
   "cr-quit"(){
     openSheet(`<h2>¿Terminar la partida?</h2><p class="lead">Se muestra la clasificación final con las cartas de cada uno.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn gold" data-act="cr-end">Terminar</button></div>`);
@@ -3904,11 +4114,12 @@ const A = {
   "ne-delp"(el){ S.neSetup.players.splice(+el.dataset.i, 1); render(true); crSendSetup(S.neSetup); },
   "ne-start"(){ neStart(); },
   "ne-restart"(){ go("nesetup"); },
-  "ne-go"(){ const ne = S.ne; if(!ne.deck.length) ne.deck = mixDeck(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.order = neNewOrder(neCount(BY_ID[ne.film].t)); ne.pos = 0; ne.pts = 0; ne.res = null; ne.tn = (ne.tn || 0) + 1; ne.phase = "writing"; render(); },
+  "ne-go"(){ const ne = S.ne; if(!ne || ne.phase !== "ready") return; if(!ne.deck.length) ne.deck = mixDeck(poolFor(S.neSetup)); ne.film = ne.deck.pop(); ne.order = neNewOrder(neCount(BY_ID[ne.film].t)); ne.pos = 0; ne.pts = 0; ne.res = null; ne.tn = (ne.tn || 0) + 1; ne.phase = "writing"; render(); },
   "ne-stop"(){ const ne = S.ne; if(ne.phase !== "writing") return; clearInterval(neTimer); ne.pts = Math.max(1, neCount(BY_ID[ne.film].t) - ne.pos); ne.phase = "check"; vibrate(40); render(); },
-  "ne-check"(){ S.ne.phase = "judge"; render(); },
+  "ne-check"(){ if(!S.ne || S.ne.phase !== "check") return; S.ne.phase = "judge"; render(); },
   "ne-award"(el){
-    const ne = S.ne; const i = +el.dataset.i;
+    const ne = S.ne; if(!ne || !ne.film || !["writing", "check", "judge"].includes(ne.phase)) return;
+    const i = +el.dataset.i;
     if(i >= 0){ ne.players[i].c += ne.pts; toast(`+${ne.pts} para ${ne.players[i].n}`); sfx("point"); }
     ne.res = {w:i >= 0 ? ne.players[i].n : null, title:BY_ID[ne.film].t};
     ne.round++; ne.film = null; ne.pos = 0;
@@ -3930,7 +4141,7 @@ const A = {
     }
     r.pos++; lsSet("mr.reto", r); S.rtAnim = r.pos - 1; sfx("letter"); vibrate(8); render(true);
   },
-  "rt-giveup"(){ retoFinish(false); },
+  "rt-giveup"(){ if(!rtCur()) return; retoFinish(false); },
   "rt-guess"(){
     const r = rtCur(); if(!r || r.done) return;
     const left = rtTotal(BY_ID[r.film]) - r.pos;

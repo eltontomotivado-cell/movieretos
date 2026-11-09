@@ -18,6 +18,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const p = await ctx.newPage();
     p.on("pageerror", e => errs.push(`${name}: ${e.message}`));
     p.on("console", m => { if (m.type() === "error" && !/cloudflareinsights|Failed to load resource/.test(m.text())) errs.push(`${name} (consola): ${m.text()}`); });
+    // Máquinas de estado (ESTADOS.md): cualquier transición que no esté en la tabla MAQUINAS de app.js es un error
+    p.on("console", m => { if (m.type() === "warning" && m.text().startsWith("[estados]")) errs.push(`${name}: ${m.text()}`); });
     await p.addInitScript(() => { try { localStorage.setItem("mr.seen", "true"); } catch (e) {} });
     return p;
   };
@@ -175,6 +177,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const pick = await p.$('[data-act="pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(900); }
     }
     ok(await p.$(".champ"), "no llega a la campeona");
+    // El mapa de estados (ESTADOS.md) lo ve igual que la pantalla
+    ok(await p.evaluate(() => window.movieRetos.estado().maquinas.batalla) === "campeona", "movieRetos.estado() no dice que la batalla ha terminado");
+    ok(await p.evaluate(() => document.body.dataset.fase) === "campeona", "<body data-fase> no dice «campeona»");
     ok(await p.$(".champ-card .cvhs"), "la campeona sale sin su cinta");
     // La imagen para compartir se dibuja en un canvas con la misma cinta
     await p.click('[data-act="share"]'); await wait(1800);
@@ -207,6 +212,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await a.click('[data-act="sala-vote"][data-c="0"]'); await wait(400);
     await h.click('[data-act="pick"][data-side="0"]'); await wait(1500);
     ok(/votos?|Gana/.test(await text(h, "#layer")), "no sale el resultado de la votación");
+    // Cerrar el resultado sin decidir (Esc) y tocar la ganadora: vuelve a salir (antes: «Espera: se está mandando el duelo» para siempre)
+    await h.keyboard.press("Escape"); await wait(400);
+    ok(!(await text(h, "#layer")), "Esc no cierra el resultado");
+    await h.click('[data-act="pick"][data-side="0"]'); await wait(600);
+    ok(/votos?|Gana/.test(await text(h, "#layer")), "con el resultado cerrado, tocar la ganadora no lo vuelve a enseñar");
     // Deshacer y volver a votar el mismo duelo: el resultado tiene que salir otra vez (antes se quedaba atascado)
     await h.click('[data-act="res-next"]'); await wait(1200);
     await h.click('[data-act="undo"]'); await wait(1500);
@@ -237,6 +247,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await a.click('[data-act="p-act"][data-a="reveal"]'); await wait(4500);
     ok(await a.$(".cr-turn-card"), "Ana no ve su carta");
     ok(!(await h.$(".cr-turn-card")), "la carta de Ana sale en la pantalla principal");
+    const eh = await h.evaluate(() => window.movieRetos.estado());
+    ok(eh.maquinas.creativoMando === "su móvil", `la pantalla principal no sabe que el turno va en el móvil de Ana (${eh.maquinas.creativoMando})`);
+    ok(!/\b(az|am|ve|ro|in|nu|gr|es|im)\d{3}\b/.test(JSON.stringify(eh)), "movieRetos.estado() enseña la película");
     await a.click('[data-act="p-act"][data-a="go"]'); await wait(1500);
     await l.click('[data-act="p-hand"]'); await wait(1200);
     ok(/LUIS|Luis/.test(await text(a, "#hand-box")), "Ana no ve que Luis levanta la mano");
