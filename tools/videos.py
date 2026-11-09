@@ -16,6 +16,8 @@ El id sale del nombre del archivo (pt123_patrick-bateman.mp4, pt123.mp4…) o de
   3. Lo deja al tamaño de los retratos (480 × 640, 24 fotogramas por segundo, sin sonido) en dos versiones:
      public/pj/v/<id>.av1.mp4 (AV1, la más ligera, para los móviles que la leen) y public/pj/v/<id>.mp4 (H.264, todos).
   4. Apunta el id y los segundos de la entrada en public/pj/videos.json ({"pt123": {"intro": 1.53}}), que lee la web.
+     Si hay gesto, también el segundo en que empieza («golpe»). Si además es de Terror (id pt…), el gesto es un susto
+     («susto»: true): la web solo lo enseña en las batallas de Terror, con su sonido, y en las demás salta al bucle.
 Necesita ffmpeg con libx264 (y libsvtav1 para la versión AV1; sin él, solo H.264). Después, sube CACHE en sw.js.
 """
 import json, os, re, statistics, subprocess, sys
@@ -61,12 +63,12 @@ def tramo(vals, maximo=4.0):
 
 
 def plan(vals, bucle=None):
-    """Devuelve (fin_de_la_entrada, inicio_del_bucle, fin_del_bucle, vuelta_de_luz) en segundos."""
+    """Devuelve (fin_de_la_entrada, inicio_del_bucle, fin_del_bucle, segundo_del_gesto o None) en segundos."""
     a, b = tramo(vals, maximo=99)
     dur = vals[-1][0]
     if bucle:
         x, y = bucle
-        return (max(0.0, x), x, y, False) if y <= a + 0.01 or y < dur - 0.5 else (x, x, y, False)
+        return (max(0.0, x), x, y, None) if y <= a + 0.01 or y < dur - 0.5 else (x, x, y, None)
     # ¿Hay un gesto? Un pico de movimiento muy por encima de lo normal con la luz estable. Si cambia el brillo, no es un
     # gesto sino la luz (un parpadeo de tubo, un fundido), que se queda donde está.
     movs = [v[2] for v in vals if a <= v[0] <= b]
@@ -74,7 +76,7 @@ def plan(vals, bucle=None):
     picos = [v for i, v in enumerate(vals) if i and v[0] >= a and v[2] > max(8.0, base * 12) and abs(v[1] - vals[i - 1][1]) < 4]
     if not picos:
         x, y = tramo(vals)
-        return (x, x, y, False)
+        return (x, x, y, None)
     gesto = picos[0][0]
     # El bucle: los 2–3 s más quietos de antes del gesto (sin el primer instante del encendido)
     ventana = min(3.0, max(1.2, gesto - a - 0.6))
@@ -88,7 +90,7 @@ def plan(vals, bucle=None):
     if mejor is None:
         raise SystemExit("El gesto llega demasiado pronto: no hay segundos quietos antes para el bucle (usa --bucle a-b)")
     x = mejor[1]
-    return (dur, x, x + ventana, True)
+    return (dur, x, x + ventana, gesto)
 
 
 def tiene(encoder):
@@ -99,7 +101,7 @@ def tiene(encoder):
 def convertir(path, pid, bucle=None):
     fin, a, b, gesto = plan(brillos(path), bucle)
     size = "scale=480:640:force_original_aspect_ratio=increase:flags=lanczos,crop=480:640,fps=24"
-    if gesto:
+    if gesto is not None:
         # [entrada: todo el vídeo, con su gesto y su apagón] + [la luz vuelve: 0,4 s del principio del bucle con fundido]
         # + [bucle: los segundos quietos hacia delante y hacia atrás]
         graph = (f"[0:v]split=3[x][y][z];[x]trim=0:{fin:.3f},setpts=PTS-STARTPTS,{size}[in];"
@@ -129,11 +131,12 @@ def convertir(path, pid, bucle=None):
         print("  ⚠ ffmpeg sin libsvtav1: solo la versión H.264")
     for f in hechos:
         print(f"  ✓ {os.path.relpath(f, ROOT)}: {os.path.getsize(f) // 1024} KB")
-    if gesto:
+    if gesto is not None:
+        print(f"  gesto en el segundo {gesto:.2f}")
         print(f"  entrada con gesto: 0–{fin:.2f} s y vuelve la luz · bucle quieto: {a + 0.4:.2f}–{b:.2f} s en ida y vuelta ({2 * (b - a - 0.4):.1f} s)")
     else:
         print(f"  entrada (se enciende): 0–{a:.2f} s · bucle: {a:.2f}–{b:.2f} s en ida y vuelta ({2 * (b - a):.1f} s)")
-    return round(intro, 3)
+    return round(intro, 3), (round(gesto, 2) if gesto is not None else None)
 
 
 def main():
@@ -166,7 +169,12 @@ def main():
             print(f"✗ {name}: {pid} no está en personajes.js")
             continue
         print(f"{pid} ← {name}")
-        lista[pid] = {"intro": convertir(f, pid, bucle)}
+        intro, golpe = convertir(f, pid, bucle)
+        lista[pid] = {"intro": intro}
+        if golpe is not None:
+            lista[pid]["golpe"] = golpe
+            if pid[1] == "t":
+                lista[pid]["susto"] = True
     with open(LISTA, "w", encoding="utf-8") as fh:
         json.dump(dict(sorted(lista.items())), fh)
         fh.write("\n")

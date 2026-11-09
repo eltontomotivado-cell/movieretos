@@ -132,6 +132,8 @@ try {
     const vmap = vids && typeof vids === "object" && !Array.isArray(vids) ? vids : {};
     for (const [id, e] of Object.entries(vmap)) {
       if (!e || typeof e.intro !== "number" || e.intro < 0 || e.intro > 10) fail(`pj/videos.json: ${id} sin «intro» válida (segundos de la entrada antes del bucle)`);
+      if (e && e.golpe != null && (typeof e.golpe !== "number" || e.golpe < 0 || e.golpe >= e.intro)) fail(`pj/videos.json: ${id} tiene un «golpe» que no cae dentro de la entrada`);
+      if (e && e.susto && e.golpe == null) fail(`pj/videos.json: ${id} es un susto sin «golpe» (el segundo en que asusta)`);
       if (!seen.has(id)) fail(`pj/videos.json: ${id} no está en personajes.js`);
       const mp4 = path.join(ROOT, "public/pj/v", id + ".mp4");
       if (!fs.existsSync(mp4)) { fail(`pj/videos.json: falta public/pj/v/${id}.mp4 (la versión que leen todos los móviles)`); continue; }
