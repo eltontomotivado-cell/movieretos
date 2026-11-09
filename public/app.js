@@ -952,6 +952,7 @@ VIEWS.home = {
       ${suggestHTML()}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
+      <p class="foot-note">Proyecto independiente, sin relación con los estudios. Las películas y los personajes son de sus titulares. <a href="/legal#derechos">Más</a></p>
       <p class="rewind">Rebobine antes de devolver</p>
     </section>`;
   },
@@ -3303,6 +3304,7 @@ VIEWS.pj = {
         </div>
       </div>
       <p class="hint pj-note">Edición de pruebas: ${n} personajes ya tienen retrato y el resto sale con su ficha. Los votos van a una clasificación aparte de la de películas y puede reiniciarse.</p>
+      <p class="hint pj-note">Los retratos son ilustraciones originales de movieRetos. Los personajes son de sus titulares y este proyecto no está afiliado a ningún estudio. <a href="/legal#derechos">Más</a></p>
       <button class="link" data-act="home" style="margin:0 auto">Volver a las películas</button>
     </section>`;
   },

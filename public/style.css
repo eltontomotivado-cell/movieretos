@@ -103,6 +103,7 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .foot-links{flex-wrap:wrap;column-gap:16px;row-gap:6px}
 .foot-links button,.foot-links a{color:var(--texto-2);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .foot-note{text-align:center;font-size:13px;color:var(--texto-3);margin-top:-6px;text-wrap:balance}
+.foot-note a,.pj-note a{color:var(--texto-2);text-decoration:underline;text-underline-offset:2px}
 
 /* ---------- Formularios de preparación ---------- */
 .setup{display:flex;flex-direction:column;gap:22px;padding-block:6px 16px}
