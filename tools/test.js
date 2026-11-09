@@ -105,6 +105,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.click('[data-act="quick"]'); await wait(800);
     const go = await p.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(400); }
     ok(await p.$('[data-act="pick"]'), "sin conexión no se puede jugar la partida rápida");
+    // «Ver qué pasa en este móvil» también abre sin conexión, y no borra la copia
+    await p.goto(BASE + "/reparar").catch(() => {}); await wait(7500);
+    ok(await p.$("#bloqueo:not([hidden])"), "/reparar no abre sin conexión");
+    ok(await p.evaluate(() => caches.keys().then(k => k.some(n => n.startsWith("movieretos-v")))), "/reparar ha borrado la copia sin conexión");
     await ctx.close();
   });
 
@@ -191,6 +195,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await a.click('[data-act="sala-vote"][data-c="0"]'); await wait(400);
     await h.click('[data-act="pick"][data-side="0"]'); await wait(1500);
     ok(/votos?|Gana/.test(await text(h, "#layer")), "no sale el resultado de la votación");
+    // Deshacer y volver a votar el mismo duelo: el resultado tiene que salir otra vez (antes se quedaba atascado)
+    await h.click('[data-act="res-next"]'); await wait(1200);
+    await h.click('[data-act="undo"]'); await wait(1500);
+    const go = await h.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(800); }
+    ok(await a.$('[data-act="sala-vote"]:not([disabled])'), "tras deshacer, el duelo no vuelve al móvil de Ana");
+    await a.click('[data-act="sala-vote"][data-c="1"]'); await wait(400);
+    await h.click('[data-act="pick"][data-side="1"]'); await wait(1500);
+    ok(/votos?|Gana/.test(await text(h, "#layer")), "tras deshacer, no sale el resultado de la votación repetida");
   });
 
   await step("Creativo con sala: turno en el móvil, mano alzada y validación", async () => {

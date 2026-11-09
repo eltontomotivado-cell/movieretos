@@ -931,7 +931,7 @@ function undo(){
   const prev = JSON.parse(g.stack.pop());
   g.round = prev.round; g.next = prev.next; g.idx = prev.idx; g.champion = prev.champion || null;
   g.duels = g.duels.slice(0, prev.n);
-  g.showRound = false;
+  g.showRound = false; g.vtry = 0; g.vn = (g.vn || 0) + 1;
   persistGame(false);
   if(S.view !== "duel") go("duel"); else render();
 }
@@ -1360,12 +1360,23 @@ function crRosterFor(su){
   if(k >= 0) return {names, hi:k};
   return {names:[hn].concat(names), hi:0};
 }
-const crWaiting = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.turn !== c.hi && c.phase !== "end" && !crRemote(c);
+const crWaiting = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.turn !== c.hi && c.phase === "pass" && !crRemote(c);
+/* El móvil de quien representa se ha caído con el turno empezado (carta o reloj en marcha): el principal no enseña su carta
+   y el reloj se para hasta que vuelva. «c.drop» guarda el tiempo que le quedaba (crSyncDrop). */
+const crDropped = c => !!c && !!c.sala && SALA.role === "host" && !c.local && c.turn !== c.hi && (c.phase === "card" || c.phase === "play") && !crRemote(c);
+function crSyncDrop(c){
+  if(!c) return;
+  if(c.phase !== "play" || !c.time){ c.drop = null; return; }
+  const down = crDropped(c);
+  if(down && !c.drop) c.drop = {left:Math.max(0, c.hand ? c.hand.left : c.end - Date.now())};
+  else if(!down && c.drop){ if(!c.hand) c.end = Date.now() + c.drop.left; c.drop = null; }
+}
+const crLeft = c => Math.max(0, c.hand ? c.hand.left : c.drop ? c.drop.left : c.end - Date.now());
 const crMissing = su => { const act = (SALA.state && SALA.state.act) || [], r = crRosterFor(su); return r.names.map((n,i) => ({i, n})).filter(x => x.i !== r.hi && !act.includes(x.i)).map(x => x.n); };
 function crPublic(c){
   const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
   return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:(play || c.phase === "card") && face ? face.k : "", star:!!c.star, phase:c.phase,
-    left:play && c.time ? Math.max(0, c.hand ? c.hand.left : c.end - Date.now()) : 0, hand:c.hand && c.players[c.hand.ri] ? {ri:c.hand.ri, n:c.players[c.hand.ri].n} : null, out:c.out || [], paused:!!c.hand, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
+    left:play && c.time ? crLeft(c) : 0, hand:c.hand && c.players[c.hand.ri] ? {ri:c.hand.ri, n:c.players[c.hand.ri].n} : null, out:c.out || [], paused:!!c.hand || !!c.drop, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
     scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0, remote:crRemote(c), hi:c.hi == null ? -1 : c.hi};
 }
 /* Lo privado que solo ve quien representa */
@@ -1399,7 +1410,7 @@ function crSendState(){ const c = S.cr; if(!c || !c.sala || SALA.role !== "host"
 let crSetupSent = "";
 function crSendSetup(su){
   su = su || S.crSetup; if(!su.room || SALA.role !== "host" || !salaOpen()) return;
-  const ro = su === S.neSetup ? {names:su.players.map((p,i) => (p||"").trim() || ("Jugador " + (i+1))), hi:-1} : crRosterFor(su), roster = ro.names;
+  const ro = su === S.neSetup ? {names:su.players.map((p,i) => defName(p, i)), hi:-1} : crRosterFor(su), roster = ro.names;
   const msg = {t:"cr", roster, cr:{id:"0", turn:-1, hi:ro.hi, name:"", phase:"wait", kind:su === S.neSetup ? "ne" : "cr", scores:roster.map(() => 0)}};
   const key = JSON.stringify(msg) + "|" + (SALA.state && SALA.state.mode);
   if(key === crSetupSent && SALA.state && SALA.state.mode === "cr") return;
@@ -1445,7 +1456,7 @@ function handHostHTML(c){
 function crHand(m){
   const c = S.cr; if(!c || !c.sala || c.phase !== "play" || S.view !== "cr" || c.hand) return;
   const i = m.ri; if(!Number.isInteger(i) || !c.players[i] || i === c.turn || (c.out || []).includes(i)) return;
-  c.hand = {ri:i, left:c.time ? Math.max(0, c.end - Date.now()) : 0};
+  c.hand = {ri:i, left:c.time ? crLeft(c) : 0};
   clearInterval(crTimer); sfx("pick"); vibrate([30,40,30]); render(true);
 }
 function crJudge(ok){
@@ -1467,7 +1478,8 @@ function crFeed(txt, res){
   box.prepend(el); while(box.children.length > 4) box.lastChild.remove();
 }
 function crAward(i, typed){
-  const c = S.cr; const p = c.players[i], me = c.players[c.turn];
+  const c = S.cr; if(!c || c.phase !== "play" || !BY_ID[c.film] || !c.players[i]) return;
+  const p = c.players[i], me = c.players[c.turn];
   clearInterval(crTimer); closeSheet();
   p.c++; if(c.players.length >= 3) me.c++;
   const title = BY_ID[c.film].t;
@@ -1484,7 +1496,7 @@ function crSave(){ if(S.cr) lsSet("mr.cr", S.cr); }
 let crTimer = null;
 function crTick(){
   const c = S.cr; const el = $("#cr-timer"); if(!c || c.phase !== "play" || !el){ clearInterval(crTimer); return; }
-  const left = Math.max(0, Math.ceil((c.hand ? c.hand.left : c.end - Date.now())/1000));
+  const left = Math.ceil(crLeft(c)/1000);
   el.textContent = left;
   el.classList.toggle("low", left <= 10 && left > 0);
   if(left === 0 && !c.hand){ el.classList.add("done"); el.textContent = "¡Tiempo!"; if(el.classList.contains("timer")) el.style.fontSize = "clamp(56px,18vw,96px)"; clearInterval(crTimer); vibrate([200,100,200]); sfx("time"); }
@@ -1503,8 +1515,14 @@ VIEWS.cr = {
     const f = c.film ? BY_ID[c.film] : null;
     const face = c.face != null ? FACES[c.face] : null;
     let inner = "";
+    crSyncDrop(c);
     const remote = crRemote(c), who = esc(c.players[c.turn].n);
-    if(crWaiting(c)){
+    if(crDropped(c)){
+      inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Turno de</p><h2 class="cr-big">${who}</h2>
+        <p class="cr-lead">Su móvil se ha desconectado de la sala. ${c.phase === "play" && c.time ? "El reloj está parado hasta que vuelva." : "Cuando vuelva, sigue donde estaba."}</p>
+        <button class="link" data-act="cr-local" style="margin:0 auto">Jugar su turno en este móvil</button>
+        <button class="link" data-act="cr-skip" style="margin:0 auto">Saltar su turno</button></div>`;
+    }else if(crWaiting(c)){
       inner = `<div class="cr-center"><p class="round-eyebrow" style="color:var(--amarilla)">Le toca a</p><h2 class="cr-big">${who}</h2>
         <p class="cr-lead">Su móvil no está en la sala. Que entre con el código <b>${esc(c.sala.code)}</b> y elija su nombre: el turno empieza solo.</p>
         <button class="link" data-act="cr-local" style="margin:0 auto">Jugar su turno en este móvil</button>
@@ -1575,7 +1593,7 @@ VIEWS.cr = {
     crSave();
     crSendState();
     crSendPriv();
-    const wait = crWaiting(c);
+    const wait = crWaiting(c) || crDropped(c);
     if(wait){ crBoard = null; return; }
     if(c.phase === "card" && c.face == null && !dieRolling) rollDie();
     if(c.phase === "card" && c.face != null && FACES[c.face].k === "vocales" && !c.vowel && !vowelSpinning) spinVowel();
@@ -1636,7 +1654,7 @@ function rollDie(){
   };
   setTimeout(step, delay);
 }
-function crNext(){ const c = S.cr; c.tn = (c.tn || 0) + 1; c.local = false; c.hand = null; c.out = []; c.swaps = 0; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
+function crNext(){ if($("#layer [data-tn]")) closeSheet(); const c = S.cr; c.tn = (c.tn || 0) + 1; c.drop = null; c.local = false; c.hand = null; c.out = []; c.swaps = 0; c.turn = (c.turn+1) % c.players.length; c.film = null; c.face = null; c.star = false; c.vowel = null; c.phase = "pass"; render(); }
 
 /* ================= Pizarra: dibujar y escribir en neón con el dedo ================= */
 // Los trazos se guardan con coordenadas de 0 a 1 sobre una pizarra de proporción 3:4,
@@ -2448,7 +2466,9 @@ function openResult(res, a, b){
   const tick = () => { const btn = $("#res-next"); if(!btn){ clearInterval(resT); return; } if(n <= 0){ clearInterval(resT); A["res-next"](btn); return; } btn.textContent = `Siguiente duelo · ${n}`; n--; };
   clearInterval(resT); tick(); resT = setInterval(tick, 1000);
 }
-function duelKey(g){ return g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.vtry : "") : ""; }
+/* La clave del duelo en la sala. «g.vn» sube con cada «Deshacer» y nunca baja: el duelo que se vuelve a jugar es otro para el
+   servidor (si no, lo ignoraba por repetido) y su resultado se enseña (S.resShown ya tenía esa clave) */
+function duelKey(g){ return g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.vtry : "") + (g.vn ? "~" + g.vn : "") : ""; }
 function salaSendDuel(){
   const g = S.game; if(!g || !g.sala || SALA.role !== "host" || g.champion) return;
   const [a, b] = curPair(g);
@@ -3070,7 +3090,7 @@ function pjPersist(){
   if(g.duels.length || g.sent){ g.sent = true; pjQueue(g.id, "/api/pj/torneo", {id:g.id, key:g.key, at:g.at, kind:g.kind, size:g.size, duels:g.duels.slice()}); }
 }
 const pjPair = g => [g.round[g.idx*2], g.round[g.idx*2+1]];
-const pjKey = g => g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.vtry : "") : "";
+const pjKey = g => g ? g.id + ":" + g.duels.length + (g.vtry ? "." + g.vtry : "") + (g.vn ? "~" + g.vn : "") : "";
 
 /* ---------- Batalla de personajes: duelo ---------- */
 VIEWS.pjduel = {
@@ -3174,7 +3194,7 @@ function pjUndo(){
   const g = S.pjg; if(!g || !g.stack.length || S.busy) return;
   const prev = JSON.parse(g.stack.pop());
   g.round = prev.round; g.next = prev.next; g.idx = prev.idx; g.champion = prev.champion || null;
-  g.duels = g.duels.slice(0, prev.n); g.showRound = false;
+  g.duels = g.duels.slice(0, prev.n); g.showRound = false; g.vtry = 0; g.vn = (g.vn || 0) + 1;
   pjSave(); pjPersist();
   if(S.view !== "pjduel") go("pjduel"); else render();
 }
@@ -3827,11 +3847,15 @@ const A = {
   "cr-go"(){ const c = S.cr; c.phase = "play"; c.end = Date.now() + c.time*1000; render(); },
   "cr-hit"(){
     const c = S.cr; if(!c || c.phase !== "play") return;
-    openSheet(`<h2>¿Quién la ha adivinado?</h2><p class="lead">Era <b>${esc(BY_ID[c.film].t)}</b>.${c.players.length >= 3 ? ` ${esc(c.players[c.turn].n)} también suma un punto.` : ""}</p>
+    openSheet(`<h2 data-tn="${c.tn || 0}">¿Quién la ha adivinado?</h2><p class="lead">Era <b>${esc(BY_ID[c.film].t)}</b>.${c.players.length >= 3 ? ` ${esc(c.players[c.turn].n)} también suma un punto.` : ""}</p>
       ${c.players.map((p,i) => i === c.turn ? "" : `<button class="opt" data-act="cr-winner" data-i="${i}"><span><b>${esc(p.n)}</b><span>${p.c} ${p.c===1?"punto":"puntos"}</span></span><span class="pts">+1</span></button>`).join("")}
       <button class="btn secondary" data-act="close-layer" style="margin-top:4px">Seguir jugando</button>`);
   },
-  "cr-winner"(el){ crAward(+el.dataset.i, false); },
+  "cr-winner"(el){
+    const c = S.cr, h = el.closest("#layer") && $("#layer [data-tn]");
+    if(!c || c.phase !== "play" || !BY_ID[c.film] || (h && +h.dataset.tn !== (c.tn || 0))){ closeSheet(); return; }
+    crAward(+el.dataset.i, false);
+  },
   "ne-room"(){
     const su = S.neSetup; su.room = !su.room;
     if(su.room){ if(SALA.role !== "host" || !SALA.code) salaStart("host", newCode(), {key:newKey()}); crSetupSent = ""; }
