@@ -9,6 +9,8 @@ Uso:
   en public/pj/<id>.webp (480×640, ligera para el móvil). Las carpetas que empiezan por «_»
   (_ALTERNATIVAS, _SIN IDENTIFICAR) se ignoran.
 - Un personaje sale con dibujo solo si existe public/pj/<id>.webp; si no, la web pinta su ficha.
+- Conserva el bloque de quién interpreta a cada personaje (PJ_ACTORES, al final de personajes.js, entre
+  /* ACTORES-INICIO */ y /* ACTORES-FIN */): no está en el Excel, se edita a mano en personajes.js.
 Después: sube CACHE en public/sw.js.
 """
 import json, os, re, sys
@@ -42,6 +44,8 @@ SHOW = {
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
 NOTO = {"Alta": 3, "Media": 2, "Baja": 1}
+ACT_A, ACT_B = "/* ACTORES-INICIO */", "/* ACTORES-FIN */"
+ACTORES_VACIO = ACT_A + "\nconst PJ_ACTORES = {};\n" + ACT_B
 
 
 def split_name(pid, name, spoiler):
@@ -110,14 +114,23 @@ def main():
                     SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" else 0,
                     img, 1 if str(g("Arranque") or "") == "Sí" else 0, NOTO.get(str(g("Notoriedad") or ""), 2)])
     out.sort(key=lambda x: x[0])
+    # El bloque de actores se escribe a mano en personajes.js: se copia tal cual
+    actores = ACTORES_VACIO
+    if os.path.exists(OUT_JS):
+        prev = open(OUT_JS, encoding="utf-8").read()
+        i, j = prev.find(ACT_A), prev.find(ACT_B)
+        if 0 <= i < j:
+            actores = prev[i:j + len(ACT_B)]
     with open(OUT_JS, "w", encoding="utf-8") as fh:
-        fh.write("/* Personajes de cine (beta). Lo genera tools/personajes.py a partir del Excel de Diego: no lo edites a mano.\n")
+        fh.write("/* Personajes de cine (beta). Lo genera tools/personajes.py a partir del Excel de Diego: no lo edites a mano\n")
+        fh.write("   (salvo el bloque PJ_ACTORES del final, que no está en el Excel y el script conserva).\n")
         fh.write("   [id, nombre, segunda línea, película, año, bando (b bueno · m malo · r rival), sexo (h · m · x sin género),\n")
         fh.write("    sale en Matar, besar o casar (1/0), tiene dibujo (1/0), arranque (1/0), notoriedad (3 alta · 2 media · 1 baja)]\n")
         fh.write("   Categoría = segunda letra del id: s Superhéroes · a Acción y aventura · c Crimen y suspense · t Terror · h Comedia · i Infantil. */\n")
         fh.write("const PERSONAJES = [\n")
         fh.write(",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in out))
         fh.write("\n];\n")
+        fh.write(actores + "\n")
     print(f"{len(out)} personajes en {OUT_JS} · con dibujo: {sum(x[8] for x in out)} · en Matar, besar o casar: {sum(x[7] for x in out)}")
 
 

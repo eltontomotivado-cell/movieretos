@@ -290,11 +290,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + "/?personajes"); await wait(1200);
     await p.click('[data-act="pj-setup"][data-k="g"]'); await wait(400);
     await p.click('[data-act="pj-size"][data-v="8"]'); await p.click('[data-act="pj-start"]'); await wait(700);
+    let actor = "";
     for (let i = 0; i < 12 && (await p.evaluate(() => document.body.dataset.view)) !== "pjchamp"; i++) {
       const go = await p.$('[data-act="pj-round-go"]'); if (go) { await go.click(); await wait(250); }
+      actor = actor || await p.evaluate(() => [...document.querySelectorAll(".pj-pick .pjc-a")].map(e => e.textContent).find(t => /^Con \S/.test(t)) || "");
       const pick = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(950); }
     }
     ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
+    ok(actor, "las cartas del duelo no dicen quién interpreta al personaje («Con …»)");
     // Retrato animado (prueba): el campeón cobra vida si está en /pj/videos.json. Como el campeón sale al azar, aquí la lista
     // dice que lo tiene y cualquier vídeo se sirve con el de Patrick Bateman (pt123). Chromium de pruebas lee AV1, no H.264.
     ok(await p.evaluate(() => !!document.querySelector(".pj-champ-card .pjc-img, .pj-champ-card .pjc-fb")), "el campeón sale sin su retrato de siempre");
@@ -307,6 +310,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.click('[data-act="go"][data-to="mbcsetup"]'); await wait(400);
     await p.click('[data-act="mbc-rounds"][data-v="5"]'); await p.click('[data-act="mbc-start"]'); await wait(700);
     const ids = await p.$$eval(".mbc-role.r-k", e => e.map(x => x.dataset.id));
+    ok(await p.$$eval(".mbc-a", e => e.some(x => /^Con \S/.test(x.textContent))), "Matar, besar o casar no dice quién interpreta a cada uno");
     await p.click(`.mbc-role.r-k[data-id="${ids[0]}"]`); await p.click(`.mbc-role.r-b[data-id="${ids[1]}"]`);
     await p.click('[data-act="mbc-ok"]'); await wait(800);
     ok(await p.$('[data-act="mbc-next"]'), "no se ve el resultado de la ronda");

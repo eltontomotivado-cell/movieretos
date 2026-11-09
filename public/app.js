@@ -3086,7 +3086,9 @@ function ensurePJ(){
     const sc = document.createElement("script"); sc.src = "/personajes.js";
     sc.onload = () => {
       try{
-        PJ.list = (typeof PERSONAJES !== "undefined" ? PERSONAJES : []).map(r => ({id:r[0], n:r[1], sub:r[2], f:r[3], y:r[4], b:r[5], sx:r[6], mbc:!!r[7], img:!!r[8], arr:!!r[9], noto:r[10] || 2, cat:r[0][1]}));
+        // Quién lo interpreta (PJ_ACTORES, al final de personajes.js): si falta el bloque, las cartas salen sin esa línea
+        const A = typeof PJ_ACTORES !== "undefined" && PJ_ACTORES && typeof PJ_ACTORES === "object" ? PJ_ACTORES : {};
+        PJ.list = (typeof PERSONAJES !== "undefined" ? PERSONAJES : []).map(r => ({id:r[0], n:r[1], sub:r[2], f:r[3], y:r[4], b:r[5], sx:r[6], mbc:!!r[7], img:!!r[8], arr:!!r[9], noto:r[10] || 2, cat:r[0][1], act:typeof A[r[0]] === "string" ? A[r[0]] : ""}));
       }catch(e){ PJ.list = []; }
       PJ.list.forEach(p => { PJ.by[p.id] = p; });
       loadPjNotas();
@@ -3124,8 +3126,8 @@ const PJB_ICO = {
   m:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 2.8c-.6 3.4.5 6 2.9 7.3M18 2.8c.6 3.4-.5 6-2.9 7.3"/><circle cx="12" cy="14.6" r="6.2"/><path d="M9.6 14h.01M14.4 14h.01" stroke-width="3"/></svg>',
   r:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 4l10.5 10.5M19 4L8.5 14.5M4.5 15.5l4 4M19.5 15.5l-4 4M6 18l-2 2M18 18l2 2"/></svg>'
 };
-/* Personajes con giro: decir «Villano» destriparía la película (Frozen, Coco, Perdida, Prisioneros…). Sin etiqueta. */
-const PJ_SORPRESA = new Set(["pi068", "pi070", "pi072", "pi082", "pi084", "pi094", "pi096", "pc022", "pc103", "pt012", "pt045", "ps010", "ps041", "ps174", "ps176"]);
+/* Personajes con giro: decir «Villano» destriparía la película (Frozen, Coco, Perdida, Prisioneros, Millennium, Percy Jackson…). Sin etiqueta. */
+const PJ_SORPRESA = new Set(["pi068", "pi070", "pi072", "pi082", "pi084", "pi094", "pi096", "pi123", "pi127", "pi245", "pc022", "pc100", "pc103", "pt012", "pt045", "ps010", "ps041", "ps174", "ps176"]);
 const pjBando = p => { const b = PJ_BANDO[p.b]; return b && !PJ_SORPRESA.has(p.id) ? b[p.sx === "m" ? 1 : 0] : ""; };
 /* Tamaño del nombre en la placa (en cqw, 86 de ancho útil): una línea si cabe grande; si no, dos */
 const pjFitCache = new Map();
@@ -3146,13 +3148,15 @@ function pjNameFit(n){
 const pjArt = (p, mirror) => p.img
   ? `<img class="pjc-img${mirror ? " mirror" : ""}" src="/pj/${p.id}.webp" alt="" loading="lazy" decoding="async" draggable="false">`
   : `<span class="pjc-fb" aria-hidden="true"><b>${esc(pjInitials(p.n))}</b><small>Retrato en camino</small></span>`;
-/* Cromo: marco crema, retrato, pegatina Nº en el color de la categoría y placa crema con el nombre y la película en oscuro (se leen bien sobre cualquier retrato) */
+/* Quién lo interpreta, en una línea: «Con Arnold Schwarzenegger», «Con la voz de Tom Hanks» */
+const pjActor = p => p && p.act ? "Con " + p.act : "";
+/* Cromo: marco crema, retrato, pegatina Nº en el color de la categoría y placa crema con el nombre, la película y quién lo interpreta en oscuro (se leen bien sobre cualquier retrato) */
 function pjCardHTML(p, o){
   o = o || {};
   const art = pjArt(p, o.mirror);
   const fit = pjNameFit(p.n), band = pjBando(p);
   return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}<img class="pjc-mr" src="/logo/mr-letras.svg" alt="" aria-hidden="true" draggable="false"></span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
-    <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i></span></span></span>`;
+    <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i>${p.act ? `<br><span class="pjc-a">${esc(pjActor(p))}</span>` : ""}</span></span></span>`;
 }
 /* El campeón se enciende (prueba de retratos animados). Su carta aparece apagada y se enciende:
    · si tiene vídeo, con la luz del propio vídeo: la entrada (se enciende) se ve una vez y después vuelve al principio del
@@ -3643,7 +3647,7 @@ function mbcAssign(pick, trio, id, r){
 function mbcPicHTML(p, r){
   return `<div class="mbc-pic c-${p.cat}">${pjArt(p)}${r ? `<span class="mbc-badge r-${r}">${PJI[r]}${MBC_N[r]}</span>` : ""}</div>`;
 }
-const mbcWhoHTML = (p, nota) => `<b class="mbc-n">${esc(p.n)}</b><span class="mbc-f">${esc(p.f)} <i>(${p.y})</i></span>${nota && pjNota(p.id) ? `<p class="mbc-nota">${esc(pjNota(p.id))}</p>` : ""}`;
+const mbcWhoHTML = (p, nota) => `<b class="mbc-n">${esc(p.n)}</b><span class="mbc-f">${esc(p.f)} <i>(${p.y})</i></span>${p.act ? `<span class="mbc-a">${esc(pjActor(p))}</span>` : ""}${nota && pjNota(p.id) ? `<p class="mbc-nota">${esc(pjNota(p.id))}</p>` : ""}`;
 function mbcPickHTML(trio, pick, ctx, locked){
   return `<div class="mbc-trio">${trio.map(id => {
     const p = PJ.by[id], r = pick[id];
