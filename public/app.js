@@ -3228,6 +3228,231 @@ function pjVideoMount(){
     if(box.isConnected) conVideo(PJV.list);
   });
 }
+/* ---------- Cromos con vida (noviembre de 2026): el retrato se mueve solo con código, sin vídeos ----------
+   Los retratos tienen todos el mismo encuadre (busto, cabeza arriba en el centro), así que un mismo «molde» vale para
+   todos: un sombreador de WebGL mueve la imagen como si tuviera volumen.
+   · Respira: el pecho sube y baja y la cabeza se mece un poco.
+   · Profundidad: la cabeza y los hombros se mueven más que el fondo (un vaivén solo; en el campeón sigue al dedo, al
+     ratón o a la inclinación del móvil en Android; en el iPhone habría que pedir permiso y no se pide).
+   En el duelo, las dos cartas respiran y tienen fondo. En el campeón, además, la carta se inclina, lleva el brillo
+   tornasolado de los cromos especiales (.pjc-glare) y el ambiente de su categoría (.pjc-amb): ascuas, chispas, niebla,
+   lluvia, confeti o polvo de estrellas.
+   Un solo contexto de WebGL para toda la web (VIDA.gl, fuera de la página): cada carta tiene un lienzo normal y se le copia
+   su imagen en cada fotograma. Así no se agotan los contextos al repintar la pantalla.
+   Nunca molesta: con «reducir movimiento» no hace nada; sin WebGL o si el móvil va lento (más de un 40 % de fotogramas
+   lentos al empezar) se apaga y queda el retrato de siempre, que sigue debajo. Con la pestaña oculta no trabaja. */
+const VIDA = {gl:null, glc:null, U:{}, tex:new Map(), list:[], raf:0, off:false, t0:0, prev:0, n:0, slow:0, tx:0, ty:0, gx:0, gy:0, touch:-1e9, ori:null, parts:[], cat:"", flick:0};
+const VIDA_VS = "attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}";
+const VIDA_FS = `precision mediump float;
+uniform sampler2D tex;uniform vec2 tilt;uniform float t;uniform float vida;uniform vec4 crop;varying vec2 v;
+float cerca(vec2 p){
+  float cab=1.-smoothstep(0.,1.,length((p-vec2(.5,.36))/vec2(.31,.35)));
+  float cue=1.-smoothstep(0.,1.,length((p-vec2(.5,1.02))/vec2(.66,.56)));
+  return clamp(max(cab,cue*.8),0.,1.);
+}
+void main(){
+  vec2 c=vec2(crop.z+crop.x*.5,crop.w+crop.y*.5);
+  vec2 p=(vec2(crop.z+v.x*crop.x,crop.w+v.y*crop.y)-c)/1.07+c;
+  float d=cerca(p);
+  float r=sin(t*1.75);
+  float pecho=smoothstep(.5,1.,p.y);
+  float cabeza=1.-smoothstep(.3,.62,p.y);
+  vec2 o=vec2(0.);
+  o.y+=vida*r*(.0075*pecho+.0035*cabeza)*d;
+  o.x+=vida*r*.009*pecho*(p.x-.5)*d;
+  o.x+=vida*sin(t*.62)*.0045*cabeza*d;
+  o+=tilt*(d-.32)*.045;
+  gl_FragColor=texture2D(tex,p-o);
+}`;
+function vidaGL(){
+  if(VIDA.gl) return VIDA.gl;
+  if(VIDA.off) return null;
+  try{
+    const c = document.createElement("canvas"); c.width = 640; c.height = 860;
+    const gl = c.getContext("webgl", {antialias:false, alpha:false}) || c.getContext("experimental-webgl");
+    if(!gl){ VIDA.off = true; return null; }
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
+    const vs = sh(gl.VERTEX_SHADER, VIDA_VS), fs = sh(gl.FRAGMENT_SHADER, VIDA_FS), pr = gl.createProgram();
+    if(!vs || !fs){ VIDA.off = true; return null; }
+    gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr, gl.LINK_STATUS)){ VIDA.off = true; return null; }
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    for(const k of ["tilt", "t", "vida", "crop"]) VIDA.U[k] = gl.getUniformLocation(pr, k);
+    // Si el navegador se lleva el contexto (memoria, pestaña en segundo plano mucho rato), se apaga y queda el retrato
+    c.addEventListener("webglcontextlost", () => vidaStop(true));
+    VIDA.gl = gl; VIDA.glc = c;
+    return gl;
+  }catch(e){ VIDA.off = true; return null; }
+}
+function vidaTex(id, img){
+  const gl = VIDA.gl;
+  if(VIDA.tex.has(id)) return VIDA.tex.get(id);
+  if(!img.complete || !img.naturalWidth) return null;
+  try{
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    VIDA.tex.set(id, t);
+    // Como mucho 8 retratos en la memoria de la gráfica: se suelta el más antiguo
+    if(VIDA.tex.size > 8){ const old = VIDA.tex.keys().next().value; gl.deleteTexture(VIDA.tex.get(old)); VIDA.tex.delete(old); }
+    return t;
+  }catch(e){ return null; }
+}
+function vidaStop(forGood){
+  if(forGood) VIDA.off = true;
+  cancelAnimationFrame(VIDA.raf); VIDA.raf = 0;
+  removeEventListener("deviceorientation", vidaOri);
+  for(const o of VIDA.list){ for(const k of ["cv", "amb", "glare"]) if(o[k]) o[k].remove(); if(o.card) o.card.style.transform = ""; }
+  VIDA.list = [];
+  if(forGood){ VIDA.gl = null; VIDA.glc = null; VIDA.tex.clear(); }
+}
+function vidaOri(e){
+  if(e.gamma == null || e.beta == null) return;
+  if(!VIDA.ori) VIDA.ori = {g:e.gamma, b:e.beta};
+  // El punto de reposo se va acercando a como se sostiene el móvil: no hay que ponerlo recto
+  VIDA.ori.g += (e.gamma - VIDA.ori.g) * .012; VIDA.ori.b += (e.beta - VIDA.ori.b) * .012;
+  VIDA.gx = Math.max(-1, Math.min(1, (e.gamma - VIDA.ori.g) / 20)); VIDA.gy = Math.max(-1, Math.min(1, (e.beta - VIDA.ori.b) / 20));
+  VIDA.touch = performance.now();
+}
+function vidaAim(e){
+  const r = e.currentTarget.getBoundingClientRect();
+  VIDA.gx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - .5) * 2.2));
+  VIDA.gy = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - .5) * 2.2));
+  VIDA.touch = performance.now();
+}
+/* Busca las cartas de la pantalla (duelo o campeón) y les pone su lienzo. Se llama al pintar; repetirla no hace daño. */
+function vidaMount(){
+  if(VIDA.off || reduceMotion()) return;
+  const pics = document.querySelectorAll(".pj-duel .pjc-pic, .pj-champ-card:not(.small) .pjc-pic");
+  let champ = false;
+  for(const pic of pics){
+    const img = pic.querySelector("img.pjc-img");
+    if(!img || pic.querySelector(".pjc-gl")) continue;
+    if(!vidaGL()) return;
+    const id = (img.getAttribute("src").match(/\/pj\/(p[a-z]\d{3})\.webp/) || [])[1]; if(!id) continue;
+    const cv = document.createElement("canvas"); cv.className = "pjc-gl" + (img.classList.contains("mirror") ? " mirror" : ""); cv.setAttribute("aria-hidden", "true");
+    img.after(cv);
+    const o = {pic, img, id, cv, cx:cv.getContext("2d"), ph:VIDA.list.length * 2.1, champ:!!pic.closest(".pj-champ-card")};
+    if(o.champ){
+      champ = true;
+      o.card = pic.closest(".pjc"); o.cat = id[1];
+      o.amb = document.createElement("canvas"); o.amb.className = "pjc-amb"; o.amb.setAttribute("aria-hidden", "true"); o.ax = o.amb.getContext("2d");
+      o.glare = document.createElement("span"); o.glare.className = "pjc-glare"; o.glare.setAttribute("aria-hidden", "true");
+      cv.after(o.amb, o.glare);
+      const box = pic.closest(".pj-champ-card");
+      box.addEventListener("pointerdown", vidaAim); box.addEventListener("pointermove", vidaAim);
+      VIDA.parts = []; VIDA.cat = "";
+    }
+    VIDA.list.push(o);
+  }
+  if(champ){ VIDA.ori = null; addEventListener("deviceorientation", vidaOri); }
+  if(VIDA.list.length && !VIDA.raf){ VIDA.t0 = VIDA.prev = VIDA.last = performance.now(); VIDA.n = VIDA.slow = 0; VIDA.raf = requestAnimationFrame(vidaFrame); }
+}
+function vidaFit(c, pic){
+  const r = pic.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.min(640, Math.max(2, Math.round(r.width * k))), h = Math.min(860, Math.max(2, Math.round(r.height * k)));
+  if(c.width !== w || c.height !== h){ c.width = w; c.height = h; }
+  return k;
+}
+function vidaFrame(now){
+  VIDA.raf = 0;
+  VIDA.list = VIDA.list.filter(o => o.pic.isConnected && o.cv.isConnected);
+  if(!VIDA.list.length || VIDA.off){ vidaStop(false); return; }
+  VIDA.raf = requestAnimationFrame(vidaFrame);
+  const dtRaf = (now - VIDA.last) / 1000; VIDA.last = now;
+  if(document.hidden){ VIDA.prev = now; return; }
+  // Si el móvil no puede con ello, se apaga solo: mejor el retrato quieto que un juego a tirones
+  if(VIDA.n < 120){ VIDA.n++; if(dtRaf > .05) VIDA.slow++; if(VIDA.n === 120 && VIDA.slow > 48){ vidaStop(true); return; } }
+  // En el duelo basta con la mitad de los fotogramas (respirar es lento) y gasta la mitad de batería; el campeón, que
+  // sigue al dedo, va a todos
+  if(!VIDA.list.some(o => o.champ) && (VIDA.odd = !VIDA.odd)) return;
+  const dt = Math.min(.07, (now - VIDA.prev) / 1000), t = (now - VIDA.t0) / 1000, gl = VIDA.gl, glc = VIDA.glc; VIDA.prev = now;
+  const libre = now - VIDA.touch > 1600;
+  if(libre){ VIDA.gx = Math.sin(t * .55) * .6; VIDA.gy = Math.sin(t * .41 + 1.3) * .36; }
+  VIDA.tx += (VIDA.gx - VIDA.tx) * Math.min(1, dt * 7); VIDA.ty += (VIDA.gy - VIDA.ty) * Math.min(1, dt * 7);
+  for(const o of VIDA.list){
+    // Con su vídeo encendido (los campeones que lo tienen) el retrato ya se mueve: no se pinta dos veces
+    const video = o.champ && o.pic.querySelector(".pjc-vid.on");
+    vidaFit(o.cv, o.pic);
+    const w = o.cv.width, h = o.cv.height, tex = video ? null : vidaTex(o.id, o.img);
+    if(tex && w > 4 && h > 4){
+      const ac = w / h, at = o.img.naturalWidth / o.img.naturalHeight;
+      gl.viewport(0, 0, w, h); gl.bindTexture(gl.TEXTURE_2D, tex);
+      if(ac > at){ const sy = at / ac; gl.uniform4f(VIDA.U.crop, 1, sy, 0, (1 - sy) * .18); } else { const sx = ac / at; gl.uniform4f(VIDA.U.crop, sx, 1, (1 - sx) * .5, 0); }
+      // En el duelo, cada carta se mece a su aire; en el campeón manda el dedo (o el vaivén)
+      const mx = o.champ ? VIDA.tx : Math.sin(t * .5 + o.ph) * .5, my = o.champ ? VIDA.ty : Math.sin(t * .37 + o.ph * 1.7) * .3;
+      gl.uniform2f(VIDA.U.tilt, mx, my); gl.uniform1f(VIDA.U.t, t + o.ph); gl.uniform1f(VIDA.U.vida, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      o.cx.drawImage(glc, 0, glc.height - h, w, h, 0, 0, w, h);
+      if(!o.on){ o.on = true; o.cv.classList.add("on"); }
+    }
+    if(o.champ){
+      o.card.style.transform = `rotateY(${(VIDA.tx * 9).toFixed(2)}deg) rotateX(${(-VIDA.ty * 7).toFixed(2)}deg)`;
+      o.glare.style.setProperty("--gx", (50 - VIDA.tx * 46).toFixed(1) + "%"); o.glare.style.setProperty("--gy", (50 - VIDA.ty * 40).toFixed(1) + "%"); o.glare.style.setProperty("--hx", (50 + VIDA.tx * 60).toFixed(1) + "%");
+      vidaAmb(o, dt);
+    }
+  }
+}
+/* El ambiente de cada categoría, en el campeón: pocas partículas en un lienzo encima del retrato */
+const VIDA_N = {a:24, s:20, t:7, c:34, h:20, i:15};
+const VIDA_CONF = ["#ff7a45", "#f4b41a", "#2baf90", "#b39acd", "#f0645a", "#e8e2d7"];
+function vidaBorn(cat, first){
+  const r = (a, b) => a + Math.random() * (b - a);
+  if(cat === "a") return {x:r(0,1), y:first ? r(.2,1) : 1.04, vy:r(.05,.13), w:r(0,6.28), r:r(1.2,2.8), a:r(.5,1)};
+  if(cat === "s") return {x:r(0,1), y:first ? r(0,1) : 1.04, vy:r(.12,.3), w:r(0,6.28), r:r(1,2.2), a:r(.5,1), c:Math.random() < .5 ? "255,209,102" : "127,240,208"};
+  if(cat === "t") return {x:first ? r(-.2,1.2) : -.35, y:r(.55,1), vx:r(.012,.035), r:r(.22,.4), a:r(.08,.18)};
+  if(cat === "c") return {x:r(-.2,1.1), y:first ? r(-.1,1) : -.1, vy:r(.9,1.5), l:r(.04,.09), a:r(.12,.3)};
+  if(cat === "h") return {x:r(0,1), y:first ? r(-.1,1) : -.06, vy:r(.05,.14), w:r(0,6.28), s:r(1.5,3.5), r:r(3,6), c:VIDA_CONF[Math.floor(r(0, VIDA_CONF.length))]};
+  return {x:r(.04,.96), y:r(.04,.9), w:r(0,6.28), s:r(.8,1.8), r:r(2,5)};
+}
+function vidaAmb(o, dt){
+  const k = vidaFit(o.amb, o.pic), W = o.amb.width, H = o.amb.height, cat = o.cat, cx = o.ax;
+  if(VIDA.cat !== cat || VIDA.parts.length !== (VIDA_N[cat] || 0)){ VIDA.cat = cat; VIDA.parts = []; for(let i = 0; i < (VIDA_N[cat] || 0); i++) VIDA.parts.push(vidaBorn(cat, true)); }
+  cx.clearRect(0, 0, W, H);
+  cx.globalCompositeOperation = cat === "t" || cat === "h" ? "source-over" : "lighter";
+  const P = VIDA.parts;
+  for(let i = 0; i < P.length; i++){
+    const p = P[i];
+    if(cat === "a" || cat === "s"){
+      p.y -= p.vy * dt; p.w += dt * 2.2;
+      const x = (p.x + Math.sin(p.w) * .02) * W, y = p.y * H, al = p.a * Math.min(1, p.y * 1.6), g = cx.createRadialGradient(x, y, 0, x, y, p.r * k * 4);
+      g.addColorStop(0, `rgba(${cat === "a" ? "255,190,90" : p.c},${al})`); g.addColorStop(1, "rgba(255,120,40,0)");
+      cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, p.r * k * 4, 0, 6.3); cx.fill();
+      if(p.y < -.05) P[i] = vidaBorn(cat);
+    }else if(cat === "t"){
+      p.x += p.vx * dt;
+      const x = p.x * W, y = p.y * H, rr = p.r * W, g = cx.createRadialGradient(x, y, 0, x, y, rr);
+      g.addColorStop(0, `rgba(200,190,215,${p.a})`); g.addColorStop(1, "rgba(200,190,215,0)");
+      cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, rr, 0, 6.3); cx.fill();
+      if(p.x > 1.35) P[i] = vidaBorn(cat);
+    }else if(cat === "c"){
+      p.y += p.vy * dt; p.x += p.vy * dt * .22;
+      cx.strokeStyle = `rgba(190,215,235,${p.a})`; cx.lineWidth = 1.2 * k; cx.beginPath(); cx.moveTo(p.x * W, p.y * H); cx.lineTo((p.x - p.l * .22) * W, (p.y - p.l) * H); cx.stroke();
+      if(p.y > 1.1) P[i] = vidaBorn(cat);
+    }else if(cat === "h"){
+      p.y += p.vy * dt; p.w += dt * p.s;
+      cx.save(); cx.translate((p.x + Math.sin(p.w) * .03) * W, p.y * H); cx.rotate(p.w); cx.fillStyle = p.c; cx.globalAlpha = .85;
+      cx.fillRect(-p.r * k, -p.r * k * .45, p.r * k * 2, p.r * k * .9); cx.restore();
+      if(p.y > 1.06) P[i] = vidaBorn(cat);
+    }else{
+      p.w += dt * p.s;
+      const tw = Math.max(0, Math.sin(p.w)), x = p.x * W, y = p.y * H, R = p.r * k * (.6 + tw);
+      cx.fillStyle = `rgba(255,240,190,${tw * .9})`; cx.beginPath();
+      cx.moveTo(x, y - R * 2); cx.quadraticCurveTo(x, y, x + R * 2, y); cx.quadraticCurveTo(x, y, x, y + R * 2); cx.quadraticCurveTo(x, y, x - R * 2, y); cx.quadraticCurveTo(x, y, x, y - R * 2); cx.fill();
+      if(tw === 0 && Math.random() < .02) P[i] = vidaBorn(cat);
+    }
+  }
+  cx.globalCompositeOperation = "source-over"; cx.globalAlpha = 1;
+  // Terror: de vez en cuando la luz falla
+  if(cat === "t"){
+    if(VIDA.flick <= 0 && Math.random() < dt * .22) VIDA.flick = .28;
+    if(VIDA.flick > 0){ VIDA.flick -= dt; cx.fillStyle = `rgba(4,2,8,${Math.sin(VIDA.flick * 60) > 0 ? .55 : .2})`; cx.fillRect(0, 0, W, H); }
+  }
+}
 function pjThumb(p){
   return `<span class="pj-thumb c-${p.cat}">${p.img ? `<img src="${pjSrc(p)}" alt="" loading="lazy" decoding="async">` : `<b>${esc(pjInitials(p.n))}</b>`}</span>`;
 }
@@ -3404,10 +3629,11 @@ VIEWS.pjduel = {
     const pct = Math.round(g.duels.length / (g.size - 1) * 100);
     return `<div class="pj-stage">
       <p class="pj-q">${esc(PJ_KIND[g.kind].q)}</p>
-      <section class="pj-duel">
+      <section class="pj-duel${g.kind === "p" ? " pelea" : ""}">
         <button class="pj-pick ${mine === 0 ? "mine" : ""}" data-act="pj-pick" data-side="0" aria-label="Elegir a ${esc(pa.n)}">${pjCardHTML(pa, {nota:true})}<span class="stamp" aria-hidden="true"></span></button>
         <div class="vs" aria-hidden="true">VS</div>
         <button class="pj-pick ${mine === 1 ? "mine" : ""}" data-act="pj-pick" data-side="1" aria-label="Elegir a ${esc(pb.n)}">${pjCardHTML(pb, {mirror:true, nota:true})}<span class="stamp" aria-hidden="true"></span></button>
+        <span class="pj-boom" aria-hidden="true"></span>
       </section>
     </div>
     <footer class="duel-bar pj-bar">
@@ -3422,6 +3648,7 @@ VIEWS.pjduel = {
   },
   mount(){
     const g = S.pjg; if(!g || !PJ.list) return;
+    vidaMount();
     if(g.sala){
       if(SALA.role !== "host" || SALA.code !== g.sala.code) salaStart("host", g.sala.code, {key:g.sala.key});
       if(!g.showRound) pjSendDuel();
@@ -3462,6 +3689,9 @@ function pjPick(side){
     els[1-side].querySelector(".stamp").textContent = PJ_KIND[g.kind].lose;
   }
   vibrate(18); sfx("pick");
+  // En «¿Quién ganaría una pelea?» el que gana embiste y el otro sale despedido (el CSS, con .pelea.golpe)
+  const pelea = g.kind === "p" && els.length === 2 && !reduceMotion();
+  if(pelea){ const d = els[0].closest(".pj-duel"); if(d) d.classList.add("golpe"); setTimeout(() => { if(S.pjg === g && S.view === "pjduel"){ sfx("golpe"); vibrate(45); } }, 300); }
   g.vtry = 0; clearInterval(resT);
   g.stack.push(JSON.stringify({round:g.round, next:g.next, idx:g.idx, n:g.duels.length, champion:g.champion}));
   if(g.stack.length > 25) g.stack.shift();
@@ -3471,7 +3701,7 @@ function pjPick(side){
     else { g.round = shuffle(g.next); g.next = []; g.idx = 0; g.showRound = true; }
   }
   pjSave(); pjPersist();
-  setTimeout(() => { S.busy = false; if(S.pjg !== g || S.view !== "pjduel") return; if(g.champion) go("pjchamp"); else render(); }, reduceMotion() ? 250 : 720);
+  setTimeout(() => { S.busy = false; if(S.pjg !== g || S.view !== "pjduel") return; if(g.champion) go("pjchamp"); else render(); }, reduceMotion() ? 250 : (pelea ? 1250 : 720));
 }
 function pjTap(side){
   const g = S.pjg; if(!g || S.busy || g.champion) return;
@@ -3564,7 +3794,7 @@ VIEWS.pjchamp = {
       <button class="link" data-act="pj-undo" style="margin:0 auto">Deshacer el último duelo</button>
     </section>`;
   },
-  mount(){ if(!S.pjg || !S.pjg.champion) return; pjVideoMount(); confetti(); sfx("win"); lsDel("mr.pjcur"); if(S.pjg.sala && SALA.role === "host") salaSend({t:"champ", id:S.pjg.champion}); }
+  mount(){ if(!S.pjg || !S.pjg.champion) return; pjVideoMount(); vidaMount(); confetti(); sfx("win"); lsDel("mr.pjcur"); if(S.pjg.sala && SALA.role === "host") salaSend({t:"champ", id:S.pjg.champion}); }
 };
 
 /* ---------- Clasificación de personajes ---------- */
@@ -3766,7 +3996,7 @@ function salaPjDuelHTML(st){
   if(!pa || !pb) return `<div class="cr-center"><p class="neon-hint">Actualiza la página</p></div>`;
   const mine = st.you ? st.you.vote : null, res = st.result;
   const btn = (p, c) => `<button class="pj-vote ${mine === c ? "on" : ""} ${res && res.w === p.id ? "won" : ""} ${res && res.w && res.w !== p.id ? "lost" : ""}" data-act="sala-vote" data-c="${c}" ${st.open && mine == null && !st.pclosed ? "" : "disabled"}>
-    <span class="pj-vote-card">${pjCardHTML(p, {mirror:c === 1})}${mine === c ? `<em class="pj-vote-tag">Tu voto</em>` : ""}${res && res.names ? `<span class="voters">${res.names[c].length ? res.names[c].map(esc).join(", ") : "Nadie"}</span>` : ""}</span></button>`;
+    <span class="pj-vote-card">${pjCardHTML(p, {mirror:c === 1, nota:true})}${mine === c ? `<em class="pj-vote-tag">Tu voto</em>` : ""}${res && res.names ? `<span class="voters">${res.names[c].length ? res.names[c].map(esc).join(", ") : "Nadie"}</span>` : ""}</span></button>`;
   const left = Math.max(0, st.players.length - st.nvotes);
   let status;
   if(st.open) status = mine == null ? "Toca tu elección. Solo tienes un voto" : (left === 1 ? "Votado. Falta 1 por votar" : `Votado. Faltan ${left} por votar`);
@@ -3895,6 +4125,7 @@ function sfx(kind){
   const a = audio(); if(!a) return;
   try{
     if(kind === "pick"){ noise(a, .09, .35, 900); beep(a, 95, .16, "sine", .35); beep(a, 1400, .03, "square", .05, .05); }
+    else if(kind === "golpe"){ noise(a, .14, .55, 700); beep(a, 62, .22, "sine", .5); beep(a, 180, .05, "square", .08); }
     else if(kind === "susto"){ noise(a, .5, .6, 3400); beep(a, 46, .8, "sawtooth", .42); beep(a, 1397, .4, "square", .1); beep(a, 1480, .4, "square", .1); beep(a, 2217, .3, "sawtooth", .06, .03); }
     else if(kind === "letter"){ beep(a, 2400, .015, "square", .04); beep(a, 118, .08, "sawtooth", .05); }
     else if(kind === "dice"){ beep(a, 1500 + Math.random()*500, .02, "square", .05); }
