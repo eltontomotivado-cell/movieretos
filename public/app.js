@@ -950,7 +950,7 @@ VIEWS.home = {
         ${shareBarHTML("home")}
       </div>
       ${suggestHTML()}
-      <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
+      <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/ranking">Ranking</a><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
       <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
       <p class="foot-note">Proyecto independiente, sin relación con los estudios. Las películas y los personajes son de sus titulares. <a href="/legal#derechos">Más</a></p>
       <p class="rewind">Rebobine antes de devolver</p>
@@ -3104,7 +3104,7 @@ function loadPjNotas(){
   if(PJ.notas) return;
   PJ.notas = {};
   const sc = document.createElement("script"); sc.src = "/pjnotas.js";
-  sc.onload = () => { PJ.notas = typeof PJ_NOTAS !== "undefined" && PJ_NOTAS && typeof PJ_NOTAS === "object" ? PJ_NOTAS : {}; if(S.view === "mbc") render(true); else if(S.view === "sala") salaRefresh(); };
+  sc.onload = () => { PJ.notas = typeof PJ_NOTAS !== "undefined" && PJ_NOTAS && typeof PJ_NOTAS === "object" ? PJ_NOTAS : {}; if(S.view === "mbc" || (S.view === "pjduel" && !S.busy)) render(true); else if(S.view === "sala") salaRefresh(); };
   sc.onerror = () => sc.remove();
   document.head.appendChild(sc);
 }
@@ -3159,7 +3159,7 @@ function pjCardHTML(p, o){
   const art = pjArt(p, o.mirror);
   const fit = pjNameFit(p.n), band = pjBando(p);
   return `<span class="pjc c-${p.cat}${fit.lines > 1 ? " n2" : ""}"><span class="pjc-pic">${art}<img class="pjc-mr" src="/logo/mr-letras.svg" alt="" aria-hidden="true" draggable="false"></span><span class="pjc-stk" aria-hidden="true"><small>Nº</small>${p.id.slice(2)}</span>
-    <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i>${p.act ? `<br><span class="pjc-a">${esc(pjActor(p))}</span>` : ""}</span></span></span>`;
+    <span class="pjc-plate">${band ? `<span class="pjc-tag t-${p.b}">${PJB_ICO[p.b]}${band}</span>` : ""}<b class="pjc-n" style="font-size:${fit.fs}cqw">${esc(p.n)}</b><span class="pjc-f">${esc(p.f)} <i>(${p.y})</i>${p.act ? `<br><span class="pjc-a">${esc(pjActor(p))}</span>` : ""}</span>${o.nota && pjNota(p.id) ? `<span class="pjc-nota">${esc(pjNota(p.id))}</span>` : ""}</span></span>`;
 }
 /* El campeón se enciende (prueba de retratos animados). Su carta aparece apagada y se enciende:
    · si tiene vídeo, con la luz del propio vídeo: la entrada (se enciende) se ve una vez y después vuelve al principio del
@@ -3405,13 +3405,13 @@ VIEWS.pjduel = {
     return `<div class="pj-stage">
       <p class="pj-q">${esc(PJ_KIND[g.kind].q)}</p>
       <section class="pj-duel">
-        <button class="pj-pick ${mine === 0 ? "mine" : ""}" data-act="pj-pick" data-side="0" aria-label="Elegir a ${esc(pa.n)}">${pjCardHTML(pa)}<span class="stamp" aria-hidden="true"></span></button>
+        <button class="pj-pick ${mine === 0 ? "mine" : ""}" data-act="pj-pick" data-side="0" aria-label="Elegir a ${esc(pa.n)}">${pjCardHTML(pa, {nota:true})}<span class="stamp" aria-hidden="true"></span></button>
         <div class="vs" aria-hidden="true">VS</div>
-        <button class="pj-pick ${mine === 1 ? "mine" : ""}" data-act="pj-pick" data-side="1" aria-label="Elegir a ${esc(pb.n)}">${pjCardHTML(pb, {mirror:true})}<span class="stamp" aria-hidden="true"></span></button>
+        <button class="pj-pick ${mine === 1 ? "mine" : ""}" data-act="pj-pick" data-side="1" aria-label="Elegir a ${esc(pb.n)}">${pjCardHTML(pb, {mirror:true, nota:true})}<span class="stamp" aria-hidden="true"></span></button>
       </section>
     </div>
     <footer class="duel-bar pj-bar">
-      ${g.sala ? pjVoteBarHTML(pjKey(g), "duel") : `<p class="neon-hint" style="font-size:16px">◀ Toca ${g.kind === "p" ? "al que gane" : "al que más te guste"} ▶</p>`}
+      ${g.sala ? pjVoteBarHTML(pjKey(g), "duel") : `<p class="neon-hint" style="font-size:16px"><span class="pj-arr" aria-hidden="true"></span> Toca ${g.kind === "p" ? "al que gane" : "al que más te guste"} <span class="pj-arr" aria-hidden="true"></span></p>`}
       <div class="duel-actions">
         <button class="pill-btn" data-act="pj-undo" ${g.stack.length ? "" : "disabled"}>${I.undo}Deshacer</button>
         <span class="duel-count">${g.duels.length}/${g.size-1}</span>

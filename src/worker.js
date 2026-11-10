@@ -5,6 +5,7 @@
 // contadores nunca se pisan aunque jueguen muchas personas a la vez.
 
 import { DurableObject } from "cloudflare:workers";
+import { rankingPage } from "./ranking.js";
 
 const FILM_RE = /^(az|am|ve|ro|in|nu|gr|es|im)(\d{3})$/; // series de la baraja + Infantil, Estrenos, Grandes, Cine español e Imprescindibles
 const SIZES = new Set([8, 16, 32, 64, 128, 256, 512]);
@@ -92,6 +93,10 @@ async function route(request, env, ctx) {
     // Vídeos de los retratos animados: los archivos estáticos de Cloudflare no atienden «Range» (piden un trozo y dan el
     // archivo entero) y Safari, en el iPhone, no reproduce un vídeo sin eso. Pasan por aquí para servir los trozos.
     if (url.pathname.startsWith("/pj/v/")) return rangeAsset(request, env, url);
+    // La clasificación como página (para buscadores y para compartir): la hace src/ranking.js con los datos del ranking
+    if (url.pathname === "/ranking" && (request.method === "GET" || request.method === "HEAD")) {
+      return rankingPage(request, env, ctx, url, env.RANKING.get(env.RANKING.idFromName("global")), LOCAL.has(url.hostname));
+    }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     // Otras webs no pueden mandar votos ni abrir salas desde el navegador de sus visitantes: los envíos tienen que venir de
     // esta misma web (cabecera Origin) y en JSON (con JSON el navegador pregunta antes a este servidor, que no le deja)
