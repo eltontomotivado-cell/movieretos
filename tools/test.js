@@ -205,6 +205,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(tail.status() === 206 && (await tail.body()).length === 10, "los vídeos no sirven el final por trozos");
   });
 
+  await step("Ranking: la clasificación como página (/ranking), para buscadores y para compartir", async () => {
+    // Va después de la partida rápida, así que ya hay duelos votados
+    const res = await fetch(BASE + "/ranking"), html = await res.text();
+    ok(res.status === 200 && /text\/html/.test(res.headers.get("content-type") || ""), "/ranking no responde con una página: " + res.status);
+    ok(/<h1>/.test(html) && /<link rel="canonical" href="[^"]*\/ranking">/.test(html), "a /ranking le falta el titular o la dirección canónica");
+    ok(!/<script(?![^>]*application\/ld\+json)/.test(html), "/ranking lleva scripts (tiene que ser HTML sin más)");
+    const ld = (html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1];
+    let list = null; try { list = JSON.parse(ld); } catch (e) {}
+    ok(list && list["@type"] === "ItemList" && Array.isArray(list.itemListElement), "los datos estructurados de /ranking no se leen");
+    ok(res.headers.get("content-security-policy"), "/ranking sale sin las cabeceras de seguridad");
+    const p = await mk("ranking");
+    await p.goto(BASE + "/ranking"); await wait(600);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "/ranking se sale de ancho en el móvil");
+    ok(await p.$('a.btn[href="/"]'), "/ranking no tiene el botón para ir a jugar");
+    // Con los duelos de la partida rápida, alguna película ya tiene 3 o más: sale en la lista con su ficha
+    const n = await p.$$eval('section[aria-labelledby="top"] ol .f', e => e.length);
+    ok(n === list.itemListElement.length, "la lista de /ranking no coincide con sus datos estructurados");
+    ok(n >= 1 && await p.$eval("ol .f h3", e => e.textContent.trim().length > 0), "/ranking no enseña ninguna película");
+    ok((await (await fetch(BASE + "/ranking", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status) !== 200, "/ranking acepta envíos");
+    // Y se llega desde el inicio
+    await p.goto(BASE + "/"); await wait(700);
+    ok(await p.$('.foot-links a[href="/ranking"]'), "el inicio no enlaza al ranking");
+  });
+
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
     const h = await mk("bt-anfitrion"), a = await mk("bt-ana");
     // Lo que recibe el móvil de Ana: el identificador de cada móvil solo lo ve la pantalla principal
@@ -297,6 +321,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < 12 && (await p.evaluate(() => document.body.dataset.view)) !== "pjchamp"; i++) {
       const go = await p.$('[data-act="pj-round-go"]'); if (go) { await go.click(); await wait(250); }
       actor = actor || await p.evaluate(() => [...document.querySelectorAll(".pj-pick .pjc-a")].map(e => e.textContent).find(t => /^Con \S/.test(t)) || "");
+      if (i === 0) {
+        // En el móvil el duelo son dos tiras a todo lo ancho, una encima de otra, con el retrato grande (antes, dos cartas
+        // juntas de 171 px que dejaban media pantalla vacía)
+        const t = await p.evaluate(() => [...document.querySelectorAll(".pj-pick")].map(e => { const r = e.getBoundingClientRect(), pic = e.querySelector(".pjc-pic").getBoundingClientRect(), pl = e.querySelector(".pjc-plate"); return { top: r.top, bottom: r.bottom, w: r.width, picW: pic.width, picH: pic.height, corta: pl.scrollHeight > pl.clientHeight + 1 }; }));
+        ok(t.length === 2 && t[1].top >= t[0].bottom, "en el móvil, las dos cartas del duelo no van una encima de otra");
+        ok(t.every(x => x.w > 300 && x.picW >= 120 && x.picH >= 180), "en el móvil, los retratos del duelo salen pequeños: " + JSON.stringify(t.map(x => [Math.round(x.picW), Math.round(x.picH)])));
+        ok(t.every(x => !x.corta), "en el duelo del móvil se corta el texto de una carta");
+      }
       const pick = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(950); }
     }
     ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
