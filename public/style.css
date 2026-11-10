@@ -137,6 +137,11 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:14px;font-weight:800;font-size:17px;letter-spacing:.02em;width:100%}
 .btn.primary{background:var(--neon-btn);color:var(--tinta);box-shadow:0 6px 24px #ff7a4555}
 .btn.secondary{background:var(--sala-3);border:1px solid var(--linea)}
+a.btn{text-decoration:none;color:inherit}
+.btn svg{width:20px;height:20px;flex:none}
+/* Reto: el recordatorio diario (un evento de calendario, /reto.ics) */
+.reto-ics{display:flex;flex-direction:column;gap:6px}
+.reto-ics .hint{text-align:center;text-wrap:balance}
 .btn.gold{background:var(--oro);color:#2a1a00}
 .btn[disabled]{opacity:.45}
 .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}

@@ -80,6 +80,43 @@ function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e)
 function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
 function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
 const reduceMotion = () => { try{ return matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){ return false; } };
+/* ---------- Uso anónimo (noviembre de 2026; el servidor, en src/uso.js) ----------
+   Para saber qué se juega y qué se rompe sin seguir a nadie: se cuentan sucesos sueltos («se ha empezado una batalla»,
+   «se ha terminado el reto», «ha saltado este error») y cada rato se mandan las sumas a /api/uso. No llevan ningún
+   identificador ni se guarda nada en el móvil: no se puede saber de quién son ni cuánta gente distinta hay.
+   Quien tiene activado «No rastrear» (o Global Privacy Control) no cuenta. Si el envío falla, se pierde y no pasa nada. */
+const USO = {buf:{}, err:[], t:0, nerr:0, salas:new Set(), off:(() => { try{ return navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true; }catch(e){ return false; } })()};
+function cuenta(k){
+  if(USO.off) return;
+  USO.buf[k] = (USO.buf[k] || 0) + 1;
+  clearTimeout(USO.t); USO.t = setTimeout(usoEnvia, 5000);
+}
+function cuentaErr(msg){ if(USO.off || USO.nerr >= 3) return; USO.nerr++; USO.err.push(String(msg || "Error").slice(0, 140)); cuenta("error"); }
+function usoEnvia(){
+  clearTimeout(USO.t);
+  if(!Object.keys(USO.buf).length) return;
+  const body = JSON.stringify({e:USO.buf, x:USO.err}); USO.buf = {}; USO.err = [];
+  try{ if(navigator.sendBeacon && navigator.sendBeacon("/api/uso", new Blob([body], {type:"application/json"}))) return; }catch(e){}
+  try{ fetch("/api/uso", {method:"POST", headers:{"content-type":"application/json"}, body, keepalive:true}).catch(() => {}); }catch(e){}
+}
+/* Las partidas que llegan al final se cuentan solas, mirando las máquinas de estado (vigilarEstados) */
+const USO_FIN = {batalla:["campeona", "batalla.fin"], personajes:["campeón", "pj.fin"], creativo:["end", "creativo.fin"], cartelera:["end", "cartelera.fin"], mbc:["end", "mbc.fin"]};
+function usoEstado(k, de, a){
+  const f = USO_FIN[k];
+  if(f){ if(a === f[0]) cuenta(f[1]); }
+  else if(k === "reto" && de === "jugando" && (a === "terminado" || a === "votado")) cuenta("reto.fin");   // el comienzo lo cuenta retoState
+}
+window.addEventListener("pagehide", usoEnvia);
+document.addEventListener("visibilitychange", () => { if(document.hidden) usoEnvia(); });
+window.addEventListener("error", e => { if(e && e.message) cuentaErr(e.message + (e.filename ? " · " + String(e.filename).replace(location.origin, "") + ":" + e.lineno : "")); });
+window.addEventListener("unhandledrejection", e => { const r = e && e.reason; cuentaErr("Promesa: " + ((r && r.message) || r)); });
+window.addEventListener("appinstalled", () => cuenta("instalar"));
+document.addEventListener("click", e => {
+  const t = e.target && e.target.closest ? e.target : null; if(!t) return;
+  const u = t.closest("[data-uso]"); if(u) cuenta(u.dataset.uso);
+  if(t.closest('.sh, [data-act="share"], [data-act="share-text"], [data-act="rt-share"], [data-act="pj-share"], [data-act="mbc-share"], [data-act="sala-share"]')) cuenta("compartir");
+}, true);
+cuenta("visita");
 function ago(ms){
   const s = Math.max(0, Math.round((Date.now()-ms)/1000));
   if(s < 60) return "hace un momento";
@@ -94,6 +131,7 @@ function minutes(size){ const m = Math.max(1, Math.round((size-1)*SECS_PER_DUEL/
 
 /* ================= Iconos ================= */
 const I = {
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.6 2.2H4.4L6 16z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
   mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/></svg>',
   flame:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 2c.7 3.4-1.3 5.3-3 7.2C8 11 7 12.8 7 15.1 7 18.4 9.3 21 12.2 21 15.2 21 17.5 18.6 17.5 15.4c0-2.4-1.1-4.4-2.7-6 .2 1.8-.4 3.2-1.6 3.8.6-3.9-.4-7.9-.6-11.2z"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -751,6 +789,7 @@ function vigilarEstados(por){
     EST.now[k] = s;
     if(prev === undefined) continue;
     EST.log.push({t:Date.now(), m:k, de:prev, a:s, por:por || S.view}); if(EST.log.length > 80) EST.log.shift();
+    usoEstado(k, prev, s);
     const ok = !!m.estados[s] && (m.libre || ((m.va && m.va[prev]) || []).includes(s));
     if(!ok){
       const msg = `${k}: ${prev} → ${s}`;
@@ -1040,6 +1079,7 @@ function startBattle(cfg){
   if(!cfg){ lsSet("mr.setup", Object.assign({}, su, {room:false})); }
   if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed, vt:0};
   S.game = g; saveCurrent();
+  cuenta("batalla.inicio");
   go("duel");
 }
 function saveCurrent(){ if(S.game) lsSet("mr.current", S.game); }
@@ -1535,6 +1575,7 @@ function crStart(){
   S.cr = {hi:ro.hi, players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
+  cuenta("creativo.inicio");
   go("cr");
 }
 /* Creativo en el móvil de cada uno: si quien representa tiene su móvil en la sala (y ha elegido su nombre), su carta, su dado y su pizarra van en su móvil */
@@ -1990,6 +2031,7 @@ function neStart(){
   S.ne = {players:names.map(n => ({n, c:0})), deck:mixDeck(poolFor(su)), rounds:su.rounds, round:1, speed:su.speed, phase:"ready", film:null, pos:0, pts:0, tn:0, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.nesetup", su);
+  cuenta("cartelera.inicio");
   go("ne");
 }
 /* Cartelera: las letras del título se encienden en orden mezclado y con temblor, como un tubo de neón que arranca.
@@ -2176,6 +2218,7 @@ function retoState(){
     const t = retoFor(day);
     r = {day, num:t.num, film:t.film, duel:t.duel, pos:0, lives:3, tries:[], done:false, won:false, pts:0, shown:0, vote:null};
     lsSet("mr.reto", r);
+    cuenta("reto.inicio");   // el reto de hoy se abre por primera vez en este móvil
   }
   return r;
 }
@@ -2420,6 +2463,8 @@ function retoDoneHTML(r){
       <div class="vote-list">${opt(0)}<span class="vote-vs">VS</span>${opt(1)}</div>
     </div>
     <p class="hint" style="text-align:center">Nuevo reto en ${retoNextIn()}, a medianoche.</p>
+    <div class="reto-ics"><a class="btn secondary" href="/reto.ics" data-uso="reto.recordar">${I.bell}Recuérdamelo cada día</a>
+      <p class="hint">Pone en tu calendario un aviso diario a las 21:00. No guarda ningún dato ni pide permisos; se quita borrando el evento.</p></div>
     <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn primary" data-act="bt-quick">Jugar una batalla</button></div>
   </section>`;
 }
@@ -2561,6 +2606,8 @@ function salaConnect(){
   };
 }
 function salaStart(role, code, extra){
+  // Cada sala cuenta una vez por visita (volver a conectar no es crear otra)
+  if(code && !USO.salas.has(role + code)){ USO.salas.add(role + code); cuenta(role === "host" ? "sala.crea" : "sala.entra"); }
   salaStop();
   Object.assign(SALA, {role, code, state:null, err:null, retry:0, autoWho:false}, extra || {});
   salaConnect();
@@ -3597,7 +3644,7 @@ function pjStart(){
   const g = {id:uid(), key:newKey(), at:Date.now(), kind:su.kind === "p" ? "p" : "g", cat:su.cat, size, round:pjDraw(pool, size), next:[], idx:0, duels:[], stack:[], champion:null, showRound:true};
   if(su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key};
   lsSet("mr.pjsetup", {kind:su.kind, cat:su.cat, size:su.size});
-  S.pjg = g; pjSave(); go("pjduel");
+  S.pjg = g; pjSave(); cuenta("pj.inicio"); go("pjduel");
 }
 function pjSave(){ if(S.pjg) lsSet("mr.pjcur", S.pjg); }
 function pjPersist(){
@@ -3864,7 +3911,7 @@ function mbcStart(){
   const m = {id:"m" + uid().slice(1), who:su.who, cat:su.cat, rounds, deck, r:0, trio:deck.slice(0, 3), pick:{}, phase:"pick", hist:[]};
   if(su.room && SALA.role === "host" && SALA.code) m.sala = {code:SALA.code, key:SALA.key};
   lsSet("mr.mbcsetup", {who:su.who, cat:su.cat, rounds:su.rounds});
-  S.mbc = m; go("mbc");
+  S.mbc = m; cuenta("mbc.inicio"); go("mbc");
 }
 const mbcKey = m => m.id + "x" + m.r;
 const mbcVec = (trio, pick) => ["k", "b", "c"].map(r => trio.find(id => pick[id] === r));

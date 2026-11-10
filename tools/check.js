@@ -17,7 +17,7 @@ const errors = [], warns = [];
 const fail = m => errors.push(m), warn = m => warns.push(m);
 
 // 1. Que el código se pueda leer (un error de sintaxis deja la web en blanco)
-for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/reparar.js", "public/arranque.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "public/paletas.js", "public/cinta-vhs.js", "src/worker.js", "src/ranking.js", "tools/paletas.js", "tools/reto.js", "tools/add_series.js"]) {
+for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/reparar.js", "public/arranque.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "public/paletas.js", "public/cinta-vhs.js", "src/worker.js", "src/ranking.js", "src/uso.js", "tools/paletas.js", "tools/reto.js", "tools/add_series.js"]) {
   if (!fs.existsSync(path.join(ROOT, f))) continue;
   try { execFileSync(process.execPath, ["--check", path.join(ROOT, f)], { stdio: "pipe" }); }
   catch (e) { fail(`${f}: error de sintaxis\n    ${String(e.stderr || e.message).split("\n").slice(0, 4).join("\n    ")}`); }
