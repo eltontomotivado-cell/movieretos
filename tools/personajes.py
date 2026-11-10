@@ -46,10 +46,6 @@ SHOW = {
 # uno nuevo. Al rehacerlo, quita su id de aquí. tools/check.js falla si alguno de estos tiene retrato publicado.
 RETENIDOS = {
     "pa145": "lleva la serpiente de una escena concreta de la película",
-    "pi225": "sangre en el delantal (es Infantil)",
-    "pt004": "sangre en el cuchillo",
-    "pt005": "sangre en el cuchillo y el delantal",
-    "pt006": "sangre y las espirales de las mejillas de Billy, el muñeco de Saw",
     "pt016": "es el Drácula de 1992 (sombrero de copa y gafas redondas), no el de 1931",
 }
 # Nunca en Matar, besar o casar, aunque el Excel diga «Sí»: menores de edad y personajes de instituto (regla de Diego:
