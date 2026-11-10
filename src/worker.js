@@ -6,6 +6,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { rankingPage } from "./ranking.js";
+import { usoLimpia, usoSuma, usoPage } from "./uso.js";
 
 const FILM_RE = /^(az|am|ve|ro|in|nu|gr|es|im)(\d{3})$/; // series de la baraja + Infantil, Estrenos, Grandes, Cine español e Imprescindibles
 const SIZES = new Set([8, 16, 32, 64, 128, 256, 512]);
@@ -53,6 +54,8 @@ function madridDay(offsetDays = 0) {
 const CANON = "movieretos.com";
 const ALIASES = new Set(["www.movieretos.com", "moviereto.com", "www.moviereto.com"]);
 const LOCAL = new Set(["localhost", "127.0.0.1"]);
+// Resumen (SHA-256) de la clave con la que Diego abre /uso. La clave no está en el código.
+const USO_HASH = "6ef5c9da39638a196cf5f0e5011353627e43e8b80749b2b3a02cbf42a0a21267";
 
 // Cabeceras de seguridad. Las mismas están en public/_headers para los archivos
 // que Cloudflare sirve sin pasar por aquí: si cambias una, cambia la otra.
@@ -96,6 +99,16 @@ async function route(request, env, ctx) {
     // La clasificación como página (para buscadores y para compartir): la hace src/ranking.js con los datos del ranking
     if (url.pathname === "/ranking" && (request.method === "GET" || request.method === "HEAD")) {
       return rankingPage(request, env, ctx, url, env.RANKING.get(env.RANKING.idFromName("global")), LOCAL.has(url.hostname));
+    }
+    // Los recuentos de uso (src/uso.js), solo con la clave de Diego (aquí está su resumen, no la clave). Sin ella, como si
+    // la página no existiera.
+    if (url.pathname === "/uso" && request.method === "GET") {
+      const clave = url.searchParams.get("clave") || "";
+      const vale = (LOCAL.has(url.hostname) && clave === "local") || (clave.length >= 16 && clave.length <= 64 && (await sha256(clave)) === USO_HASH);
+      if (!vale) return env.ASSETS.fetch(new Request(url.origin + "/pagina-que-no-existe", { method: "GET" }));
+      const r = await env.RANKING.get(env.RANKING.idFromName("global")).fetch("https://do/uso");
+      const d = await r.json();
+      return new Response(usoPage(d.dias || [], d.hoy), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
     }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     // Otras webs no pueden mandar votos ni abrir salas desde el navegador de sus visitantes: los envíos tienen que venir de
@@ -150,6 +163,12 @@ async function route(request, env, ctx) {
       const out = new Response(res.body, res);
       if (res.ok) { out.headers.set("cache-control", "public, max-age=20"); ctx.waitUntil(cache.put(key, out.clone())); }
       return out;
+    }
+    if (request.method === "POST" && url.pathname === "/api/uso") {
+      const body = await readBody(request, 2048);
+      if (body === null) return json({ error: "Demasiado grande" }, 413);
+      const ipHash = await sha256(ipKey(request.headers.get("cf-connecting-ip")) + "|movieretos");
+      return stub.fetch("https://do/uso", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
     }
     if (request.method === "POST" && url.pathname === "/api/reto") {
       const body = await readBody(request, 1024);
@@ -312,7 +331,10 @@ export class RankingStore extends DurableObject {
       CREATE TABLE IF NOT EXISTS pj_stats (kind TEXT NOT NULL, id TEXT NOT NULL, elo REAL, w INTEGER, l INTEGER, titles INTEGER, PRIMARY KEY (kind, id));
       CREATE TABLE IF NOT EXISTS pj_mbc (id TEXT PRIMARY KEY, k INTEGER NOT NULL, b INTEGER NOT NULL, c INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pj_mbc_rid (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS uso (day TEXT PRIMARY KEY, datos TEXT NOT NULL);
     `);
+    // Recuentos de uso: los de hoy van en memoria y se guardan como mucho cada 20 s, en una sola fila por día
+    this.uso = null; this.usoSucio = false; this.usoHits = new Map();
     this.pjs = { g: new Map(), p: new Map() };
     for (const r of this.sql.exec("SELECT kind, id, elo, w, l, titles FROM pj_stats")) if (this.pjs[r.kind]) this.pjs[r.kind].set(r.id, { id: r.id, elo: r.elo, w: r.w, l: r.l, titles: r.titles });
     this.pjm = new Map();
@@ -392,6 +414,51 @@ export class RankingStore extends DurableObject {
     this.retoIp.set(k, n);
     return n > 20;
   }
+  /* ----- Uso anónimo (src/uso.js): una fila por día con los totales ----- */
+  usoHoy() {
+    const day = madridDay(0);
+    if (this.uso && this.uso.day === day) return this.uso;
+    this.usoGuarda();   // al cambiar de día, lo de ayer se guarda antes de empezar el nuevo
+    let d = { c: {}, e: {} };
+    const row = [...this.sql.exec("SELECT datos FROM uso WHERE day = ?", day)][0];
+    if (row) { try { const j = JSON.parse(row.datos); if (j && typeof j === "object") d = { c: j.c || {}, e: j.e || {} }; } catch {} }
+    this.uso = { day, c: d.c, e: d.e };
+    return this.uso;
+  }
+  usoGuarda() {
+    if (!this.uso || !this.usoSucio) return;
+    this.sql.exec("INSERT INTO uso (day, datos) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET datos = excluded.datos", this.uso.day, JSON.stringify({ c: this.uso.c, e: this.uso.e }));
+    this.usoSucio = false;
+  }
+  async postUso(request) {
+    // Límite aparte del de los votos (30 avisos por minuto y conexión): contar el uso no puede dejar a nadie sin votar
+    const ip = request.headers.get("x-ip") || "0", now = Date.now();
+    const list = (this.usoHits.get(ip) || []).filter(t => now - t < 60000); list.push(now); this.usoHits.set(ip, list);
+    if (this.usoHits.size > 3000) for (const [k, v] of this.usoHits) if (!v.length || now - v[v.length - 1] > 60000) this.usoHits.delete(k);
+    if (list.length > 30) return json({ error: "Demasiadas peticiones seguidas" }, 429);
+    let b;
+    try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    const limpio = usoLimpia(b);
+    if (!Object.keys(limpio.e).length && !limpio.x.length) return json({ ok: true });
+    usoSuma(this.usoHoy(), limpio);
+    if (!this.usoSucio) {
+      this.usoSucio = true;
+      // Se guarda dentro de 20 s (antes de que el objeto pueda dormirse y perder lo que tiene en memoria)
+      try { if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(now + 20000); } catch { this.usoGuarda(); }
+    }
+    return json({ ok: true });
+  }
+  async alarm() { this.usoGuarda(); }
+  getUso() {
+    const hoy = this.usoHoy(); this.usoGuarda();
+    const dias = [];
+    for (const r of this.sql.exec("SELECT day, datos FROM uso ORDER BY day DESC LIMIT 40")) {
+      try { const j = JSON.parse(r.datos); dias.push({ day: r.day, c: j.c || {}, e: j.e || {} }); } catch {}
+    }
+    if (!dias.some(d => d.day === hoy.day)) dias.unshift({ day: hoy.day, c: hoy.c, e: hoy.e });
+    return json({ hoy: hoy.day, dias });
+  }
+
   rateLimited(ip) {
     const now = Date.now();
     const list = (this.hits.get(ip) || []).filter(t => now - t < 60000);
@@ -404,6 +471,8 @@ export class RankingStore extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     this.rollDay();
+    if (url.pathname === "/uso" && request.method === "POST") return this.postUso(request);
+    if (url.pathname === "/uso") return this.getUso();
     if (url.pathname === "/ranking") return this.getRanking();
     if (url.pathname === "/film") return this.getFilm(url.searchParams.get("id"));
     if (url.pathname === "/torneo") return this.postTorneo(request);

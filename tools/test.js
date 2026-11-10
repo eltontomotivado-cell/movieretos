@@ -186,6 +186,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.evaluate(() => window.movieRetos.estado().maquinas.batalla) === "campeona", "movieRetos.estado() no dice que la batalla ha terminado");
     ok(await p.evaluate(() => document.body.dataset.fase) === "campeona", "<body data-fase> no dice «campeona»");
     ok(await p.$(".champ-card .cvhs"), "la campeona sale sin su cinta");
+    // Uso anónimo: la visita, la batalla empezada y la terminada llegan a los recuentos (sin identificar a nadie) y se ven
+    // en /uso, que solo abre con clave
+    await p.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await wait(700);
+    const uso = await (await fetch(BASE + "/uso?clave=local")).text();
+    const hoyDe = k => +(((uso.match(new RegExp('<th scope="row">' + k + '</th><td>([0-9.]+)</td>')) || [])[1] || "0").replace(/\./g, ""));
+    ok(hoyDe("Veces que se abre la web") >= 1 && hoyDe("Batallas empezadas") >= 1 && hoyDe("Batallas terminadas") >= 1, "los recuentos de uso no apuntan la visita o la batalla");
+    ok((await fetch(BASE + "/uso")).status === 404 && (await fetch(BASE + "/uso?clave=noeslaclavedeverdad123")).status === 404, "/uso abre sin la clave");
+    const raro = await fetch(BASE + "/api/uso", { method: "POST", headers: { "content-type": "application/json", Origin: BASE }, body: JSON.stringify({ e: { "clave.inventada": 5 }, x: ["https://otra.web/ruta?secreto=1"] }) });
+    ok(raro.ok && !(await (await fetch(BASE + "/uso?clave=local")).text()).includes("inventada"), "los recuentos de uso aceptan claves que no existen");
     // La imagen para compartir se dibuja en un canvas con la misma cinta
     await p.click('[data-act="share"]'); await wait(1800);
     ok((await p.$eval("#layer img", e => e.src).catch(() => "")).startsWith("data:image/png"), "no se genera la imagen de la campeona");
@@ -305,6 +314,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const p = await mk("reto");
     await p.goto(BASE + "/?reto"); await wait(1200);
     ok(await p.$('[data-act="rt-letter"], [data-act="rt-vote"], .reto-done, #rt-in'), "no sale el reto");
+    // Al terminar (aquí, rindiéndose), el recordatorio diario: un evento de calendario, sin permisos ni datos
+    for (let i = 0; i < 90 && !(await p.$(".reto-ics")); i++) {
+      const fuera = await p.$('#layer [data-act="rt-giveup"]'); if (fuera) { await fuera.click(); await wait(500); continue; }
+      const letra = await p.$('[data-act="rt-letter"]'); if (letra) { await letra.click(); await wait(120); } else await wait(200);
+    }
+    ok(await p.$('.reto-ics a[href="/reto.ics"]'), "al terminar el reto no sale «Recuérdamelo cada día»");
+    const ics = await fetch(BASE + "/reto.ics"), cal = await ics.text();
+    ok(/text\/calendar/.test(ics.headers.get("content-type") || "") && /RRULE:FREQ=DAILY/.test(cal) && /BEGIN:VALARM/.test(cal) && !/[^\r]\n/.test(cal), "/reto.ics no es un evento diario de calendario bien hecho");
   });
 
   await step("Personajes: batalla de 8 y una ronda de Matar, besar o casar", async () => {

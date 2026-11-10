@@ -10,7 +10,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/", "/pj/v/*", "/ranking"]
+    "run_worker_first": ["/api/*", "/", "/pj/v/*", "/ranking", "/uso"]
   },
   "durable_objects": {
     "bindings": [
