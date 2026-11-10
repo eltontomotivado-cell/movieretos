@@ -77,7 +77,8 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .panel{border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea);padding:16px}
 .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
 .panel-head h2{font-family:var(--f-display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.03em}
-.link{color:var(--neon);font-weight:700;font-size:14px}
+.link{position:relative;color:var(--neon);font-weight:700;font-size:14px}
+.link::after{content:"";position:absolute;inset:-12px -6px}
 .empty{color:var(--texto-2);font-size:14px;text-wrap:pretty}
 .status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--texto-2);letter-spacing:.02em}
 .status i{width:8px;height:8px;border-radius:50%;background:var(--texto-3);display:block}
@@ -100,8 +101,8 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .btn.suggest-cp{flex:none;width:auto;min-height:44px;padding:0 14px;font-size:15px}
 .suggest-line{text-align:center;font-size:14px;color:var(--texto-2);text-wrap:balance;margin:2px 0 4px}
 .foot-links{display:flex;justify-content:center;gap:18px;padding-top:4px}
-.foot-links{flex-wrap:wrap;column-gap:16px;row-gap:6px}
-.foot-links button,.foot-links a{color:var(--texto-2);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.foot-links{flex-wrap:wrap;column-gap:16px;row-gap:0}
+.foot-links button,.foot-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--texto-2);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .foot-note{text-align:center;font-size:13px;color:var(--texto-3);margin-top:-6px;text-wrap:balance}
 .foot-note a,.pj-note a{color:var(--texto-2);text-decoration:underline;text-underline-offset:2px}
 
@@ -692,7 +693,9 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .btn.quick .osd-ico{font-family:var(--f-osd);font-size:26px;line-height:1}
 .play-sub{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--texto-2)}
 .seg-mini{display:inline-flex;padding:3px;border-radius:999px;background:var(--sala-2);border:1px solid var(--linea)}
-.seg-mini button{min-height:38px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;color:var(--texto-2)}
+.seg-mini button{position:relative;min-height:38px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;color:var(--texto-2)}
+/* Zona táctil de 44 px o más sin cambiar el tamaño que se ve */
+.seg-mini button::after{content:"";position:absolute;inset:-4px 0}
 .seg-mini button[aria-pressed="true"]{background:var(--texto);color:var(--sala)}
 .seg-mini button[data-v="fam"][aria-pressed="true"]{background:var(--naranja);color:#2a1300}
 .sec{font-family:var(--f-ui);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--texto-2);margin-bottom:10px}
@@ -1134,6 +1137,13 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
    por el error exacto si a los 7 s no ha arrancado). Así nunca hay una pantalla vacía sin explicación. */
 .boot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh;padding:24px 8px;text-align:center}
 .boot-msg{font-family:var(--f-display);font-weight:800;font-size:28px;line-height:1;text-transform:uppercase;animation:boot-pulse 1.6s ease-in-out infinite alternate}
+/* Arranque con cara de portada: el logo y la frase salen con el HTML, antes de que llegue el juego (en un móvil medio
+   con 4G lenta eran casi 2 s de «Cargando…» a oscuras). Mismo logo y mismo sitio que en el inicio. */
+.boot-home{justify-content:flex-start;min-height:0;padding-top:calc(18px + env(safe-area-inset-top))}
+.boot-logo{margin:0;line-height:0}
+.boot-logo img{display:block;width:min(330px,82vw);height:auto}
+.boot-tag{max-width:32ch;margin:6px 0 10px;font-size:16px;line-height:1.4;color:var(--texto-2);text-wrap:balance}
+.boot-home .boot-msg{font-size:18px;letter-spacing:.06em;color:var(--texto-3)}
 .boot-sub{max-width:34ch;font-size:15px;color:var(--texto-2)}
 .boot-late{font-size:15px;color:var(--texto-2);opacity:0;animation:boot-late .4s 6s forwards}
 .boot-late a,.boot-link{color:var(--neon);font-weight:700}
