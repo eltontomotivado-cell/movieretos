@@ -100,7 +100,7 @@ const PJ_NOTAS = {
 "pc129":"Taxista de noche en Nueva York que no consigue dormir. ¿Hablas conmigo?",
 "pc130":"El colega más peligroso de Edimburgo. Bebe, fuma y pega primero; pregunta después.",
 "pc131":"Jabonero rebelde de abrigo de pelo y cero filtro. Del club de la lucha, mejor no hablar.",
-"pc132":"Hombre de camisa blanca y corbata que se queda atascado en un atasco. Hoy no va a trabajar.",
+"pc132":"Hombre de camisa blanca y corbata que se queda atrapado en un atasco. Hoy no va a trabajar.",
 "pc133":"Sicario de traje negro y pelo engominado con debilidad por el twist. Muy tranquilo, hasta que deja de estarlo.",
 "ph001":"Detective de mascotas con tupé, camisa hawaiana y una forma muy suya de hablar.",
 "ph002":"Policía de Detroit, listo y bocazas, suelto por Beverly Hills.",

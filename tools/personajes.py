@@ -48,6 +48,14 @@ RETENIDOS = {
     "pa145": "lleva la serpiente de una escena concreta de la película",
     "pt016": "es el Drácula de 1992 (sombrero de copa y gafas redondas), no el de 1931",
 }
+# Nunca en Matar, besar o casar, aunque el Excel diga «Sí»: menores de edad y personajes de instituto (regla de Diego:
+# ni infantiles ni menores ni adolescentes; Regina George, Carrie o Kick-Ass ya están fuera por lo mismo). Lo correcto es
+# poner «No» en el Excel; esta lista es la red por si se escapa. tools/check.js falla si alguno sale en el juego.
+SIN_MBC = {
+    "ph041": "Marty McFly tiene 17 años",
+    "ph042": "Danny Zuko es alumno de instituto",
+    "ph043": "Sandy es alumna de instituto",
+}
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
 NOTO = {"Alta": 3, "Media": 2, "Baja": 1}
@@ -135,7 +143,7 @@ def main():
         n, sub = split_name(pid, str(g("Personaje") or ""), spoiler)
         img = retrato(pid)
         out.append([pid, n, sub, str(g("Película") or ""), int(g("Año") or 0), BANDO.get(str(g("Bando") or ""), "r"),
-                    SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" else 0,
+                    SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" and pid not in SIN_MBC else 0,
                     img, 1 if str(g("Arranque") or "") == "Sí" else 0, NOTO.get(str(g("Notoriedad") or ""), 2)])
     out.sort(key=lambda x: x[0])
     # El bloque de actores se escribe a mano en personajes.js: se copia tal cual

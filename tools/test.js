@@ -70,7 +70,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const p = await mk("sin-arrancar");
     await p.route("**/app.js", r => r.abort());
     await p.goto(BASE + "/"); await wait(1000);
-    ok(/cargando movieretos/i.test(await text(p, "#view")), "no sale «Cargando movieRetos…»");
+    // Mientras llega el juego, la portada de arranque ya tiene cara de portada: el logo en su sitio, la frase y «Cargando…»
+    ok(/cargando/i.test(await text(p, "#view")), "no sale «Cargando…»");
+    ok(await p.evaluate(() => { const i = document.querySelector("#view .boot-logo img"); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 200; }), "la portada de arranque no enseña el logo");
+    ok(/juego de películas/i.test(await text(p, "#view")), "la portada de arranque no dice qué es movieRetos");
     await wait(7500);
     ok(/no ha terminado de cargar/i.test(await text(p, "#view")), "no sale el aviso");
     ok(await p.$('#view a[href="/reparar"]'), "no sale el enlace a /reparar");
@@ -313,6 +316,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.click('[data-act="mbc-rounds"][data-v="5"]'); await p.click('[data-act="mbc-start"]'); await wait(700);
     const ids = await p.$$eval(".mbc-role.r-k", e => e.map(x => x.dataset.id));
     ok(await p.$$eval(".mbc-a", e => e.some(x => /^Con \S/.test(x.textContent))), "Matar, besar o casar no dice quién interpreta a cada uno");
+    // Ni menores ni personajes de instituto: los de SIN_MBC (tools/personajes.py) no pueden salir nunca
+    const sinMbc = (fsm.readFileSync(pathm.join(__dirname, "personajes.py"), "utf8").match(/^SIN_MBC = \{([\s\S]*?)^\}/m) || [, ""])[1].match(/p[sacthi]\d{3}/g) || [];
+    ok(sinMbc.length >= 3, "no se ha podido leer SIN_MBC de tools/personajes.py");
+    ok(!ids.some(id => sinMbc.includes(id)), "en Matar, besar o casar sale un menor o un personaje de instituto");
     await p.click(`.mbc-role.r-k[data-id="${ids[0]}"]`); await p.click(`.mbc-role.r-b[data-id="${ids[1]}"]`);
     await p.click('[data-act="mbc-ok"]'); await wait(800);
     ok(await p.$('[data-act="mbc-next"]'), "no se ve el resultado de la ronda");
