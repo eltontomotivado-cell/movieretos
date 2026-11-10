@@ -328,6 +328,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         ok(t.length === 2 && t[1].top >= t[0].bottom, "en el móvil, las dos cartas del duelo no van una encima de otra");
         ok(t.every(x => x.w > 300 && x.picW >= 120 && x.picH >= 180), "en el móvil, los retratos del duelo salen pequeños: " + JSON.stringify(t.map(x => [Math.round(x.picW), Math.round(x.picH)])));
         ok(t.every(x => !x.corta), "en el duelo del móvil se corta el texto de una carta");
+        // Cromos con vida: con WebGL, cada retrato lleva encima su lienzo, que respira; sin WebGL, queda el retrato de siempre
+        const webgl = await p.evaluate(() => !!document.createElement("canvas").getContext("webgl"));
+        const retratos = await p.$$eval(".pj-duel img.pjc-img", e => e.length);
+        if (webgl && retratos) {
+          await p.waitForSelector(".pj-duel .pjc-gl.on", { timeout: 4000 }).catch(() => {});
+          ok((await p.$$eval(".pj-duel .pjc-gl.on", e => e.length)) === retratos, "los retratos del duelo no cobran vida (falta su lienzo)");
+        }
+        ok(await p.$$eval(".pj-duel img.pjc-img", e => e.every(x => x.complete && x.naturalWidth > 0)), "con el lienzo, el retrato de siempre ya no está debajo");
       }
       const pick = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(950); }
     }
@@ -344,6 +352,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.waitForFunction(() => { const v = document.querySelector(".pj-champ-card .pjc-vid"); return v && v.dataset.gesto; }, null, { timeout: 5000 }).catch(() => {});
     ok(await p.evaluate(() => (document.querySelector(".pj-champ-card .pjc-vid") || {}).dataset?.gesto) === "saltado", "en una batalla que no es de Terror, el susto no se salta");
     await p.click('[data-act="pj-back"]'); await wait(400);
+    // «¿Quién ganaría una pelea?»: al elegir, el que gana embiste y el otro sale despedido
+    await p.click('[data-act="pj-setup"][data-k="p"]'); await wait(400);
+    await p.click('[data-act="pj-size"][data-v="8"]'); await p.click('[data-act="pj-start"]'); await wait(700);
+    { const go = await p.$('[data-act="pj-round-go"]'); if (go) { await go.click(); await wait(300); } }
+    ok(await p.$(".pj-duel.pelea"), "el duelo de pelea no lleva su clase");
+    await p.click('[data-act="pj-pick"][data-side="0"]'); await wait(200);
+    ok(await p.evaluate(() => { const d = document.querySelector(".pj-duel"), w = document.querySelector(".pj-pick.win"), l = document.querySelector(".pj-pick.lose"); return !!d && d.classList.contains("golpe") && !!w && !!l && getComputedStyle(w).animationName === "pj-atk" && getComputedStyle(l).animationName === "pj-hit"; }), "en la pelea, el que gana no embiste o el otro no sale despedido");
+    await wait(1400);
+    ok((await p.evaluate(() => window.movieRetos.estado().maquinas.personajes)) === "duelo", "tras la pelea, el duelo siguiente no llega");
+    await p.click('[data-act="pj-quit"]'); await wait(300);
+    await p.click('#layer [data-act="pj-leave"]'); await wait(500);
+    ok((await p.evaluate(() => document.body.dataset.view)) === "pj", "al salir de la pelea no se vuelve a Personajes");
     await p.click('[data-act="go"][data-to="mbcsetup"]'); await wait(400);
     await p.click('[data-act="mbc-rounds"][data-v="5"]'); await p.click('[data-act="mbc-start"]'); await wait(700);
     const ids = await p.$$eval(".mbc-role.r-k", e => e.map(x => x.dataset.id));

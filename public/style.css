@@ -919,10 +919,19 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
    sin vídeo, con un parpadeo de tubo sobre el retrato. El vídeo empieza a oscuras, así que entra sin fundido. */
 .pjc-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;opacity:0;pointer-events:none}
 .pjc-vid.on{opacity:1}
-.pjc-pic.apagado .pjc-img,.pjc-pic.apagado .pjc-fb{filter:brightness(.1)}
-.pjc-pic.enciende .pjc-img,.pjc-pic.enciende .pjc-fb{animation:pj-enciende 1.3s ease-out both}
+.pjc-pic.apagado .pjc-img,.pjc-pic.apagado .pjc-fb,.pjc-pic.apagado .pjc-gl{filter:brightness(.1)}
+.pjc-pic.enciende .pjc-img,.pjc-pic.enciende .pjc-fb,.pjc-pic.enciende .pjc-gl{animation:pj-enciende 1.3s ease-out both}
 @keyframes pj-enciende{0%{filter:brightness(.1)}22%{filter:brightness(1.3)}30%{filter:brightness(.55)}42%{filter:brightness(1.12)}58%{filter:brightness(.88)}100%{filter:brightness(1)}}
 @media (prefers-reduced-motion:reduce){.pjc-pic.apagado .pjc-img,.pjc-pic.apagado .pjc-fb{filter:none}.pjc-pic.enciende .pjc-img,.pjc-pic.enciende .pjc-fb{animation:none}}
+/* Cromos con vida (vidaMount en app.js): el retrato de siempre sigue debajo; encima, su lienzo, que respira y tiene fondo.
+   En el campeón, además, el ambiente de su categoría y el brillo tornasolado de los cromos especiales. */
+.pjc-gl,.pjc-amb,.pjc-glare{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.pjc-gl{opacity:0}
+.pjc-gl.on{opacity:1}
+.pjc-gl.mirror{transform:scaleX(-1)}
+.pjc-glare{background:linear-gradient(115deg,transparent 36%,#ffffff4d 47%,#ffd9a02e 53%,transparent 64%),repeating-linear-gradient(105deg,#ff5fa226 0%,#ffd16626 10%,#5ff2c226 20%,#6aa8ff26 30%,#c77dff26 40%,#ff5fa226 50%);background-size:260% 260%,320% 320%;background-position:var(--gx,50%) var(--gy,50%),var(--hx,50%) 50%;mix-blend-mode:screen}
+.pj-champ-card{perspective:900px}
+.pj-champ-card .pjc{will-change:transform}
 /* Sello «mR» en la esquina del retrato, como la marca de los cromos de verdad */
 .pjc-mr{position:absolute;z-index:1;right:3.2cqw;bottom:3.4cqw;width:17cqw;height:auto;opacity:.92;filter:drop-shadow(0 .4cqw .8cqw #000c);pointer-events:none;user-select:none}
 .pjc-fb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;background:radial-gradient(90% 70% at 30% 20%,#4a1d30 0%,transparent 70%),repeating-linear-gradient(135deg,#2a1320 0 12cqw,#231019 12cqw 24cqw)}
@@ -982,6 +991,23 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .pj-pick.lose{filter:grayscale(1) brightness(.5);transform:scale(.95)}
 .pj-pick .stamp{background:#12080fcc;white-space:nowrap}
 .pj-duel .vs{top:42%}
+/* «¿Quién ganaría una pelea?»: el que gana embiste y el otro sale despedido. Hacia dónde, lo dicen --ax y --ay: de lado
+   cuando las cartas van juntas y de arriba abajo en las tiras del móvil. Con «reducir movimiento» no hay nada de esto. */
+.pj-pick{--ax:1;--ay:0;--ar:-1}
+.pj-pick:last-of-type{--ax:-1;--ar:1}
+.pj-boom{position:absolute;left:50%;top:42%;width:170px;height:170px;margin:-85px;border-radius:50%;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff 0%,#ffd166 22%,#ff7a45 42%,transparent 68%)}
+.pj-duel.pelea.golpe{animation:pj-shake .42s .3s both}
+.pj-duel.pelea.golpe .pj-boom{animation:pj-boom .5s .3s ease-out both}
+.pj-duel.pelea.golpe .vs{opacity:0;transition:opacity .15s}
+.pj-duel.pelea .pj-pick.win{z-index:6;animation:pj-atk .85s cubic-bezier(.3,.9,.3,1) both}
+.pj-duel.pelea .pj-pick.lose{animation:pj-hit .9s .3s cubic-bezier(.2,.8,.3,1) both}
+.pj-duel.pelea .pj-pick.win .stamp{transition-delay:.55s}
+.pj-duel.pelea .pj-pick.lose .stamp{transition-delay:.8s}
+@keyframes pj-atk{0%{transform:none}22%{transform:translate(calc(var(--ax) * -8%),calc(var(--ay) * -6%)) rotate(calc(var(--ar) * 4deg))}40%{transform:translate(calc(var(--ax) * 46%),calc(var(--ay) * 34%)) rotate(calc(var(--ar) * -6deg)) scale(1.06)}100%{transform:none}}
+@keyframes pj-hit{0%{transform:none;filter:none}18%{transform:translate(calc(var(--ax) * -20%),calc(var(--ay) * -14%)) rotate(calc(var(--ar) * 12deg))}100%{transform:translate(calc(var(--ax) * -5%),calc(var(--ay) * -4%)) rotate(calc(var(--ar) * 6deg)) scale(.94);filter:grayscale(1) brightness(.5)}}
+@keyframes pj-boom{0%{opacity:0;transform:scale(.2)}25%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+@keyframes pj-shake{0%,100%{transform:none}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+@media (prefers-reduced-motion:reduce){ .pj-duel.pelea.golpe,.pj-duel.pelea .pj-pick.win,.pj-duel.pelea .pj-pick.lose,.pj-duel.pelea.golpe .pj-boom{animation:none} .pj-duel.pelea .pj-pick .stamp{transition-delay:0s} }
 /* Las flechas del aviso: a los lados cuando las cartas van juntas; arriba y abajo en el móvil */
 .pj-arr::before{content:"◀"}
 .pj-arr:last-child::before{content:"▶"}
@@ -989,34 +1015,37 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 /* Duelo en el móvil: dos tiras a todo lo ancho, una encima de otra, como la Batalla de películas. Antes las dos cartas iban
    juntas, de 171 px de ancho, y ocupaban menos de un tercio de la pantalla. Cada tira es el mismo cromo tumbado: el retrato
    grande a un lado y, al otro, el bando, el nombre, la película, quién lo interpreta y su frase. El de abajo va al revés
-   (retrato a la derecha, mirando hacia dentro), para que se sigan mirando. Solo cambia el CSS: el HTML es el de siempre. */
+   (retrato a la derecha, mirando hacia dentro), para que se sigan mirando. Solo cambia el CSS: el HTML es el de siempre.
+   Vale para el duelo (.pj-duel) y para el móvil de quien vota en una sala (.pj-vote-list). */
 @media (max-width:640px){
   .pj-arr::before{content:"▲"}
   .pj-arr:last-child::before{content:"▼"}
   .pj-duel{display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:none}
-  .pj-duel .pj-pick{flex:1 1 0;min-height:0;max-height:74vw;display:flex}
-  .pj-duel .vs{top:50%}
-  .pj-duel .pjc{flex-direction:row;aspect-ratio:auto;width:100%;height:100%;padding:8px}
-  .pj-duel .pj-pick:last-of-type .pjc{flex-direction:row-reverse}
-  .pj-duel .pjc-pic{flex:none;height:100%;aspect-ratio:3/4;max-width:46%;border-radius:8px}
-  .pj-duel .pjc-mr{right:6px;bottom:6px;width:34px}
-  .pj-duel .pjc-stk{top:14px;left:14px;right:auto;width:42px;height:42px;font-size:16px}
-  .pj-duel .pjc-stk small{font-size:11px}
-  .pj-duel .pj-pick:last-of-type .pjc-stk{left:auto;right:14px}
-  .pj-duel .pjc-plate{flex:1;min-width:0;min-height:0;justify-content:center;gap:5px;padding:2px 4px 2px 12px;overflow:hidden}
-  .pj-duel .pj-pick:last-of-type .pjc-plate{padding:2px 12px 2px 4px}
-  .pj-duel .pjc-tag{position:static;transform:rotate(-3deg);align-self:flex-start;margin-bottom:3px;font-size:12px;box-shadow:0 2px 6px #0005}
-  .pj-duel .pjc-n{font-size:clamp(24px,8.4cqw,34px)!important;line-height:.94;text-wrap:balance}
-  .pj-duel .pjc .pjc-f{display:-webkit-box;-webkit-line-clamp:3;white-space:normal;font-size:13px;line-height:1.22}
-  .pj-duel .pjc-a{font-size:13px}
-  .pj-duel .pjc-nota{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;margin-top:3px;font-family:var(--f-ui);font-weight:500;font-size:14px;line-height:1.3;color:#3d2a20;text-wrap:pretty}
+  .pj-duel .pj-pick{flex:1 1 0;min-height:0;max-height:74vw;display:flex;--ax:0;--ay:1}
+  .pj-duel .pj-pick:last-of-type{--ax:0;--ay:-1}
+  .pj-duel .vs,.pj-duel .pj-boom{top:50%}
+  :is(.pj-duel,.pj-vote-list) .pjc{flex-direction:row;aspect-ratio:auto;width:100%;height:100%;padding:8px}
+  :is(.pj-duel,.pj-vote-list) :is(.pj-pick,.pj-vote):last-of-type .pjc{flex-direction:row-reverse}
+  :is(.pj-duel,.pj-vote-list) .pjc-pic{flex:none;height:100%;aspect-ratio:3/4;max-width:46%;border-radius:8px}
+  :is(.pj-duel,.pj-vote-list) .pjc-mr{right:6px;bottom:6px;width:34px}
+  :is(.pj-duel,.pj-vote-list) :is(.pj-pick,.pj-vote):last-of-type .pjc-mr{right:auto;left:6px}
+  :is(.pj-duel,.pj-vote-list) .pjc-stk{top:14px;left:14px;right:auto;width:42px;height:42px;font-size:16px}
+  :is(.pj-duel,.pj-vote-list) .pjc-stk small{font-size:11px}
+  :is(.pj-duel,.pj-vote-list) :is(.pj-pick,.pj-vote):last-of-type .pjc-stk{left:auto;right:14px}
+  :is(.pj-duel,.pj-vote-list) .pjc-plate{flex:1;min-width:0;min-height:0;justify-content:center;gap:5px;padding:2px 4px 2px 12px;overflow:hidden}
+  :is(.pj-duel,.pj-vote-list) :is(.pj-pick,.pj-vote):last-of-type .pjc-plate{padding:2px 12px 2px 4px}
+  :is(.pj-duel,.pj-vote-list) .pjc-tag{position:static;transform:rotate(-3deg);align-self:flex-start;margin-bottom:3px;font-size:12px;box-shadow:0 2px 6px #0005}
+  :is(.pj-duel,.pj-vote-list) .pjc-n{font-size:clamp(24px,8.4cqw,34px)!important;line-height:.94;text-wrap:balance}
+  :is(.pj-duel,.pj-vote-list) .pjc .pjc-f{display:-webkit-box;-webkit-line-clamp:3;white-space:normal;font-size:13px;line-height:1.22}
+  :is(.pj-duel,.pj-vote-list) .pjc-a{font-size:13px}
+  :is(.pj-duel,.pj-vote-list) .pjc-nota{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;margin-top:3px;font-family:var(--f-ui);font-weight:500;font-size:14px;line-height:1.3;color:#3d2a20;text-wrap:pretty}
 }
 /* En móviles bajos no cabe todo: la frase se quita antes que el nombre o la película */
 @media (max-width:640px) and (max-height:700px){
-  .pj-duel .pjc-nota{-webkit-line-clamp:2}
-  .pj-duel .pjc-n{font-size:clamp(22px,7.4cqw,30px)!important}
+  :is(.pj-duel,.pj-vote-list) .pjc-nota{-webkit-line-clamp:2}
+  :is(.pj-duel,.pj-vote-list) .pjc-n{font-size:clamp(22px,7.4cqw,30px)!important}
 }
-@media (max-width:640px) and (max-height:600px){ .pj-duel .pjc-nota{display:none} }
+@media (max-width:640px) and (max-height:600px){ :is(.pj-duel,.pj-vote-list) .pjc-nota{display:none} }
 .pj-champ-card{width:min(66%,300px);margin:0 auto}
 .pj-champ-card .pjc{box-shadow:0 0 0 4px var(--oro),0 0 60px #f4b41a66}
 .pj-champ-card.small{width:min(52%,220px)}
@@ -1103,10 +1132,26 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
 /* En el móvil de quien vota, las dos cartas una encima de otra: más grandes para tocar */
 @media (max-width:699px){
   .pj-top2{grid-template-columns:minmax(0,1fr);gap:14px}
+}
+/* De 641 a 699 px, las dos cartas enteras una encima de otra; hasta 640, las tiras de arriba */
+@media (min-width:641px) and (max-width:699px){
   .pj-vote-list{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:50px;padding:6px 0}
   .pj-vote{height:100%;min-height:0;align-items:center;justify-content:center}
   .pj-vote-card{height:100%;width:auto;max-width:100%}
   .pj-vote-list .vs{top:50%;width:46px;height:46px;font-size:20px}  /* cabe en el hueco: no tapa la película de la de arriba */
+}
+/* Hasta 640 px, el móvil de quien vota lleva las mismas tiras que el duelo (el interior de la carta, más arriba, con
+   :is(.pj-duel,.pj-vote-list)). Aquí, la caja: va después de las reglas de siempre de .pj-vote para mandar sobre ellas. */
+@media (max-width:640px){
+  .pj-vote-list{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0}
+  .pj-vote-list .vs{top:50%}
+  .pj-vote-list .pj-vote{flex:1 1 0;min-height:0;max-height:74vw;height:auto}
+  .pj-vote-list .pj-vote-card{aspect-ratio:auto;width:100%;height:100%;max-width:none}
+  /* «Tu voto» y quién ha votado a cada uno, en la esquina de fuera del retrato, por abajo */
+  .pj-vote-list .pj-vote-tag{top:auto;bottom:16px;left:16px}
+  .pj-vote-list .pj-vote .voters{top:auto;bottom:42px;left:16px;right:auto;max-width:42%}
+  .pj-vote-list .pj-vote:last-of-type .pj-vote-tag{left:auto;right:16px}
+  .pj-vote-list .pj-vote:last-of-type .voters{left:auto;right:16px}
 }
 
 /* Ratón (ordenador): todo lo que se toca reacciona al pasar por encima. En el móvil no cambia nada. */
