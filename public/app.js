@@ -4670,7 +4670,7 @@ function nocheIds(aud, n, fuera, cat){
 }
 /* Atribución que piden las condiciones de TMDB: su logo (menos visible que el nuestro), y JustWatch como fuente de las plataformas */
 const QV_LOGO = false;   // true cuando esté en public/logo/tmdb.svg el logo oficial de TMDB (hay que bajarlo de su página de logos, sin retocarlo)
-const qvAttrHTML = () => `<p class="qv-attr"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">${QV_LOGO ? `<img src="/logo/tmdb.svg" alt="TMDB" height="9" loading="lazy">` : "TMDB"}</a><span>Datos de TMDB. Plataformas: JustWatch. <a href="/legal#creditos">Créditos</a></span></p>`;
+const qvAttrHTML = () => `<p class="qv-attr"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">${QV_LOGO ? `<img src="/logo/tmdb.svg" alt="TMDB" height="9" loading="lazy">` : "TMDB"}</a><span lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span><span>Plataformas: JustWatch. <a href="/legal#creditos">Créditos</a></span></p>`;
 /* pide: al abrirla la persona se piden los datos de las plataformas (o se reintenta si antes no llegaron). Cuando la hoja se
    repinta sola (llegan los datos, se toca una plataforma…) no se vuelve a pedir: sin datos, eso era un bucle sin fin. */
 function openNoche(pide){
