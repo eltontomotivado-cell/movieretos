@@ -4563,6 +4563,11 @@ VIEWS.compat = {
    con colores inventados y sin número (nunca se usa el cartel). */
 const QV_GEN = {28:"Acción", 12:"Aventura", 16:"Animación", 35:"Comedia", 80:"Crimen", 99:"Documental", 18:"Drama", 10751:"Familia", 14:"Fantasía", 36:"Historia",
   27:"Terror", 10402:"Música", 9648:"Misterio", 10749:"Romance", 878:"Ciencia ficción", 10770:"Película de TV", 53:"Suspense", 10752:"Bélica", 37:"Western"};
+/* Las categorías para elegir (pedidas por Diego para «qué vemos», 11 nov 2026; en los mazos del juego siguen sin enseñarse).
+   Son las temáticas de la colección, cada una con los géneros de TMDB que le corresponden: [código, nombre, géneros de TMDB].
+   Así el mismo filtro vale para las películas de las plataformas y para las de la colección. «Con niños» va aparte. */
+const QV_CATS = [["com", "Comedia", [35]], ["acc", "Acción y aventura", [28, 12]], ["mie", "Miedo y suspense", [27, 53, 9648]], ["cf", "Ciencia ficción y fantasía", [878, 14]],
+  ["dra", "Drama", [18]], ["rom", "Romance", [10749]], ["cri", "Crimen", [80]], ["ani", "Animación", [16]], ["his", "Historia y guerra", [36, 10752]], ["mus", "Música", [10402]], ["doc", "Documental", [99]]];
 const QV = {st:0, plats:[], films:[], by:Object.create(null)};   // st: 0 sin pedir · 1 pidiendo · 2 con datos · 3 sin datos
 function qvCarga(){
   if(QV.st === 1 || QV.st === 2) return;
@@ -4591,7 +4596,7 @@ function qvLee(d){
     if(!pl.length) continue;
     by[id] = {id, own:!!own, f:own ? BY_ID[own] : {id, s:"qv", n:0, t:m[1].trim().slice(0, 90), y, d:"", o:0, g:[], x:1},
       gs:gen.map(g => QV_GEN[g]).filter(Boolean).slice(0, 2), fam:gen.includes(10751) && !gen.includes(27),
-      ov:typeof m[4] === "string" ? m[4].slice(0, 300) : "", nov:!!m[7], pl};
+      ov:typeof m[4] === "string" ? m[4].slice(0, 300) : "", nov:!!m[7], pl, gen, va:+m[6] > 0 && +m[6] <= 10 ? +m[6] : 0};
     films.push(id);
   }
   if(!plats.length || films.length < 8) return false;
@@ -4615,11 +4620,21 @@ function qvDonde(c){
 function qvSorteo(list){
   return list.map((id, i) => [id, Math.pow(Math.random(), 1 + i / 10)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
+/* ¿Vale esta película con lo elegido? «Con niños»: familiar (en las de la colección, las que llevan «fam»). Categoría: su
+   temática (en las de la colección) o alguno de sus géneros de TMDB (en las de fuera). */
+function qvVale(id, fam, cat){
+  const c = QV.by[id], f = qvPeli(id); if(!f) return false;
+  const propia = !c || c.own;
+  if(fam && !(propia ? f.g.includes("fam") : c.fam)) return false;
+  const k = cat && QV_CATS.find(x => x[0] === cat);
+  return !k || (propia ? f.g.includes(cat) : c.gen.some(g => k[2].includes(g)));
+}
+const qvNota = c => c && c.va ? c.va.toFixed(1).replace(".", ",") : "";
 /* Hasta ocho candidatas de tus plataformas: tus pendientes que estén ahí (como mucho 3), estrenos recientes y lo más visto.
-   Nunca una que hayas marcado como vista. Con «Con niños», solo las familiares (en las de la colección, las que llevan «fam»). */
-function qvElige(fam){
+   Nunca una que hayas marcado como vista. Con «Con niños» o con una categoría, solo las que valen (qvVale). */
+function qvElige(fam, cat){
   const sel = new Set(qvPlats());
-  const pool = QV.films.filter(id => { const c = QV.by[id]; return VISTAS[id] !== "v" && c.pl.some(p => sel.has(p)) && (!fam || (c.own ? c.f.g.includes("fam") : c.fam)); });
+  const pool = QV.films.filter(id => VISTAS[id] !== "v" && QV.by[id].pl.some(p => sel.has(p)) && qvVale(id, fam, cat));
   const out = [], coge = (list, n) => { for(const id of list){ if(n <= 0 || out.length >= 8) break; if(!out.includes(id)){ out.push(id); n--; } } };
   coge(shuffle(pool.filter(id => VISTAS[id] === "p")), 3);
   coge(qvSorteo(pool.filter(id => QV.by[id].nov)), out.length ? 3 : 4);
@@ -4628,8 +4643,8 @@ function qvElige(fam){
 }
 /* De la colección del juego (cuando no hay datos de plataformas, o para completar hasta ocho): primero tus pendientes,
    después películas que no has marcado como vistas (60 % del núcleo) y solo si lo has visto casi todo, cualquiera. */
-function nocheIds(aud, n, fuera){
-  const pool = poolFor({theme:aud === "fam" ? "fam" : "normal"}).filter(id => !fuera.includes(id));
+function nocheIds(aud, n, fuera, cat){
+  const pool = poolFor({theme:aud === "fam" ? "fam" : "normal"}).filter(id => !fuera.includes(id) && (!cat || BY_ID[id].g.includes(cat)));
   let ids = shuffle(pool.filter(id => VISTAS[id] === "p")).slice(0, n);
   if(ids.length < n) ids = ids.concat(mixPick(pool.filter(id => VISTAS[id] !== "v" && VISTAS[id] !== "p"), n - ids.length));
   if(ids.length < n) ids = ids.concat(shuffle(pool.filter(id => !ids.includes(id))).slice(0, n - ids.length));
@@ -4642,18 +4657,29 @@ const qvAttrHTML = () => `<p class="qv-attr"><a href="https://www.themoviedb.org
    repinta sola (llegan los datos, se toca una plataforma…) no se vuelve a pedir: sin datos, eso era un bucle sin fin. */
 function openNoche(pide){
   if(pide) qvCarga();
-  const fam = S.nocheAud === "fam";
+  const fam = S.nocheAud === "fam", sel = new Set(QV.st === 2 ? qvPlats() : []);
   let mid;
   if(QV.st === 2){
-    const sel = new Set(qvPlats());
     mid = `<span class="field-label">¿Qué plataformas tenéis?</span>
       <div class="chips qv-plats">${QV.plats.map(([id, n]) => `<button class="chip" data-act="nq-plat" data-v="${id}" aria-pressed="${sel.has(id)}">${esc(n)}</button>`).join("")}</div>`;
   }else if(QV.st < 2) mid = `<p class="hint" role="status">Mirando qué hay hoy en las plataformas…</p>`;
   else mid = `<p class="hint">Ahora no llegamos a la lista de las plataformas: saldrán películas de la colección del juego.</p>`;
+  /* Categoría: solo se ofrecen las que tienen algo (en tus plataformas o, sin datos, en la colección) */
+  const enPlats = QV.st === 2 ? QV.films.filter(id => QV.by[id].pl.some(p => sel.has(p)) && VISTAS[id] !== "v") : [];
+  const propias = QV.st === 3 ? poolFor({theme:fam ? "fam" : "normal"}) : [];
+  const hay = k => QV.st === 2 ? enPlats.some(id => qvVale(id, fam, k)) : propias.some(id => BY_ID[id].g.includes(k));
+  const cats = QV.st < 2 ? [] : QV_CATS.filter(k => hay(k[0]));
+  if(S.nocheCat && QV.st >= 2 && !cats.some(k => k[0] === S.nocheCat)) S.nocheCat = "";
+  const cat = S.nocheCat || "";
+  const pocas = QV.st === 2 && enPlats.filter(id => qvVale(id, fam, cat)).length < 8;
+  const catHTML = cats.length ? `<span class="field-label" style="margin-top:14px">¿De qué os apetece?</span>
+      <div class="chips qv-cats"><button class="chip" data-act="nq-cat" data-v="" aria-pressed="${!cat}">Cualquiera</button>${cats.map(([k, n]) => `<button class="chip" data-act="nq-cat" data-v="${k}" aria-pressed="${cat === k}">${esc(n)}</button>`).join("")}</div>
+      ${pocas ? `<p class="hint" style="margin-top:8px">De esto hay poco en tus plataformas: completaremos con películas de la colección.</p>` : ""}` : "";
   openSheet(`<div class="qv-sheet"><h2>¿Qué vemos esta noche?</h2>
-    <p class="lead">Ocho candidatas, siete duelos y queda una.${QV.st === 2 ? " Salen estrenos recientes y lo más visto de tus plataformas, y tus pendientes si están ahí." : ""}</p>
+    <p class="lead">Ocho candidatas, siete duelos y queda una.${QV.st === 2 ? " Solo películas bien valoradas de tus plataformas, más tus pendientes si están ahí." : ""}</p>
     ${mid}
-    <div class="seg" style="margin:14px 0"><button data-act="noche-aud" data-v="normal" aria-pressed="${!fam}">Normal</button><button data-act="noche-aud" data-v="fam" aria-pressed="${fam}">Con niños</button></div>
+    ${catHTML}
+    <div class="seg" style="margin:14px 0 4px"><button data-act="noche-aud" data-v="normal" aria-pressed="${!fam}">Normal</button><button data-act="noche-aud" data-v="fam" aria-pressed="${fam}">Con niños</button></div>
     <div class="btn-row"><button class="btn secondary" data-act="close-layer">Ahora no</button><button class="btn primary" data-act="noche-go" ${QV.st < 2 ? "disabled" : ""}>${QV.st < 2 ? "Un momento…" : "Empezar"}</button></div>
     ${QV.st === 2 ? qvAttrHTML() : ""}</div>`);
 }
@@ -4666,7 +4692,7 @@ function qvPickHTML(id, side){
   return `<div class="qv-slot"><button class="qv-pick" data-act="nq-pick" data-side="${side}" style="${paletteStyle(f)}" aria-label="Prefiero ${esc(f.t)}">
       <span class="qv-cov">${cintaHTML(cintaData(f, true))}</span>
       <span class="qv-txt">
-        <span class="qv-kick">${esc(c ? [f.y].concat(c.gs).join(" · ") : f.y + " · " + f.d)}</span>
+        <span class="qv-kick">${c ? `${f.y}${qvNota(c) ? ` · <b aria-label="Nota en TMDB: ${qvNota(c)}">★ ${qvNota(c)}</b>` : ""}${c.gs.length ? " · " + esc(c.gs.join(" · ")) : ""}` : esc(f.y + " · " + f.d)}</span>
         <b class="qv-tit">${esc(f.t)}</b>
         ${pls || (c && c.nov) ? `<span class="qv-pl">${pls}${c && c.nov ? `<em>Novedad</em>` : ""}</span>` : ""}
         ${de ? `<span class="qv-ov">${esc(de)}</span>` : ""}
@@ -4714,7 +4740,7 @@ VIEWS.noche = {
       <span class="champ-eyebrow">Esta noche toca</span>
       <h1>${esc(f.t)}</h1>
       <div class="champ-card">${cardHTML(f)}</div>
-      ${c ? `<p class="qv-en">Está en ${qvDonde(c)}</p>` : ""}
+      ${c ? `<p class="qv-en">Está en ${qvDonde(c)}${qvNota(c) ? ` · Nota en TMDB: <b>${qvNota(c)}</b>` : ""}</p>` : ""}
       ${x ? fichaHTML(f) : c && c.ov ? `<div class="ficha"><p class="ficha-d">${esc(c.ov)}</p></div>` : ""}
       <a class="btn primary" href="${dondeVer(f)}" target="_blank" rel="noopener noreferrer" data-uso="donde">${c ? "Abrirla en JustWatch" : "Dónde verla"}</a>
       <p class="hint">${c ? "JustWatch es una web ajena a movieRetos: te lleva a la película en cada plataforma." : "Se abre JustWatch, una web ajena a movieRetos, con las plataformas donde está."}</p>
@@ -4757,6 +4783,7 @@ const VCA = {
     if(!sel.size || sel.size === todas.length) lsDel("mr.plats"); else lsSet("mr.plats", todas.filter(p => sel.has(p)));
     openNoche();
   },
+  "nq-cat"(el){ S.nocheCat = QV_CATS.some(k => k[0] === el.dataset.v) ? el.dataset.v : ""; openNoche(); },
   "nq-pick"(el){ nqPick(+el.dataset.side); },
   "nq-undo"(){
     const q = S.nq; if(!q || q.lock || !q.hist.length) return;
@@ -4766,7 +4793,7 @@ const VCA = {
     const id = el.dataset.id, c = QV.by[id], f = qvPeli(id); if(!f) return;
     if(!c || c.own){ openInfo(f.id); return; }   // de la colección: su ficha de siempre
     openSheet(`<div class="info-head"><div class="info-cover">${cardHTML(f, "", true)}</div><div><h2>${esc(f.t)}</h2><p class="hint">${esc([f.y].concat(c.gs).join(" · "))}</p></div></div>
-      <p class="qv-en">Está en ${qvDonde(c)}</p>
+      <p class="qv-en">Está en ${qvDonde(c)}${qvNota(c) ? ` · Nota en TMDB: <b>${qvNota(c)}</b>` : ""}</p>
       ${c.ov ? `<div class="ficha"><p class="ficha-d">${esc(c.ov)}</p></div>` : ""}
       ${qvAttrHTML()}
       <button class="btn secondary" data-act="close-layer">Cerrar</button>`);
@@ -4774,13 +4801,19 @@ const VCA = {
   "noche-go"(){
     if(QV.st < 2) return;
     closeSheet();
-    const fam = S.nocheAud === "fam";
-    let ids = QV.st === 2 ? qvElige(fam) : [];
-    if(ids.length < 8) ids = ids.concat(nocheIds(fam ? "fam" : "normal", 8 - ids.length, ids));
+    const fam = S.nocheAud === "fam", aud = fam ? "fam" : "normal", cat = S.nocheCat || "";
+    let ids = QV.st === 2 ? qvElige(fam, cat) : [], otras = false;
+    if(ids.length < 8) ids = ids.concat(nocheIds(aud, 8 - ids.length, ids, cat));
+    if(ids.length < 8 && cat){   // de esa categoría no hay ocho ni con la colección: se completa con otras
+      otras = true;
+      if(QV.st === 2) ids = ids.concat(qvElige(fam, "").filter(id => !ids.includes(id)).slice(0, 8 - ids.length));
+      if(ids.length < 8) ids = ids.concat(nocheIds(aud, 8 - ids.length, ids, ""));
+    }
     if(ids.length < 8){ toast("No hay bastantes películas para elegir"); return; }
     S.nq = {ronda:shuffle(ids), sig:[], i:0, d:0, champ:null, hist:[]};
     cuenta("noche.inicio");
     if(S.view === "noche") render(); else go("noche");
+    if(otras) toast("De esa categoría hay pocas: hemos completado con otras");
   },
   "noche-vista"(){ const q = S.nq; if(!q || !q.champ) return; viPon(q.champ, "v"); toast("Apuntada como vista"); render(true); }
 };

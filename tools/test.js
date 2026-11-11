@@ -479,20 +479,26 @@ const fsm = require("fs"), pathm = require("path");
     ok(+((uso.split("contestados por la otra persona</th><td>")[1] || "0").split("<")[0]) >= 1, "los recuentos de uso no apuntan el test contestado");
   });
 
-  await step("¿Qué vemos esta noche? (servidor): lo que llega de TMDB se guarda en pequeño y se mezcla por plataformas", async () => {
+  await step("¿Qué vemos esta noche? (servidor): solo películas que pasan el listón, en pequeño y mezcladas por plataformas", async () => {
     const Q = await import(require("url").pathToFileURL(pathm.join(__dirname, "..", "src", "quever.js")).href);
-    const urls = Q.queverUrls(8, Date.UTC(2026, 10, 11));
-    ok(urls.length === 3 && urls.every(u => u.startsWith("https://api.themoviedb.org/3/discover/movie?") && u.includes("watch_region=ES") && u.includes("with_watch_providers=8") && u.includes("language=es-ES") && u.includes("include_adult=false")), "las direcciones de TMDB no llevan región, plataforma o idioma");
-    ok(urls[2].includes("primary_release_date.gte=2025-05-11"), "los estrenos recientes no se piden desde hace 18 meses: " + urls[2]);
-    const peli = (id, title, date, extra) => Object.assign({ id, title, release_date: date, genre_ids: [18], overview: "x ".repeat(400), popularity: 10.26, vote_average: 7.04, poster_path: "/no.jpg" }, extra);
+    const urls = Q.queverUrls(8, Date.UTC(2026, 10, 11)), L = Q.LISTON, N = Q.PAGINAS;
+    ok(urls.length === N + Q.PAGINAS_NOV && urls.every(u => u.startsWith("https://api.themoviedb.org/3/discover/movie?") && u.includes("watch_region=ES") && u.includes("with_watch_providers=8") && u.includes("language=es-ES") && u.includes("include_adult=false") && u.includes("sort_by=popularity.desc")), "las direcciones de TMDB no llevan región, plataforma, idioma u orden");
+    // El listón: nota y votos mínimos en lo más visto, y otros (más bajos) en los estrenos recientes
+    ok(urls.slice(0, N).every((u, i) => u.includes("vote_average.gte=" + L.nota + "&vote_count.gte=" + L.votos) && u.endsWith("&page=" + (i + 1)) && !u.includes("primary_release_date")), "lo más visto no pide la nota y los votos mínimos");
+    ok(urls.slice(N).every(u => u.includes("vote_average.gte=" + L.notaNov + "&vote_count.gte=" + L.votosNov) && u.includes("primary_release_date.gte=2025-05-11")), "los estrenos recientes no llevan su listón o no se piden desde hace 18 meses: " + urls[N]);
+    ok(L.nota >= 6 && L.votos >= 100 && L.notaNov <= L.nota && L.votosNov <= L.votos, "el listón es demasiado bajo, o el de las novedades es más alto que el general");
+    const peli = (id, title, date, extra) => Object.assign({ id, title, release_date: date, genre_ids: [18], overview: "x ".repeat(400), popularity: 10.26, vote_average: 7.04, vote_count: 5000, poster_path: "/no.jpg" }, extra);
+    const vacias = Array.from({ length: N - 2 }, () => ({ results: [] }));
     const films = Q.queverCompacta([
-      { results: [peli(1, "Una", "2020-01-01"), peli(2, "Adulta", "2020-01-01", { adult: true }), peli(3, "Sin fecha", ""), peli(4, "  ", "2020-01-01")] },
+      { results: [peli(1, "Una", "2020-01-01"), peli(2, "Adulta", "2020-01-01", { adult: true }), peli(3, "Sin fecha", ""), peli(4, "  ", "2020-01-01"), peli(10, "Floja", "2020-01-01", { vote_average: L.nota - 0.1 }), peli(11, "Con cuatro votos", "2020-01-01", { vote_average: 9.5, vote_count: L.votos - 1 })] },
       { results: [peli(5, "Dos", "2019-05-05")] },
-      { results: [peli(1, "Una", "2020-01-01"), peli(6, "Nueva", "2026-02-02")] },
+      ...vacias,
+      { results: [peli(1, "Una", "2020-01-01"), peli(6, "Nueva", "2026-02-02", { vote_average: L.notaNov, vote_count: L.votosNov }), peli(12, "Nueva y floja", "2026-02-02", { vote_average: L.notaNov - 0.1 })] },
+      { results: [] },
     ]);
-    ok(films.map(f => f[0]).join() === "1,5,6", "no se quitan las de adultos, las que no tienen fecha o título, o las repetidas: " + films.map(f => f[0]).join());
+    ok(films.map(f => f[0]).join() === "1,5,6", "no se quitan las de adultos, las que no tienen fecha o título, las repetidas o las que no pasan el listón: " + films.map(f => f[0]).join());
     ok(films[0][7] === 1 && films[1][7] === 0 && films[2][7] === 1, "la novedad no se marca bien");
-    ok(films[0].length === 8 && films[0][4].length <= 260 && films[0][4].endsWith("…") && !JSON.stringify(films).includes("no.jpg"), "la sinopsis no se recorta o se cuela el cartel");
+    ok(films[0].length === 8 && films[0][4].length <= 220 && films[0][4].endsWith("…") && films[0][6] === 7 && !JSON.stringify(films).includes("no.jpg"), "la sinopsis no se recorta, falta la nota o se cuela el cartel");
     const ahora = Date.now();
     const doc = Q.queverMezcla([{ prov: 8, at: ahora, films }, { prov: 119, at: ahora - 1000, films: [films[0], [9, "Solo en Prime", 2021, [35], "", 99, 6, 0]] }, { prov: 63, at: ahora - Q.CADUCA_MS - 1, films }], ahora);
     ok(doc.plats.map(p => p[1]).join() === "Netflix,Prime Video", "una plataforma con datos viejos no se deja fuera: " + doc.plats.map(p => p[1]).join());
@@ -501,7 +507,7 @@ const fsm = require("fs"), pathm = require("path");
     let pedidas = 0;
     const falla = await Q.queverPide(8, "clave", async () => { pedidas++; return { ok: false }; });
     const bien = await Q.queverPide(8, "clave", async (u, o) => ({ ok: o.headers.authorization === "Bearer clave", json: async () => ({ results: [peli(7, "Ok", "2024-04-04")] }) }));
-    ok(falla === null && pedidas === 3 && bien && bien[0][1] === "Ok", "si TMDB falla no se devuelve null, o la clave no va en la cabecera");
+    ok(falla === null && pedidas === urls.length && bien && bien[0][1] === "Ok", "si TMDB falla no se devuelve null, o la clave no va en la cabecera");
   });
 
   await step("¿Qué vemos esta noche?: eliges plataformas y salen tus pendientes, novedades y lo más visto, sin lo ya visto", async () => {
@@ -523,9 +529,11 @@ const fsm = require("fs"), pathm = require("path");
     ok(await p.evaluate(() => localStorage.getItem("mr.plats")) === "[8,119]", "las plataformas elegidas no se guardan");
     await p.click('#layer [data-act="noche-go"]'); await wait(900);
     ok(await p.evaluate(() => window.movieRetos.estado().maquinas.noche) === "duelo" && (await p.$$(".qv-pick")).length === 2, "no empieza el duelo");
+    let conNota = 0;
     const vistos = new Set();
     for (let i = 0; i < 7; i++) {
       for (const t of await p.$$eval(".qv-tit", e => e.map(x => x.textContent))) vistos.add(t);
+      conNota += (await p.$$eval(".qv-kick", e => e.filter(x => x.textContent.includes("★ ")).length));
       if (i === 2) {   // deshacer vuelve al duelo anterior
         await p.click('[data-act="nq-undo"]'); await wait(200);
         ok((await text(p, ".duel-count")).startsWith("2/"), "«Deshacer» no vuelve al duelo anterior");
@@ -534,6 +542,7 @@ const fsm = require("fs"), pathm = require("path");
       await p.click('[data-act="nq-pick"][data-side="' + (i % 2) + '"]'); await wait(620);
     }
     ok(vistos.size === 8, "no son ocho candidatas distintas: " + [...vistos].join(" · "));
+    ok(conNota >= 8, "las tarjetas no enseñan la nota de TMDB");
     ok(vistos.has("Moulin Rouge") && vistos.has("Terminator 2: El juicio final"), "no salen los pendientes que están en tus plataformas");
     ok(!vistos.has("Jumanji"), "sale una película marcada como vista");
     ok(!["Tres inviernos", "Bailar mal", "Hitch", "Hora punta", "El coleccionista de silencios"].some(t => vistos.has(t)), "sale una película que solo está en una plataforma que no has elegido");
@@ -551,12 +560,30 @@ const fsm = require("fs"), pathm = require("path");
     ok(!(await p.evaluate(() => localStorage.getItem("mr.torneos"))), "estos duelos no deberían contar en la clasificación");
     // Una película de la colección usa su ficha de siempre, no la sinopsis de fuera
     ok(!(await p.evaluate(() => document.body.innerText)).includes("no debería verse"), "una película de la colección enseña la sinopsis de TMDB en vez de su ficha");
+    // Categoría «Comedia», con todas las plataformas: las ocho son comedias (en los datos de ejemplo hay nueve)
+    await p.evaluate(() => { localStorage.setItem("mr.vistas", JSON.stringify({ az002: "v" })); localStorage.removeItem("mr.plats"); });
+    await p.reload(); await wait(800);
+    await p.click('[data-act="noche"]'); await wait(700);
+    ok((await p.$$(".qv-cats .chip")).length >= 6 && await p.$('.qv-cats .chip[data-v=""][aria-pressed="true"]'), "la hoja no ofrece las categorías, o no empieza en «Cualquiera»");
+    await p.click('.qv-cats .chip[data-v="com"]'); await wait(250);
+    ok(await p.$('.qv-cats .chip[data-v="com"][aria-pressed="true"]'), "la categoría elegida no queda marcada");
+    await p.click('#layer [data-act="noche-go"]'); await wait(900);
+    const comedias = new Set(["Los domingos no se trabaja", "Operación Sobremesa", "Planeta Bocadillo", "Sin cobertura", "Paddington", "El gran robo del turrón", "La doble vida de un cartero", "Hitch", "Bailar mal"]);
+    const com = new Set();
+    for (let i = 0; i < 4; i++) { for (const t of await p.$$eval(".qv-tit", e => e.map(x => x.textContent))) com.add(t); await p.click('[data-act="nq-pick"][data-side="1"]'); await wait(620); }
+    ok(com.size === 8 && [...com].every(t => comedias.has(t)), "con «Comedia» sale algo que no es comedia: " + [...com].filter(t => !comedias.has(t)).join(" · "));
+    // Una categoría con pocas en las plataformas («Música»: ninguna de fuera) se completa con la colección, de esa categoría
+    await p.goto(BASE + "/"); await wait(700);
+    await p.click('[data-act="noche"]'); await wait(700);
+    await p.click('.qv-cats .chip[data-v="mus"]'); await wait(250);
+    ok((await text(p, ".qv-sheet")).includes("completaremos con películas de la colección"), "la hoja no avisa de que hay pocas de esa categoría en las plataformas");
+    await p.click('#layer [data-act="noche-go"]'); await wait(900);
+    ok((await p.$$(".qv-pick")).length === 2 && await p.evaluate(() => window.movieRetos.estado().maquinas.noche) === "duelo", "con una categoría escasa no empieza el duelo");
     // «Con niños», con todas las plataformas: solo familiares (y se completa con la colección infantil).
     // Se parte de cero: la ganadora de antes está marcada como vista y ya no saldría.
     await p.evaluate(() => localStorage.setItem("mr.vistas", JSON.stringify({ az002: "v" })));
     await p.reload(); await wait(800);
     await p.click('[data-act="noche"]'); await wait(700);
-    await p.click('.qv-plats .chip[data-v="63"]'); await wait(200);
     await p.click('#layer [data-act="noche-aud"][data-v="fam"]'); await wait(200);
     await p.click('#layer [data-act="noche-go"]'); await wait(900);
     const ninos = new Set();
