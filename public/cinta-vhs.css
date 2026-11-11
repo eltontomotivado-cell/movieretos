@@ -39,6 +39,12 @@
 .cvhs-rec span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#2a1a00}
 .cvhs-rec b{display:block;font:900 5.6cqw/.9 var(--cvhs-f);text-transform:uppercase}
 .cvhs-rec small{display:block;margin-top:.7cqw;font:400 3.8cqw/1 var(--cvhs-m);white-space:nowrap}
+/* Pegatina redonda «Descubrimiento del videoclub»: en el sitio de la estrella, en el lima de la colección Descubrimientos */
+.cvhs-desc{position:absolute;z-index:4;left:2cqw;top:15cqw;width:31cqw;height:31cqw;transform:rotate(-12deg);filter:drop-shadow(0 1.3cqw 2cqw rgba(0,0,0,.6));pointer-events:none}
+.cvhs-desc i{position:absolute;inset:0;border-radius:50%;background:#c3e04a;box-shadow:inset 0 0 0 1cqw #c3e04a,inset 0 0 0 1.5cqw #1c2600}
+.cvhs-desc span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1c2600}
+.cvhs-desc b{display:block;font:900 5.4cqw/.9 var(--cvhs-f);text-transform:uppercase}
+.cvhs-desc small{display:block;margin-top:.7cqw;font:400 3.8cqw/1 var(--cvhs-m);white-space:nowrap}
 /* Pequeña (miniaturas, lista de voto): solo el cartel, las rayas, la cuña y el título; diminuta, ni el título */
-@container (max-width:120px){ .cvhs-marca,.cvhs-dec,.cvhs-ficha,.cvhs-pie,.cvhs-rec small{display:none} }
-@container (max-width:70px){ .cvhs-tit,.cvhs-num,.cvhs-rec{display:none} }
+@container (max-width:120px){ .cvhs-marca,.cvhs-dec,.cvhs-ficha,.cvhs-pie,.cvhs-rec small,.cvhs-desc small{display:none} }
+@container (max-width:70px){ .cvhs-tit,.cvhs-num,.cvhs-rec,.cvhs-desc{display:none} }

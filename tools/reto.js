@@ -16,9 +16,12 @@ const DAYS = 730;             // dos años de calendario
 eval(fs.readFileSync(path.join(ROOT, "public", "peliculas.js"), "utf8") + ";global.PELICULAS = PELICULAS; global.RETIRADAS = typeof RETIRADAS !== \"undefined\" ? RETIRADAS : []; global.NUCLEO_EXTRA = typeof NUCLEO_EXTRA !== \"undefined\" ? NUCLEO_EXTRA : [];");
 const FILMS = PELICULAS.map(([s, n, t, y, d, o, g]) => ({ id: s + String(n).padStart(3, "0"), s, n, t, y, g: (g || "").split("+").filter(Boolean) }));
 const RETIRED = new Set(RETIRADAS);
-// Núcleo: series Azul y Rosa más NUCLEO_EXTRA. De cada 10 días, 6 llevan una película del núcleo.
+// Populares (el núcleo): series Azul y Rosa más NUCLEO_EXTRA. Como en el juego, una popular sale el triple que una que no lo es:
+// de cada 20 días, los que les tocan según cuántas hay de cada clase (17 si son 615 de 957).
 const CORE = new Set(NUCLEO_EXTRA);
 const isCore = id => /^(az|ro)/.test(id) || CORE.has(id);
+const PESO = 3;
+const bloqueDe = (nc, nr) => { const c = nc + nr ? Math.round(20 * PESO * nc / (PESO * nc + nr)) : 0; return Array(c).fill("core").concat(Array(20 - c).fill("rest")); };
 
 // Una sola vez cada película aunque esté repetida en dos series
 const seen = new Set();
@@ -46,7 +49,7 @@ const neon = old ? old.neon.slice(0, keep) : FIRST_WEEK.neon.slice();
 const duel = old ? old.duel.slice(0, keep) : FIRST_WEEK.duel.map(p => p.slice());
 const r = mulberry(20261104 + keep * 7919 + UNIQ.length);
 
-// Título del día: películas de 4 a 34 letras. De cada 10 días, 6 son del núcleo (las más populares) y 4 del resto,
+// Título del día: películas de 4 a 34 letras. De cada 20 días, los que tocan a las populares y los demás al resto,
 // mezclados. No se repite una película hasta agotar las de su grupo.
 const neonAll = UNIQ.filter(f => { const L = letters(f.t); return L >= 4 && L <= 34; }).map(f => f.id);
 const grupos = { core: neonAll.filter(isCore), rest: neonAll.filter(id => !isCore(id)) };
@@ -58,7 +61,7 @@ const siguiente = tipo => {
   const id = fresh[Math.floor(r() * fresh.length)]; usados[tipo].add(id); return id;
 };
 while (neon.length < DAYS) {
-  const bloque = shuffle(["core", "core", "core", "core", "core", "core", "rest", "rest", "rest", "rest"], r);
+  const bloque = shuffle(bloqueDe(grupos.core.length, grupos.rest.length), r);
   for (const tipo of bloque) { if (neon.length >= DAYS) break; neon.push(siguiente(tipo)); }
 }
 
@@ -66,7 +69,7 @@ while (neon.length < DAYS) {
 // distintas de la película del Neón de ese día. Cada película sale una vez por vuelta.
 const decade = y => (y < 1970 ? "cl" : String(Math.floor(y / 10) * 10));
 const BY = Object.fromEntries(UNIQ.map(f => [f.id, f]));
-// Cada grupo (núcleo y resto) lleva su propia cuenta de «ya han salido», para que la proporción 60/40 se mantenga siempre.
+// Cada grupo (núcleo y resto) lleva su propia cuenta de «ya han salido», para que la proporción se mantenga siempre.
 const usadasD = { core: new Set(), rest: new Set() };
 for (const id of duel.slice(-Math.floor(UNIQ.length / 2)).flat()) usadasD[isCore(id) ? "core" : "rest"].add(id);
 const libres = (tipo, excluir) => {
@@ -78,8 +81,8 @@ const libres = (tipo, excluir) => {
 let bloqueDuelo = [];
 while (duel.length < DAYS) {
   const i = duel.length;
-  if (!bloqueDuelo.length) bloqueDuelo = shuffle([1, 1, 1, 1, 1, 1, 0, 0, 0, 0], r);
-  const tipo = bloqueDuelo.pop() === 1 ? "core" : "rest";
+  if (!bloqueDuelo.length) bloqueDuelo = shuffle(bloqueDe(UNIQ.filter(f => isCore(f.id)).length, UNIQ.filter(f => !isCore(f.id)).length), r);
+  const tipo = bloqueDuelo.pop();
   // la primera, de su grupo; la pareja, del mismo grupo y, si se puede, con algo en común (temática o década)
   const base = libres(tipo, [neon[i]]);
   const a = base[Math.floor(r() * base.length)];
