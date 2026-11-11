@@ -25,6 +25,8 @@ Cada juego, la sala y la conexión van pasando por estados. En el código casi n
 - [reto](#reto): El Reto del día de este móvil (mr.reto).
 - [personajes](#personajes): La batalla de personajes (S.pjg).
 - [mbc](#mbc): Una partida de Matar, besar o casar (S.mbc, no se guarda).
+- [vistas](#vistas): «¿Cuántas has visto?» (S.vi.paso; lo marcado se guarda en mr.vistas).
+- [compat](#compat): «¿Sois compatibles?» (S.cp, guardado en mr.compat).
 - [red](#red): Si este móvil llega al servidor del ranking (NET.state).
 - [envios](#envios): Votos, resultados del reto y rondas de Personajes que faltan por subir (mr.pending, mr.retoq, mr.pjq).
 - [Sala (servidor)](#sala-servidor) y su [protocolo](#protocolo-de-la-sala)
@@ -55,6 +57,8 @@ En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del m
 | `pjrank` | Clasificación de personajes | cualquiera |
 | `mbcsetup` | Preparar Matar, besar o casar | cualquiera |
 | `mbc` | Matar, besar o casar | cualquiera |
+| `vistas` | ¿Cuántas has visto? | cualquiera |
+| `compat` | ¿Sois compatibles? | cualquiera |
 
 ## capa
 
@@ -471,6 +475,79 @@ stateDiagram-v2
   s3 --> s0
   s4 --> s0
   s4 --> s1
+```
+
+## vistas
+
+«¿Cuántas has visto?» (S.vi.paso; lo marcado se guarda en mr.vistas). Las películas salen en un orden fijo, el mismo para todo el mundo, en tandas de 20.
+
+| Estado | Qué significa | Puede ir a |
+|---|---|---|
+| `fuera` | En otra pantalla | `inicio`, `carta`, `tanda`, `lista` |
+| `inicio` | La portada: la presentación o el carné con tu cifra | `carta`, `lista`, `fuera` |
+| `carta` | Una película en pantalla: vista, quiero verla o no | `tanda`, `inicio`, `fuera` |
+| `tanda` | Fin de una tanda de 20: cuántas has visto | `carta`, `inicio`, `lista`, `fuera` |
+| `lista` | Tus listas: pendientes y vistas | `inicio`, `fuera` |
+
+```mermaid
+stateDiagram-v2
+  state "fuera" as s0
+  state "inicio" as s1
+  state "carta" as s2
+  state "tanda" as s3
+  state "lista" as s4
+  [*] --> s0
+  s0 --> s1
+  s0 --> s2
+  s0 --> s3
+  s0 --> s4
+  s1 --> s2
+  s1 --> s4
+  s1 --> s0
+  s2 --> s3
+  s2 --> s1
+  s2 --> s0
+  s3 --> s2
+  s3 --> s1
+  s3 --> s4
+  s3 --> s0
+  s4 --> s1
+  s4 --> s0
+```
+
+## compat
+
+«¿Sois compatibles?» (S.cp, guardado en mr.compat). El test viaja en el enlace (películas y respuestas), sin servidor: quien lo empieza lo manda; quien lo recibe vota los mismos duelos y ve el resultado.
+
+| Estado | Qué significa | Puede ir a |
+|---|---|---|
+| `fuera` | En otra pantalla | `intro`, `duelo`, `enviar`, `resultado` |
+| `intro` | La presentación (para quien lo empieza o para quien lo recibe) | `duelo`, `fuera` |
+| `duelo` | Dos películas: ¿cuál prefieres? | `enviar`, `resultado`, `fuera` |
+| `enviar` | Quien lo empezó ha terminado: toca mandar el enlace | `intro`, `fuera` |
+| `resultado` | El porcentaje y en qué coincidís | `intro`, `fuera` |
+
+```mermaid
+stateDiagram-v2
+  state "fuera" as s0
+  state "intro" as s1
+  state "duelo" as s2
+  state "enviar" as s3
+  state "resultado" as s4
+  [*] --> s0
+  s0 --> s1
+  s0 --> s2
+  s0 --> s3
+  s0 --> s4
+  s1 --> s2
+  s1 --> s0
+  s2 --> s3
+  s2 --> s4
+  s2 --> s0
+  s3 --> s1
+  s3 --> s0
+  s4 --> s1
+  s4 --> s0
 ```
 
 ## red

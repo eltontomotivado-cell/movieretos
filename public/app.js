@@ -48,6 +48,7 @@ function poolFor(su){
   return deckIds("all").filter(id => !kids || BY_ID[id].g.includes("fam"));
 }
 function battleName(g){
+  if(g.noche) return "¿Qué vemos esta noche?";
   if(g.theme === "fam") return "Batalla infantil";
   // Partidas guardadas de antes, con temática o década
   if(g.theme && BATTLE_OF[g.theme]) return BATTLE_OF[g.theme];
@@ -146,7 +147,12 @@ const I = {
   dice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
   fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   phones:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="9" height="15" rx="2"/><rect x="12.5" y="3" width="9" height="15" rx="2"/><path d="M6 17h2M16 15h2"/></svg>',
-  podium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg>'
+  podium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg>',
+  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  mark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>',
+  tv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="M8.5 3.2 12 7l3.5-3.8M8.5 22h7"/></svg>'
 };
 const FACES = [
   {k:"teatro", n:"Teatro", r:"1, 2, 3… ¡acción! Haz mímica hasta que adivinen la película. Puedes recrear escenas, pero sin decir nombres propios.",
@@ -206,7 +212,7 @@ function decName(y){ if(y < 1970) return "Clásicos"; const d = Math.floor(y/10)
    así nunca se parte una palabra por la mitad. Cabe en 40 de alto y 88 de ancho. */
 let measureCtx = null; const emCache = {};
 /* Cuando termina de cargar la letra de los títulos, se vuelven a medir (la primera vez se estimaron) y se repinta lo que haya en pantalla */
-try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking|pjduel|pjchamp|mbc)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
+try{ document.fonts && document.fonts.load('900 100px "Big Shoulders Display"').then(() => { for(const k in emCache) delete emCache[k]; if(!S.busy && !$("#layer").innerHTML && /^(duel|ranking|pjduel|pjchamp|mbc|vistas|compat)$/.test(S.view)) render(true); }).catch(() => {}); }catch(e){}
 function emW(w){
   if(emCache[w] != null) return emCache[w];
   let ok = false; try{ ok = document.fonts && document.fonts.check('900 100px "Big Shoulders Display"'); }catch(e){}
@@ -317,7 +323,7 @@ function needFichas(){
   fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => {
     if(!d || typeof d !== "object"){ fichasSt = 0; return; }
     FICHAS = d; fichasSt = 2;
-    if((S.view === "duel" && !S.busy) || S.view === "reto") render(true);
+    if((S.view === "duel" && !S.busy) || S.view === "reto" || ((S.view === "vistas" || S.view === "compat") && !$("#layer").innerHTML)) render(true);
   }).catch(() => { fichasSt = 0; });
 }
 const fichaOf = id => { const x = FICHAS[id]; return x && typeof x.d === "string" ? x : null; };
@@ -333,7 +339,7 @@ function recNoteHTML(f){
 function infoBtn(f){ return fichaOf(f.id) ? `<button class="info-btn" data-act="info" data-id="${f.id}" aria-label="De qué va ${esc(f.t)}">i · De qué va</button>` : ""; }
 function openInfo(id){
   const f = BY_ID[id]; if(!f) return;
-  const voting = S.view === "duel" || S.view === "sala";   /* «De qué va» desde un duelo: sin recomendar nada */
+  const voting = S.view === "duel" || S.view === "sala" || S.view === "compat";   /* «De qué va» desde un duelo: sin recomendar nada */
   openSheet(`<div class="info-head"><div class="info-cover">${cardHTML(f, "", voting)}</div><div><h2>${esc(f.t)}</h2><p class="hint">${f.y} · ${esc(f.d)}</p></div></div>
     ${fichaHTML(f)}${voting ? "" : recNoteHTML(f)}
     <button class="btn secondary" data-act="close-layer">Cerrar</button>`);
@@ -350,6 +356,8 @@ const S = {
   rank: {scope:null, tab:"elo", serie:"all"},
   ne: null,
   neSetup: lsGet("mr.nesetup", {deck:"all", rounds:10, speed:650, players:["",""]}),
+  vi: {paso:"inicio", n:0, v:0, hist:[], tab:"p"},   // «¿Cuántas has visto?» (no se guarda: lo que se guarda es mr.vistas)
+  cp: null,                                          // «¿Sois compatibles?» (mr.compat)
   busy: false
 };
 for(const su of [S.setup, S.crSetup, S.neSetup]){
@@ -598,7 +606,7 @@ function refreshStatus(){
 const VIEWS = {};
 /* Historial: la portada queda debajo y cualquier otra pantalla va encima, así el botón
    «atrás» del móvil vuelve al inicio (o pregunta antes de salir de una partida) en vez de cerrar la web. */
-const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
+const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : view === "vistas" ? "?vistas" : view === "compat" ? "?compat" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
 function navSync(view){
   try{
     const st = history.state, url = navUrl(view);
@@ -624,6 +632,7 @@ window.addEventListener("popstate", () => {
   const ended = (v === "cr" && S.cr && S.cr.phase === "end") || (v === "ne" && S.ne && S.ne.phase === "end") || (v === "mbc" && S.mbc && S.mbc.phase === "end");
   if(QUIT_ON_BACK[v] && !ended && A[QUIT_ON_BACK[v]]){ stay(); A[QUIT_ON_BACK[v]](); return; }
   if(/^(pj|mbc)/.test(v) && v !== "pj"){ stay(); go("pj"); return; }
+  if(v === "vistas" && S.vi.paso !== "inicio"){ stay(); S.vi.paso = "inicio"; render(); return; }
   if(v !== "home"){ clearInterval(crTimer); clearInterval(neTimer); go("home"); }
 });
 /* Personajes tiene su propio fondo («neón turquesa», elegido por Diego): también en el móvil de quien vota en una sala de personajes */
@@ -673,7 +682,8 @@ const MAQUINAS = {
     estados: {home:"Inicio", btsetup:"Preparar la Batalla", duel:"Duelo de la Batalla", champ:"Campeona de la Batalla", ranking:"Clasificación",
       reglas:"Cómo se juega", crsetup:"Preparar Creativo", cr:"Creativo", nesetup:"Preparar Cartelera", ne:"Cartelera", reto:"Reto del día",
       join:"Unirse a una sala", sala:"Móvil de un jugador en una sala", pj:"Personajes", pjsetup:"Preparar la batalla de personajes",
-      pjduel:"Duelo de personajes", pjchamp:"Personaje campeón", pjrank:"Clasificación de personajes", mbcsetup:"Preparar Matar, besar o casar", mbc:"Matar, besar o casar"}
+      pjduel:"Duelo de personajes", pjchamp:"Personaje campeón", pjrank:"Clasificación de personajes", mbcsetup:"Preparar Matar, besar o casar", mbc:"Matar, besar o casar",
+      vistas:"¿Cuántas has visto?", compat:"¿Sois compatibles?"}
   },
   capa: {
     es: "Lo que está abierto encima de la pantalla (#layer, un solo hueco): una hoja o el cartel de la ronda. Lo que se abre sustituye a lo que hubiera.",
@@ -763,6 +773,18 @@ const MAQUINAS = {
     estados: {ninguna:"No hay partida", pick:"Elegir a quién matas, besas y con quién te casas", reveal:"Lo que ha hecho la gente (sin sala)", resultado:"Lo que ha elegido cada uno en la sala", end:"Fin de la partida"},
     va: {ninguna:["pick"], pick:["reveal", "resultado", "end", "ninguna"], reveal:["pick", "end", "ninguna"], resultado:["pick", "end", "ninguna"], end:["ninguna", "pick"]}
   },
+  vistas: {
+    es: "«¿Cuántas has visto?» (S.vi.paso; lo marcado se guarda en mr.vistas). Las películas salen en un orden fijo, el mismo para todo el mundo, en tandas de 20.",
+    lee: () => S.view === "vistas" ? S.vi.paso : "fuera",
+    estados: {fuera:"En otra pantalla", inicio:"La portada: la presentación o el carné con tu cifra", carta:"Una película en pantalla: vista, quiero verla o no", tanda:"Fin de una tanda de 20: cuántas has visto", lista:"Tus listas: pendientes y vistas"},
+    va: {fuera:["inicio", "carta", "tanda", "lista"], inicio:["carta", "lista", "fuera"], carta:["tanda", "inicio", "fuera"], tanda:["carta", "inicio", "lista", "fuera"], lista:["inicio", "fuera"]}
+  },
+  compat: {
+    es: "«¿Sois compatibles?» (S.cp, guardado en mr.compat). El test viaja en el enlace (películas y respuestas), sin servidor: quien lo empieza lo manda; quien lo recibe vota los mismos duelos y ve el resultado.",
+    lee: () => S.view === "compat" && S.cp ? S.cp.paso : "fuera",
+    estados: {fuera:"En otra pantalla", intro:"La presentación (para quien lo empieza o para quien lo recibe)", duelo:"Dos películas: ¿cuál prefieres?", enviar:"Quien lo empezó ha terminado: toca mandar el enlace", resultado:"El porcentaje y en qué coincidís"},
+    va: {fuera:["intro", "duelo", "enviar", "resultado"], intro:["duelo", "fuera"], duelo:["enviar", "resultado", "fuera"], enviar:["intro", "fuera"], resultado:["intro", "fuera"]}
+  },
   red: {
     es: "Si este móvil llega al servidor del ranking (NET.state). Sin servidor, el inicio lo avisa y se puede jugar sin conexión.",
     lee: () => NET.state,
@@ -778,7 +800,7 @@ const MAQUINAS = {
 };
 /* MAQUINAS-FIN */
 /* Qué máquina describe la pantalla en la que estás (para <body data-fase>) */
-const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala"};
+const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala", vistas:"vistas", compat:"compat"};
 const EST = {now:{}, log:[], avisos:[]};
 function vigilarEstados(por){
   for(const k in MAQUINAS){
@@ -853,7 +875,7 @@ function healOnce(){
   setTimeout(() => location.reload(), 1500);
 }
 /* Las partidas guardadas de cada pantalla, para poder borrar una que esté rota */
-const SAVED_OF = {duel:"mr.current", champ:"mr.current", cr:"mr.cr", ne:"mr.ne", pjduel:"mr.pjcur", pjchamp:"mr.pjcur"};
+const SAVED_OF = {duel:"mr.current", champ:"mr.current", cr:"mr.cr", ne:"mr.ne", pjduel:"mr.pjcur", pjchamp:"mr.pjcur", compat:"mr.compat"};
 /* Al redibujar una pantalla, el foco vuelve al mismo botón o campo (teclado y lectores de pantalla no se pierden) */
 function focusKey(){
   const a = document.activeElement;
@@ -933,6 +955,17 @@ VIEWS.home = {
     const st = statusInfo();
     const aud = S.homeAud === "fam" ? "fam" : "normal";
     const kidsOk = poolFor({theme:"fam"}).length >= 16;
+    /* Tu videoclub: tres usos para volver y para pasárselo a alguien. Cada línea dice por dónde vas. */
+    const vc = viCuenta(), cps = cpValida(lsGet("mr.compat", null));
+    const cpSub = !cps || cps.paso === "intro" ? "16 duelos. Mándaselo a quien quieras y comparad"
+      : cps.paso === "duelo" ? `Vas por el duelo ${cps.i + 1} de ${cps.films.length / 2}. Sigue`
+      : cps.paso === "enviar" ? "Tu test está listo: mándaselo a alguien" : "Mira vuestro resultado";
+    const mine = `<div class="mine-box"><h2 class="sec">Tu videoclub<span class="sec-new" aria-hidden="true">Nuevo</span></h2>
+        <div class="mine">
+          <button class="mrow v" data-act="go" data-to="vistas"><span class="mrow-ico">${I.eye}</span><span class="mrow-txt"><b>¿Cuántas has visto?</b><span>${vc.r ? `Llevas ${vc.v} ${vc.v === 1 ? "vista" : "vistas"} de ${vc.r}. Sigue tachando` : "Tacha las que conoces y presume de cifra"}</span></span>${I.chev}</button>
+          <button class="mrow c" data-act="go" data-to="compat"><span class="mrow-ico">${I.heart}</span><span class="mrow-txt"><b>¿Sois compatibles?</b><span>${cpSub}</span></span>${I.chev}</button>
+          <button class="mrow n" data-act="noche"><span class="mrow-ico">${I.tv}</span><span class="mrow-txt"><b>¿Qué vemos esta noche?</b><span>${vc.p ? `Tienes ${vc.p} ${vc.p === 1 ? "pendiente" : "pendientes"}. Que quede una` : "Ocho que no has visto. Que quede una"}</span></span>${I.chev}</button>
+        </div></div>`;
     /* Sin los puntos Elo (no dicen nada a quien no los conoce): carátula pequeña, título, año y director. En el móvil se ven 3; en el ordenador, 5. */
     /* Lo que se ha movido hoy (solo en la global: la foto es del principio del día) */
     const mvOf = id => { if(scope !== "global") return ""; const m = rd.moves.elo[id]; return m === "new" ? `<span class="mv new">NUEVA</span>` : m > 0 ? `<span class="mv up">▲${m}</span>` : ""; };
@@ -973,6 +1006,7 @@ VIEWS.home = {
           <button class="tile pjs" data-act="go" data-to="pj"><span class="tile-new" aria-hidden="true">Nuevo</span><span class="mode-ico">${PJ_ICO}</span><b>Personajes</b><small>Héroes y villanos</small>${tileMeta(1, 5, "Solo o en grupo, unos 5 minutos")}</button>
         </div>
       </div>
+      ${mine}
       <div class="home-low">
         <div class="multi">
           <span class="multi-ico" aria-hidden="true">${I.phones}</span>
@@ -1068,8 +1102,11 @@ function startBattle(cfg){
   const su = cfg || S.setup;
   const pool = poolFor(su);
   let size = su.size; while(size > pool.length && size > 8) size /= 2;
-  const ids = mixPick(pool, size);
+  /* «¿Qué vemos esta noche?» trae sus películas elegidas (cfg.ids); lo demás las saca al azar del mazo */
+  const own = Array.isArray(su.ids) && su.ids.length === size && su.ids.every(id => BY_ID[id]) && new Set(su.ids).size === size;
+  const ids = own ? su.ids.slice() : mixPick(pool, size);
   const g = {id:uid(), key:newKey(), at:Date.now(), deck:deckCode("all"), theme:audOf(su) === "fam" ? "fam" : null, decade:null, size, round:ids, next:[], idx:0, duels:[], stack:[], champion:null, tickets:null, showRound:true};
+  if(own && su.noche) g.noche = true;
   if(su.tickets){
     const names = su.players.map((p,i) => defName(p,i));
     const holder = {};
@@ -1263,7 +1300,7 @@ function showRound(g){
     const kids = g.theme === "fam";
   // Al empezar: de dónde salen las películas. En las rondas siguientes: quién se ha clasificado.
   const body = start
-    ? `<p class="round-intro">${n} películas elegidas al azar entre las ${kids ? "mejores películas infantiles" : "mejores y más populares"} de todos los tiempos.</p>
+    ? `<p class="round-intro">${g.noche ? `${n} candidatas para esta noche. La que quede en pie es la que se ve.` : `${n} películas elegidas al azar entre las ${kids ? "mejores películas infantiles" : "mejores y más populares"} de todos los tiempos.`}</p>
       <p class="round-left">${n/2} ${n/2===1?"duelo":"duelos"}</p>`
     : `<p class="round-left">Quedan ${n} películas · ${n/2} ${n/2===1?"duelo":"duelos"}</p>
       <span class="round-sub">Clasificadas</span>
@@ -1367,11 +1404,19 @@ let SHARE_CTX = {};
 function shareData(k){
   const o = location.origin + "/";
   if(k === "champ" && S.game && S.game.champion){
+    if(S.game.noche) return {text:`Esta noche vemos ${BY_ID[S.game.champion].t}. Lo hemos decidido a duelos en movieRetos. ¿Y vosotros?`, url:o};
     return {text:`Mi mejor película en movieRetos: ${BY_ID[S.game.champion].t}. Ganó una batalla a votación. ¿Cuál sería la tuya?`, url:o};
   }
   if(k === "room" && SALA.state && SALA.state.champ && BY_ID[SALA.state.champ]) return {text:`Hemos votado la mejor película en movieRetos: ${BY_ID[SALA.state.champ].t}. ¿Cuál sería la tuya?`, url:o};
   if(k === "ne" && S.ne) return {text:`Cartelera en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url:o};
   if(k === "cr" && S.cr) return {text:`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url:o};
+  if(k === "vistas"){ const c = viCuenta(), lvl = viNivel(c.v, c.r); if(c.r) return {text:`He visto ${c.v} de ${c.r} películas en movieRetos${lvl ? ` («${lvl}»)` : ""}. ¿Y tú?`, url:o + "?vistas"}; }
+  if(k === "compat" && S.cp){
+    const c = S.cp, n = c.films.length / 2;
+    if(c.paso === "enviar") return {text:`¿Somos compatibles en cine? Yo ya he elegido entre ${n} parejas de películas. Elige tú y vemos en cuánto coincidimos.`, url:cpLink(c)};
+    if(c.paso === "resultado"){ const r = cpRes(c); return {text:`Compatibilidad de cine: ${r.pct} %. «${cpFrase(r.pct)}». Hemos coincidido en ${r.m} de ${r.n} duelos.`, url:cpLink(c)}; }
+    return {text:"¿Somos compatibles en cine? Un test de 16 duelos de películas para dos, en movieRetos.", url:o + "?compat"};
+  }
   if(k === "reto"){ const r = retoState(); if(r && r.done) return {text:retoShareText(r).split("\n").slice(0, -1).join("\n"), url:o + "?reto"}; }
   return {text:"movieRetos: el juego de películas para jugar en casa, con el móvil de cada uno. Batallas, mímica, adivinar títulos… Gratis y sin registro.", url:o};
 }
@@ -1422,9 +1467,25 @@ async function shareChamp(){
     <div class="btn-row"><button class="btn secondary" data-act="copy-share">Copiar el texto</button>${navigator.share ? `<button class="btn gold" data-act="share-text">Compartir enlace</button>` : `<button class="btn gold" data-act="close-layer">Listo</button>`}</div>`);
 }
 VIEWS.champ = {
-  top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(battleName(S.game))} · ${S.game.size} películas</span>Fin de la batalla</h1>`,
+  top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(battleName(S.game))}${S.game.noche ? "" : ` · ${S.game.size} películas`}</span>${S.game.noche ? "Decidido" : "Fin de la batalla"}</h1>`,
   body(){
     const g = S.game; const c = BY_ID[g.champion];
+    /* «¿Qué vemos esta noche?»: lo que importa es de qué va y dónde verla */
+    if(g.noche){
+      const vista = VISTAS[c.id] === "v";
+      return `<section class="champ noche">
+        <span class="champ-eyebrow">Esta noche toca</span>
+        <h1>${esc(c.t)}</h1>
+        <div class="champ-card">${cardHTML(c)}</div>
+        ${fichaHTML(c)}
+        <a class="btn primary" href="${dondeVer(c)}" target="_blank" rel="noopener noreferrer" data-uso="donde">Dónde verla</a>
+        <p class="hint">Se abre JustWatch, una web ajena a movieRetos, con las plataformas donde está.</p>
+        ${shareBarHTML("champ", "Avisa a los demás")}
+        <div class="btn-row"><button class="btn secondary" data-act="noche-vista" ${vista ? "disabled" : ""}>${vista ? "Vista" : "Ya la hemos visto"}</button><button class="btn secondary" data-act="noche-go">Elegir otra</button></div>
+        <p class="saved" id="saved-line">${esc(savedLine())}</p>
+        <button class="link" data-act="undo" style="margin:0 auto">Deshacer el último duelo</button>
+      </section>`;
+    }
     const path = g.duels.filter(d => d.startsWith(g.champion + ">")).map(d => d.split(">")[1]);
     let n = g.size;
     const rounds = path.map(() => { const r = roundShort(n); n /= 2; return r; });
@@ -1451,7 +1512,11 @@ VIEWS.champ = {
       ${isWide() ? "" : installHTML()}
     </section>`;
   },
-  mount(){ confetti(); sfx("win"); if(S.game && S.game.sala && SALA.role === "host") salaSend({t:"champ", id:S.game.champion}); }
+  mount(){
+    const g = S.game;
+    if(g && g.noche && !g.nfin){ g.nfin = 1; cuenta("noche.fin"); }
+    confetti(); sfx("win"); if(g && g.sala && SALA.role === "host") salaSend({t:"champ", id:g.champion});
+  }
 };
 function confetti(){
   if(reduceMotion()) return;
@@ -1529,6 +1594,7 @@ function openFilm(id){
   const pct = s && (s.w+s.l) ? Math.round(s.w/(s.w+s.l)*100) : 0;
   openSheet(`<div class="detail-card">${cardHTML(f)}</div>
     <h2 style="text-align:center">${esc(f.t)}</h2>
+    ${RETIRED.has(id) ? "" : `<div class="mine-acts" id="mine-acts">${mineActsHTML(id)}</div>`}
     ${fichaHTML(f)}${recNoteHTML(f)}
     ${s ? `<div class="stats">
       <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
@@ -2537,6 +2603,12 @@ VIEWS.reglas = {
         <li>Pon letras de una en una, en un orden mezclado. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
         <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
+      </ol>
+      <div><h2>Tu videoclub</h2></div>
+      <ol>
+        <li><strong>¿Cuántas has visto?</strong> Las películas salen de una en una, en tandas de 20. Dices si la has visto, si la quieres ver o no. Te queda tu cifra, tu carné de socio y tus listas de vistas y pendientes.</li>
+        <li><strong>¿Sois compatibles?</strong> Eliges entre 16 parejas de películas y mandas el enlace. La otra persona vota las mismas, sin ver tus respuestas, y sale en cuánto coincidís y la película que os separa.</li>
+        <li><strong>¿Qué vemos esta noche?</strong> Una batalla corta con ocho películas: primero tus pendientes y después otras que no has visto. La que quede en pie es la de hoy, con un enlace para mirar dónde verla.</li>
       </ol>
       <div><h2>Creativo</h2></div>
       <ol>
@@ -4063,7 +4135,7 @@ function salaPjChampHTML(st){
 /* ---------- Acciones de Personajes ---------- */
 const PJA = {
   "pj-back"(){ closeSheet(); go("pj"); },
-  "reset-view"(el){ const k = SAVED_OF[el.dataset.v]; if(k) lsDel(k); if(el.dataset.v === "cr") S.cr = null; if(el.dataset.v === "ne") S.ne = null; if(/^pj/.test(el.dataset.v)) S.pjg = null; if(/^(duel|champ)$/.test(el.dataset.v)) S.game = null; toast("Partida borrada"); go("home"); },
+  "reset-view"(el){ const k = SAVED_OF[el.dataset.v]; if(k) lsDel(k); if(el.dataset.v === "cr") S.cr = null; if(el.dataset.v === "ne") S.ne = null; if(/^pj/.test(el.dataset.v)) S.pjg = null; if(/^(duel|champ)$/.test(el.dataset.v)) S.game = null; if(el.dataset.v === "compat") S.cp = null; toast("Partida borrada"); go("home"); },
   "pj-retry"(){ PJ.err = false; if(S.view === "sala") salaRefresh(); else render(true); },
   "pj-setup"(el){ S.pjSetup.kind = el.dataset.k === "p" ? "p" : "g"; go("pjsetup"); },
   "pj-kind"(el){ S.pjSetup.kind = el.dataset.v === "p" ? "p" : "g"; render(true); },
@@ -4183,6 +4255,373 @@ function sfx(kind){
     else if(kind === "point"){ beep(a, 988, .1, "triangle", .14); beep(a, 1319, .2, "triangle", .12, .09); }
   }catch(e){}
 }
+
+/* ================= Tu videoclub (noviembre de 2026) =================
+   Tres usos que no son un juego de mesa, para que haya un motivo para volver y para pasárselo a alguien:
+   · «¿Cuántas has visto?»: las películas de una en una, en tandas de 20; dices si la has visto, si la quieres ver o no.
+     Sale tu cifra y se quedan tus listas (vistas y pendientes).
+   · «¿Sois compatibles?»: 16 duelos que se mandan por enlace. La otra persona vota los mismos y sale en cuánto coincidís.
+   · «¿Qué vemos esta noche?»: una Batalla de 8 sacada de tus pendientes y de lo que no has visto, con «Dónde verla» al final.
+   Todo se guarda en el móvil (mr.vistas, mr.compat). El test de compatibilidad viaja en el propio enlace: no hay servidor. */
+
+/* ---------- ¿Cuántas has visto? ---------- */
+/* mr.vistas = {id: "v" vista · "p" pendiente (quiero verla) · "n" no vista} */
+let VISTAS = lsGet("mr.vistas", {});
+const VI_TANDA = 20;
+const VI_TXT = {v:"Vista", p:"Pendiente", n:"No vista"};
+/* Orden fijo, el mismo para todo el mundo y en cualquier móvil: primero el núcleo de populares, después el resto, cada grupo
+   barajado con una huella del id (no cambia al añadir películas: las nuevas se intercalan). Así las primeras tandas son de
+   títulos conocidos y dos personas que comparan cifras han visto pasar las mismas películas. */
+function viHash(id){
+  let h = 2166136261; for(const ch of id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+let viOrdenC = null;
+function viOrden(){
+  if(viOrdenC) return viOrdenC;
+  const ids = deckIds("all"), by = (a, b) => viHash(a) - viHash(b) || (a < b ? -1 : 1);
+  return viOrdenC = ids.filter(isCore).sort(by).concat(ids.filter(id => !isCore(id)).sort(by));
+}
+/* Cuántas hay de cada (solo películas en juego): v vistas, p pendientes, n no vistas y r repasadas (la suma) */
+function viCuenta(){
+  const c = {v:0, p:0, n:0};
+  for(const id of viOrden()){ const s = VISTAS[id]; if(VI_TXT[s]) c[s]++; }
+  c.r = c.v + c.p + c.n;
+  return c;
+}
+const viSiguiente = () => viOrden().find(id => !VI_TXT[VISTAS[id]]) || null;
+function viPon(id, st){
+  if(!BY_ID[id]) return;
+  if(VI_TXT[st]) VISTAS[id] = st; else delete VISTAS[id];
+  lsSet("mr.vistas", VISTAS);
+}
+/* La categoría del carné, por el porcentaje de vistas entre las repasadas (hace falta una tanda entera) */
+function viNivel(v, r){
+  if(r < VI_TANDA) return "";
+  const x = v / r;
+  return x >= .9 ? "Leyenda del videoclub" : x >= .75 ? "Socio de honor" : x >= .5 ? "Cliente habitual" : x >= .25 ? "Cliente de fin de semana" : "Recién llegado al barrio";
+}
+/* «Dónde verla»: un enlace normal a la búsqueda de JustWatch (una web ajena): no se carga nada suyo ni se le manda más que el título */
+const dondeVer = f => "https://www.justwatch.com/es/buscar?q=" + encodeURIComponent(f.t);
+/* En la ficha de una película: marcarla como vista o pendiente y mirar dónde verla */
+function mineActsHTML(id){
+  const f = BY_ID[id], st = VISTAS[id];
+  return `<button class="pill-btn" data-act="vi-mark" data-id="${id}" data-v="v" aria-pressed="${st === "v"}">${I.check}La he visto</button>
+    <button class="pill-btn" data-act="vi-mark" data-id="${id}" data-v="p" aria-pressed="${st === "p"}">${I.mark}Quiero verla</button>
+    <a class="pill-btn" href="${dondeVer(f)}" target="_blank" rel="noopener noreferrer" data-uso="donde">Dónde verla</a>`;
+}
+function viPaso(){
+  const vi = S.vi;
+  if(vi.paso === "carta" && !viSiguiente()) vi.paso = vi.n ? "tanda" : "inicio";
+  if(vi.paso === "tanda" && !vi.n) vi.paso = "inicio";
+  return vi.paso;
+}
+const RAYAS5 = '<div class="carne-rayas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
+VIEWS.vistas = {
+  get fixed(){ return viPaso() === "carta"; },
+  top(){
+    const p = viPaso();
+    if(p === "carta") return `<button class="icon-btn" data-act="vi-inicio" aria-label="Parar y ver mi cifra">${I.x}</button><h1 class="tb-title"><span class="tb-sub">Tu videoclub</span>¿La has visto?</h1>`;
+    return topBack(p === "lista" ? "Mis listas" : "¿Cuántas has visto?", "Tu videoclub", p === "inicio" ? "home" : "vi-inicio");
+  },
+  body(){
+    const vi = S.vi, c = viCuenta(), next = viSiguiente();
+    viPaso();
+    const lvl = viNivel(c.v, c.r);
+    const noche = `<button class="mrow n" data-act="noche"><span class="mrow-ico">${I.tv}</span><span class="mrow-txt"><b>¿Qué vemos esta noche?</b><span>${c.p ? `Tienes ${c.p} ${c.p === 1 ? "pendiente" : "pendientes"}. Que quede una.` : "Ocho que no has visto. Que quede una."}</span></span>${I.chev}</button>`;
+    if(vi.paso === "carta"){
+      const f = BY_ID[next];
+      return `<h2 class="sr-only">${esc(f.t)} (${f.y}), de ${esc(f.d)}</h2>
+        <div class="vi-stage"><div class="vi-card" id="vi-card">${cardHTML(f)}<span class="stamp" aria-hidden="true"></span></div></div>
+        <footer class="vi-bar">
+          <div class="vi-info">${fichaOf(next) ? `<button class="link" data-act="info" data-id="${next}">¿No te suena? De qué va</button>` : ""}</div>
+          <div class="vi-ans">
+            <button class="btn secondary" data-act="vi-set" data-v="n" aria-label="No la he visto">No</button>
+            <button class="btn want" data-act="vi-set" data-v="p" aria-label="No la he visto, pero quiero verla">${I.mark}Quiero verla</button>
+            <button class="btn primary" data-act="vi-set" data-v="v" aria-label="Sí, la he visto">Sí</button>
+          </div>
+          <div class="duel-actions">
+            <button class="pill-btn" data-act="vi-undo" ${vi.hist.length ? "" : "disabled"}>${I.undo}Deshacer</button>
+            <span class="duel-count">${Math.min(vi.n + 1, VI_TANDA)}/${VI_TANDA}</span>
+            <button class="pill-btn" data-act="vi-inicio">Parar aquí</button>
+          </div>
+          <div class="progress" aria-label="Progreso de la tanda"><i style="width:${Math.round(vi.n / VI_TANDA * 100)}%"></i></div>
+        </footer>`;
+    }
+    if(vi.paso === "tanda"){
+      return `<section class="vi">
+        <p class="neon-hint">${next ? "Tanda completada" : "Te las has repasado todas"}</p>
+        <h2 class="vi-big">Has visto <em>${vi.v}</em> de ${vi.n}</h2>
+        <p class="vi-lead">En total llevas <b>${c.v} ${c.v === 1 ? "vista" : "vistas"} de ${c.r}</b>.${lvl ? ` Tu carné dice: <b>${esc(lvl)}</b>.` : ""}</p>
+        ${next ? `<button class="btn primary" data-act="vi-go">Seguir con ${VI_TANDA} más</button>` : ""}
+        ${shareBarHTML("vistas", "Presume de cifra")}
+        <div class="btn-row"><button class="btn secondary" data-act="vi-lista" data-v="p">Pendientes · ${c.p}</button><button class="btn secondary" data-act="vi-inicio">Mi carné</button></div>
+        ${noche}
+      </section>`;
+    }
+    if(vi.paso === "lista"){
+      const tab = vi.tab === "v" ? "v" : "p";
+      const ids = viOrden().filter(id => VISTAS[id] === tab).sort((a, b) => BY_ID[a].t.localeCompare(BY_ID[b].t, "es"));
+      const rows = ids.map(id => { const f = BY_ID[id], t = esc(f.t);
+        return `<li class="vl"><button class="vl-main" data-act="film" data-id="${id}"><span class="row-main pal" style="${paletteStyle(f)}"><span class="row-title">${t}</span><span class="row-sub">${f.y} · ${esc(f.d)}</span></span></button>${tab === "p" ? `<button class="icon-btn vl-b ok" data-act="vi-mark" data-id="${id}" data-v="v" aria-label="Ya he visto ${t}">${I.check}</button>` : ""}<button class="icon-btn vl-b" data-act="vi-clear" data-id="${id}" aria-label="Quitar ${t} de la lista">${I.x}</button></li>`; }).join("");
+      return `<section class="vi vi-list">
+        <div class="seg"><button data-act="vi-lista" data-v="p" aria-pressed="${tab === "p"}">Pendientes · ${c.p}</button><button data-act="vi-lista" data-v="v" aria-pressed="${tab === "v"}">Vistas · ${c.v}</button></div>
+        ${tab === "p" && ids.length ? noche : ""}
+        ${ids.length ? `<ol class="rows">${rows}</ol>` : `<p class="empty">${tab === "p" ? "Aún no tienes pendientes. Cuando una película te apetezca, toca «Quiero verla» y se queda aquí apuntada." : "Aún no has marcado ninguna como vista."}</p>`}
+        ${next ? `<button class="btn ${ids.length ? "secondary" : "primary"}" data-act="vi-go">${c.r ? "Seguir tachando" : "Empezar"}</button>` : ""}
+      </section>`;
+    }
+    /* Portada: la presentación la primera vez; después, el carné de socio con tu cifra */
+    if(!c.r){
+      const fan = viOrden().slice(0, 3).map(id => `<div>${cardHTML(BY_ID[id])}</div>`).join("");
+      return `<section class="vi">
+        <div class="vi-fan" aria-hidden="true">${fan}</div>
+        <h2 class="vi-big">¿Cuántas has visto?</h2>
+        <p class="vi-lead">Te enseñamos las películas de una en una y tú dices si la has visto. En un minuto tienes tu cifra para presumir.</p>
+        <button class="btn primary" data-act="vi-go">Empezar</button>
+        <p class="hint">Se guarda solo en este móvil. Para cuando quieras y sigue otro día.</p>
+      </section>`;
+    }
+    return `<section class="vi">
+      <div class="carne">${RAYAS5}
+        <p class="carne-k">Carné de socio · movieRetos</p>
+        <p class="carne-n"><b>${c.v}</b><span>${c.v === 1 ? "película vista" : "películas vistas"}<br>de ${c.r} repasadas</span></p>
+        ${lvl ? `<p class="carne-l">${esc(lvl)}</p>` : `<p class="carne-l off">Repasa ${VI_TANDA - c.r} más y te damos tu categoría</p>`}
+      </div>
+      ${next ? `<button class="btn primary" data-act="vi-go">Seguir tachando</button>` : `<p class="hint">Te las has repasado todas. Cuando lleguen películas nuevas, saldrán aquí.</p>`}
+      <div class="btn-row"><button class="btn secondary" data-act="vi-lista" data-v="p">Pendientes · ${c.p}</button><button class="btn secondary" data-act="vi-lista" data-v="v">Vistas · ${c.v}</button></div>
+      ${shareBarHTML("vistas", "Presume de cifra")}
+      ${noche}
+    </section>`;
+  }
+};
+function viSet(st){
+  const vi = S.vi; if(S.view !== "vistas" || vi.paso !== "carta" || vi.lock || !VI_TXT[st]) return;
+  const id = viSiguiente(); if(!id) return;
+  if(!vi.cont){ vi.cont = true; cuenta("vistas.inicio"); }
+  viPon(id, st); vi.hist.push(id); vi.n++; if(st === "v") vi.v++;
+  const card = $("#vi-card");
+  if(card){ card.classList.add("is-" + st); const s = card.querySelector(".stamp"); if(s) s.textContent = VI_TXT[st]; }
+  vibrate(12); if(st === "v") sfx("pick"); else if(st === "p") sfx("point");
+  vi.lock = true;
+  setTimeout(() => {
+    vi.lock = false;
+    if(S.view !== "vistas" || vi.paso !== "carta") return;
+    if(vi.n >= VI_TANDA || !viSiguiente()){ vi.paso = "tanda"; cuenta("vistas.fin"); }
+    render();
+  }, reduceMotion() ? 120 : 280);
+}
+
+/* ---------- ¿Sois compatibles? ---------- */
+/* Quien lo empieza elige entre 16 parejas de películas del núcleo de populares. El enlace que manda lleva las películas y sus
+   respuestas: ?c=<películas>.<respuestas>&a=<su nombre>. Quien lo recibe vota los mismos duelos sin ver las del otro, y su
+   resultado es otro enlace con las dos respuestas (?c=<películas>.<unas>.<otras>&a=…&b=…), para devolvérselo.
+   Cada película son 4 letras (la serie y el número en base 36: az030 → az0u) y las respuestas, un número en base 36 (un bit
+   por duelo: 0 la primera, 1 la segunda). Las películas van en el enlace y no en una semilla para que el test siga valiendo
+   aunque cambie la lista de películas. */
+const CP_N = 16;
+const cpEnc = id => { const f = BY_ID[id]; return f.s + f.n.toString(36).padStart(2, "0"); };
+function cpDec(c){ const n = parseInt(c.slice(2), 36), id = n > 0 ? c.slice(0, 2) + String(n).padStart(3, "0") : ""; return BY_ID[id] ? id : null; }
+const cpBits = ans => ans.reduce((x, v, i) => x + (v ? 2 ** i : 0), 0).toString(36).padStart(4, "0");
+function cpUnbits(s, n){
+  if(!/^[0-9a-z]{1,5}$/.test(s)) return null;
+  const x = parseInt(s, 36); if(!(x >= 0) || x >= 2 ** n) return null;
+  return Array.from({length:n}, (_, i) => Math.floor(x / 2 ** i) % 2);
+}
+const cpNombre = s => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 18);
+function cpNuevo(){
+  return {films:shuffle(deckIds("all").filter(isCore)).slice(0, CP_N * 2), i:0, ans:[], rol:"a", otra:null, na:savedName(), nb:"", paso:"intro"};
+}
+function cpGuarda(){
+  const c = S.cp; if(!c || c.rol === "ver") return;
+  lsSet("mr.compat", {films:c.films, ans:c.ans, rol:c.rol, otra:c.otra, na:c.na, nb:c.nb, ini:c.paso !== "intro"});
+}
+/* Lo guardado (o lo que llega), comprobado: películas que existen, en parejas, y respuestas de 0 o 1 */
+function cpValida(o){
+  if(!o || !Array.isArray(o.films) || o.films.length < 8 || o.films.length > 40 || o.films.length % 2 || !o.films.every(id => typeof id === "string" && BY_ID[id])) return null;
+  const n = o.films.length / 2, bin = a => Array.isArray(a) ? a.slice(0, n).map(v => v ? 1 : 0) : [];
+  const c = {films:o.films.slice(), i:0, ans:bin(o.ans), rol:o.rol === "b" ? "b" : "a", otra:null, na:cpNombre(o.na), nb:cpNombre(o.nb), paso:"intro"};
+  if(c.rol === "b"){ c.otra = bin(o.otra); if(c.otra.length !== n) return null; }
+  c.i = c.ans.length;
+  c.paso = c.i >= n ? (c.rol === "a" ? "enviar" : "resultado") : (c.i > 0 || o.ini) ? "duelo" : "intro";
+  return c;
+}
+function cpCarga(){ return S.cp || (S.cp = cpValida(lsGet("mr.compat", null)) || cpNuevo()); }
+/* Un enlace que llega (ver arriba). Devuelve si era válido. */
+function cpAbre(code, a, b){
+  const m = /^((?:[a-z]{2}[0-9a-z]{2}){8,40})\.([0-9a-z]{1,5})(?:\.([0-9a-z]{1,5}))?$/.exec(String(code || ""));
+  if(!m || (m[1].length / 4) % 2) return false;
+  const films = m[1].match(/.{4}/g).map(cpDec);
+  if(films.some(x => !x) || new Set(films).size !== films.length) return false;
+  const n = films.length / 2, A = cpUnbits(m[2], n), B = m[3] ? cpUnbits(m[3], n) : null;
+  if(!A || (m[3] && !B)) return false;
+  const mio = cpValida(lsGet("mr.compat", null)), igual = !!mio && mio.films.join() === films.join();
+  if(B) S.cp = {films, i:n, ans:B, rol:"ver", otra:A, na:cpNombre(a), nb:cpNombre(b), paso:"resultado", soy:igual ? mio.rol : ""};
+  else if(igual) S.cp = mio;   // tu propio test, o uno que ya estabas contestando: sigue donde estaba
+  else { S.cp = {films, i:0, ans:[], rol:"b", otra:A, na:cpNombre(a), nb:savedName(), paso:"intro"}; cpGuarda(); }
+  return true;
+}
+function cpRes(c){
+  const n = c.films.length / 2, dif = []; let m = 0;
+  for(let i = 0; i < n; i++){ if(c.otra[i] === c.ans[i]) m++; else dif.push(i); }
+  return {n, m, pct:Math.round(100 * m / n), dif};
+}
+const cpFrase = p => p >= 100 ? "Almas gemelas de videoclub" : p >= 80 ? "Compartís estantería" : p >= 60 ? "Podéis compartir sofá" : p >= 40 ? "Habrá que negociar el mando" : p >= 20 ? "Uno elige la peli y el otro, la cena" : "Mejor quedad para cenar";
+/* Cómo se llama cada uno en el resultado: [quien lo empezó, quien contestó] */
+function cpPar(c){
+  const yoA = c.rol === "a" || c.soy === "a", yoB = c.rol === "b" || c.soy === "b";
+  return [yoA ? "Tú" : c.na || (yoB ? "Quien te lo mandó" : "Quien lo empezó"), yoB ? "Tú" : c.nb || "Quien contestó"];
+}
+function cpLink(c){
+  const o = location.origin + "/?c=" + c.films.map(cpEnc).join("") + ".", q = (k, v) => v ? "&" + k + "=" + encodeURIComponent(v) : "";
+  return c.rol === "a" ? o + cpBits(c.ans) + q("a", c.na) : o + cpBits(c.otra) + "." + cpBits(c.ans) + q("a", c.na) + q("b", c.nb);
+}
+function cpPick(side){
+  const c = S.cp; if(S.view !== "compat" || !c || c.paso !== "duelo" || c.lock) return;
+  const n = c.films.length / 2;
+  c.lock = true; c.ans[c.i] = side ? 1 : 0; c.ans.length = c.i + 1;
+  const els = document.querySelectorAll(".cp-stage .pick");
+  if(els.length === 2){ els[side].classList.add("win"); els[1 - side].classList.add("dim"); const s = els[side].querySelector(".stamp"); if(s) s.textContent = "Esta"; }
+  vibrate(15); sfx("pick");
+  setTimeout(() => {
+    c.lock = false; if(S.cp !== c) return;
+    c.i++;
+    if(c.i >= n){ c.paso = c.rol === "a" ? "enviar" : "resultado"; cuenta("compat.fin"); if(c.rol === "b") cuenta("compat.responde"); }
+    cpGuarda();
+    if(S.view === "compat") render();
+  }, reduceMotion() ? 150 : 420);
+}
+const CP_PASOS = [["Elige entre 16 parejas", "En cada una, toca la película que prefieras. Sin pensarlo mucho."], ["Mándaselo a alguien", "A tu pareja, a tu cuñado o al grupo. Le llegan los mismos duelos, sin ver tus respuestas."], ["Sale vuestro porcentaje", "En cuántos coincidís y cuál es la película que os separa."]];
+VIEWS.compat = {
+  get fixed(){ return cpCarga().paso === "duelo"; },
+  top(){
+    const c = cpCarga(), n = c.films.length / 2;
+    if(c.paso === "duelo") return `<button class="icon-btn" data-act="home" aria-label="Salir (se guarda)">${I.x}</button><h1 class="tb-title"><span class="tb-sub osd">▶ Play · duelo ${c.i + 1}/${n}</span>¿Cuál prefieres?</h1>`;
+    return topBack("¿Sois compatibles?", "Tu videoclub");
+  },
+  body(){
+    const c = cpCarga(), n = c.films.length / 2;
+    if(c.paso === "duelo"){
+      const fa = BY_ID[c.films[c.i * 2]], fb = BY_ID[c.films[c.i * 2 + 1]];
+      const strip = `<div class="round-strip" role="img" aria-label="Duelo ${c.i + 1} de ${n}">${Array.from({length:n}, (_, i) => i < c.i ? `<i class="done" style="${paletteStyle(BY_ID[c.films[i * 2 + c.ans[i]]])}"></i>` : `<i class="${i === c.i ? "now" : ""}"></i>`).join("")}</div>`;
+      const slot = (f, side) => `<div class="slot"><button class="pick" data-act="cp-pick" data-side="${side}" aria-label="Prefiero ${esc(f.t)}">${cardHTML(f, "", true)}${stripHTML(f)}<span class="stamp" aria-hidden="true"></span></button>${infoBtn(f)}</div>`;
+      return `<div class="stage cp-stage">${strip}<section class="duel">${slot(fa, 0)}<div class="vs" aria-hidden="true">VS</div>${slot(fb, 1)}</section></div>
+        <footer class="duel-bar">
+          <p class="neon-hint" style="font-size:16px">◀ Toca la que prefieras ▶</p>
+          <div class="duel-actions"><button class="pill-btn" data-act="cp-undo" ${c.i ? "" : "disabled"}>${I.undo}Deshacer</button><span class="duel-count">${c.i + 1}/${n}</span><span></span></div>
+          <div class="progress" aria-label="Progreso del test"><i style="width:${Math.round(c.i / n * 100)}%"></i></div>
+        </footer>`;
+    }
+    if(c.paso === "enviar"){
+      return `<section class="vi">
+        <p class="neon-hint">Tus ${n} respuestas están guardadas</p>
+        <h2 class="vi-big">Ahora, mándaselo</h2>
+        <p class="vi-lead">A tu pareja, a tu cuñado o al grupo. Le salen los mismos duelos, sin ver lo que has elegido tú. Al terminar verá vuestro resultado y te lo podrá mandar.</p>
+        <div class="cp-name"><label class="field-label" for="cp-name">Tu nombre, para que sepa quién le reta</label>
+          <input id="cp-name" class="big-input name" maxlength="18" value="${esc(c.na)}" placeholder="Opcional" autocomplete="off" enterkeyhint="done"></div>
+        <button class="btn primary" data-act="cp-send">Mandar el test</button>
+        <div id="cp-share">${shareBarHTML("compat", "O directamente por aquí")}</div>
+        <button class="link" data-act="cp-nuevo" style="margin:0 auto">Empezar otro test distinto</button>
+      </section>`;
+    }
+    if(c.paso === "resultado"){
+      const r = cpRes(c), [A, B] = cpPar(c), yoB = c.rol === "b";
+      const quien = B === "Tú" ? `${esc(A)} y tú` : A === "Tú" ? `Tú y ${esc(B)}` : `${esc(A)} y ${esc(B)}`;
+      let sep = "";
+      if(r.dif.length){
+        const i = r.dif[0], fx = BY_ID[c.films[i * 2 + c.otra[i]]], fy = BY_ID[c.films[i * 2 + c.ans[i]]];
+        sep = `<div><span class="field-label">La película que os separa</span>
+          <div class="cp-two"><div><div class="cp-cov">${cardHTML(fx)}</div><b>${esc(A)}</b></div><span class="cp-vs" aria-hidden="true">VS</span><div><div class="cp-cov">${cardHTML(fy)}</div><b>${esc(B)}</b></div></div></div>`;
+      }
+      const filas = Array.from({length:n}, (_, i) => {
+        const fa = BY_ID[c.films[i * 2 + c.otra[i]]], fb = BY_ID[c.films[i * 2 + c.ans[i]]];
+        return c.otra[i] === c.ans[i]
+          ? `<li class="ok"><i aria-hidden="true">=</i><b>${esc(fa.t)}</b> <span>· los dos, antes que ${esc(BY_ID[c.films[i * 2 + 1 - c.ans[i]]].t)}</span></li>`
+          : `<li class="no"><i aria-hidden="true">≠</i><span>${esc(A)}:</span> <b>${esc(fa.t)}</b> <span>· ${esc(B)}:</span> <b>${esc(fb.t)}</b></li>`;
+      }).join("");
+      const devolver = yoB ? `<div class="cp-name"><label class="field-label" for="cp-name">Tu nombre, para que sepa quién ha contestado</label>
+          <input id="cp-name" class="big-input name" maxlength="18" value="${esc(c.nb)}" placeholder="Opcional" autocomplete="off" enterkeyhint="done"></div>
+        <button class="btn primary" data-act="cp-send">Mandarle el resultado${c.na ? " a " + esc(c.na) : ""}</button>
+        <div id="cp-share">${shareBarHTML("compat", "O directamente por aquí")}</div>`
+        : `<div id="cp-share">${shareBarHTML("compat", "Enseñad el resultado")}</div>`;
+      return `<section class="vi cp-res">
+        <p class="neon-hint">${quien}</p>
+        <div class="cp-pct" role="img" aria-label="${r.pct} por ciento"><b>${r.pct}</b><span>%</span></div>
+        <h2 class="vi-big sm">${esc(cpFrase(r.pct))}</h2>
+        <p class="vi-lead">Habéis coincidido en <b>${r.m} de ${r.n}</b> duelos.</p>
+        ${sep}
+        ${devolver}
+        <details class="more"><summary><span><b>Duelo a duelo</b><small>Qué eligió cada uno</small></span>${I.chev}</summary><div class="more-body"><ol class="cp-list">${filas}</ol></div></details>
+        <div class="btn-row"><button class="btn secondary" data-act="noche">¿Qué vemos hoy?</button><button class="btn ${yoB ? "secondary" : "primary"}" data-act="cp-nuevo">${c.rol === "ver" && !c.soy ? "Hacer mi test" : "Hacer otro test"}</button></div>
+      </section>`;
+    }
+    /* Presentación: para quien lo empieza o para quien lo recibe */
+    const reto = c.rol === "b";
+    return `<section class="vi">
+      ${reto ? `<p class="neon-hint">${c.na ? esc(c.na) + " te reta" : "Te han retado"}</p>` : ""}
+      <h2 class="vi-big">¿Sois compatibles?</h2>
+      <p class="vi-lead">${reto ? `${c.na ? esc(c.na) : "Alguien"} ya ha elegido entre ${n} parejas de películas. Elige tú, sin ver sus respuestas, y sale en cuánto coincidís.` : "Un test de cine para dos. Tú eliges, se lo mandas a quien quieras y veis en cuánto coincidís."}</p>
+      ${reto ? "" : `<ol class="howto cp-how">${CP_PASOS.map(([t, d], i) => `<li><span class="howto-n">${i + 1}</span><span><b>${esc(t)}</b><span>${esc(d)}</span></span></li>`).join("")}</ol>`}
+      <button class="btn primary" data-act="cp-go">Empezar</button>
+      <p class="hint">Sin registro. Tus respuestas viajan en el enlace que mandas: no se guardan en ningún servidor.</p>
+    </section>`;
+  }
+};
+
+/* ---------- ¿Qué vemos esta noche? ---------- */
+/* Ocho candidatas: primero tus pendientes; si no llegan, películas que no has marcado como vistas (60 % del núcleo, como
+   siempre); y solo si lo has visto casi todo, cualquiera. Después es una Batalla normal de 8 (g.noche) con otro final. */
+function nocheIds(aud){
+  const pool = poolFor({theme:aud === "fam" ? "fam" : "normal"});
+  let ids = shuffle(pool.filter(id => VISTAS[id] === "p")).slice(0, 8);
+  if(ids.length < 8) ids = ids.concat(mixPick(pool.filter(id => VISTAS[id] !== "v" && VISTAS[id] !== "p"), 8 - ids.length));
+  if(ids.length < 8) ids = ids.concat(shuffle(pool.filter(id => !ids.includes(id))).slice(0, 8 - ids.length));
+  return shuffle(ids);
+}
+function openNoche(){
+  const fam = S.nocheAud === "fam", pool = poolFor({theme:fam ? "fam" : "normal"});
+  const p = pool.filter(id => VISTAS[id] === "p").length, v = pool.filter(id => VISTAS[id] === "v").length;
+  const de = p >= 8 ? "Salen ocho de tus pendientes." : p ? `${p === 1 ? "Sale tu pendiente" : "Salen tus " + p + " pendientes"} y otras que no has visto.` : v ? "Salen ocho que no has marcado como vistas."
+    : "Salen ocho al azar. Si antes marcas las que has visto en «¿Cuántas has visto?», aquí solo saldrán las que te faltan.";
+  openSheet(`<h2>¿Qué vemos esta noche?</h2>
+    <p class="lead">Elegid entre dos, siete veces. La que quede en pie es la de hoy. ${de}</p>
+    ${poolFor({theme:"fam"}).length >= 8 ? `<div class="seg" style="margin-bottom:14px"><button data-act="noche-aud" data-v="normal" aria-pressed="${!fam}">Normal</button><button data-act="noche-aud" data-v="fam" aria-pressed="${fam}">Con niños</button></div>` : ""}
+    <div class="btn-row"><button class="btn secondary" data-act="close-layer">Ahora no</button><button class="btn primary" data-act="noche-go">Empezar</button></div>`);
+}
+const VCA = {
+  "vi-go"(){ Object.assign(S.vi, {paso:"carta", n:0, v:0, hist:[], cont:false}); render(); },
+  "vi-inicio"(){ S.vi.paso = "inicio"; render(); },
+  "vi-lista"(el){ S.vi.paso = "lista"; S.vi.tab = el.dataset.v === "v" ? "v" : "p"; render(); },
+  "vi-set"(el){ viSet(el.dataset.v); },
+  "vi-undo"(){
+    const vi = S.vi, id = vi.hist.pop(); if(!id || vi.lock) return;
+    if(VISTAS[id] === "v") vi.v = Math.max(0, vi.v - 1);
+    viPon(id, ""); vi.n = Math.max(0, vi.n - 1); render();
+  },
+  "vi-mark"(el){
+    const id = el.dataset.id, st = el.dataset.v; if(!BY_ID[id]) return;
+    viPon(id, VISTAS[id] === st ? "" : st);
+    const box = $("#mine-acts"); if(box) box.innerHTML = mineActsHTML(id);
+    if(S.view === "vistas" || S.view === "home") render(true);
+    if(VISTAS[id] === st) toast(st === "v" ? "Apuntada como vista" : "Apuntada en tus pendientes");
+  },
+  "vi-clear"(el){ viPon(el.dataset.id, ""); render(true); },
+  "cp-go"(){ const c = cpCarga(); if(c.paso !== "intro") return; c.paso = "duelo"; cuenta("compat.inicio"); cpGuarda(); render(); },
+  "cp-pick"(el){ cpPick(+el.dataset.side); },
+  "cp-undo"(){ const c = S.cp; if(!c || c.paso !== "duelo" || c.lock || !c.i) return; c.i--; c.ans.length = c.i; cpGuarda(); render(); },
+  "cp-nuevo"(){ S.cp = cpNuevo(); cpGuarda(); render(); },
+  "cp-send"(){ const d = shareData("compat"); cuenta("compartir"); shareOut(d.text, d.url); },
+  noche(){ openNoche(); },
+  "noche-aud"(el){ S.nocheAud = el.dataset.v === "fam" ? "fam" : "normal"; openNoche(); },
+  "noche-go"(){
+    closeSheet();
+    const aud = S.nocheAud === "fam" ? "fam" : "normal";
+    cuenta("noche.inicio");
+    startBattle({deck:"all", theme:aud, size:8, tickets:false, players:[], ids:nocheIds(aud), noche:true});
+  },
+  "noche-vista"(){ const g = S.game; if(!g || !g.champion) return; viPon(g.champion, "v"); toast("Apuntada como vista"); render(true); }
+};
 
 /* ================= Instalar en el móvil ================= */
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -4531,7 +4970,7 @@ const A = {
     catch(e){ openSheet(`<h2>Tu resultado</h2><p class="lead">Cópialo y pégalo donde quieras.</p><pre class="share-pre">${esc(shareText)}</pre><button class="btn secondary" data-act="close-layer">Cerrar</button>`); }
   }
 };
-Object.assign(A, PJA);
+Object.assign(A, PJA, VCA);
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if(!el) return;
   if(el.disabled) return;
@@ -4547,6 +4986,13 @@ document.addEventListener("input", e => {
   if(t.dataset.btPlayer != null){ S.setup.players[+t.dataset.btPlayer] = t.value; }
   if(t.dataset.crPlayer != null){ S.crSetup.players[+t.dataset.crPlayer] = t.value; lsSet("mr.crsetup", S.crSetup); clearTimeout(crNameT); crNameT = setTimeout(crSendSetup, 400); }
   if(t.id === "sala-name"){ lsSet("mr.name", t.value.trim().slice(0, 18)); clearTimeout(hnT); hnT = setTimeout(() => salaSend({t:"hname", name:hostName()}), 400); }
+  if(t.id === "cp-name" && S.cp){
+    const c = S.cp, v = cpNombre(t.value);
+    if(c.rol === "a") c.na = v; else if(c.rol === "b") c.nb = v;
+    if(v) lsSet("mr.name", v);
+    cpGuarda();
+    const box = $("#cp-share"); if(box) box.innerHTML = shareBarHTML("compat", "O directamente por aquí");
+  }
   if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); clearTimeout(crNameT); crNameT = setTimeout(() => crSendSetup(S.neSetup), 400); }
 });
@@ -4555,6 +5001,15 @@ document.addEventListener("keydown", e => {
     if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") tapPick(0);
     else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") tapPick(1);
     else if(e.key === "f" || e.key === "F") toggleFullscreen();
+  }
+  if(S.view === "compat" && !$("#layer").innerHTML && S.cp && S.cp.paso === "duelo"){
+    if(e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "1") cpPick(0);
+    else if(e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "2") cpPick(1);
+  }
+  if(S.view === "vistas" && !$("#layer").innerHTML && S.vi.paso === "carta"){
+    if(e.key === "ArrowRight" || e.key === "s" || e.key === "S") viSet("v");
+    else if(e.key === "ArrowLeft" || e.key === "n" || e.key === "N") viSet("n");
+    else if(e.key === "ArrowUp" || e.key === "q" || e.key === "Q") viSet("p");
   }
   if(e.key === "Escape" && $("#layer").innerHTML) closeSheet();
   if(e.key === "Enter" && e.target && e.target.id === "rt-in"){ e.preventDefault(); A["rt-check"](); }
@@ -4571,6 +5026,9 @@ function start(){
   if(sc.length === 4){ S.joinCode = sc; S.view = "join"; history.replaceState(null, "", "/"); }
   else if(qs.has("reto")){ S.view = "reto"; history.replaceState(null, "", "/"); }
   else if(qs.has("personajes")){ S.view = "pj"; history.replaceState(null, "", "/"); }
+  else if(qs.has("c")){ if(cpAbre(qs.get("c"), qs.get("a"), qs.get("b"))) S.view = "compat"; history.replaceState(null, "", "/"); }   // un test de compatibilidad que te han mandado
+  else if(qs.has("compat")){ S.view = "compat"; history.replaceState(null, "", "/"); }
+  else if(qs.has("vistas")){ S.view = "vistas"; history.replaceState(null, "", "/"); }
   else if(location.hash === "#ranking") S.view = "ranking";
   else if(location.hash === "#reglas") S.view = "reglas";
   // Si se entra directo a una pantalla, la portada queda debajo para que «atrás» lleve al inicio
