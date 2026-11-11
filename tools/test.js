@@ -161,6 +161,39 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + "/?personajes"); await wait(800); ok(await mode() === "pj", "Personajes no tiene su fondo");
   });
 
+  await step("Sorteo y pegatinas: una popular sale el triple, y los descubrimientos llevan su pegatina (nunca al votar)", async () => {
+    const p = await mk("sorteo");
+    await p.goto(BASE + "/"); await wait(700);
+    // 400 partidas de 16 con el mazo Normal: cuántas veces sale, de media, una película de cada clase
+    const r = await p.evaluate(() => {
+      const M = window.movieRetos, mazo = M.sorteo(0, "all"), nc = mazo.filter(x => x.popular).length, nr = mazo.length - nc;
+      let c = 0; const N = 400;
+      for (let i = 0; i < N; i++) { const s = M.sorteo(16, "all"); if (new Set(s.map(x => x.id)).size !== 16) return { mal: "repite películas" }; c += s.filter(x => x.popular).length; }
+      const fam = M.sorteo(16, "fam");
+      return { nc, nr, razon: (c / nc) / ((N * 16 - c) / nr), unaVez: new Set(mazo.map(x => x.id)).size === mazo.length,
+        mazoParte: mazo.slice(0, 200).filter(x => x.popular).length / 200, fam: fam.length === 16 && new Set(fam.map(x => x.id)).size === 16 && fam.every(x => x.fam) };
+    });
+    ok(!r.mal, "el sorteo " + r.mal);
+    ok(r.nc > 0 && r.nr > 0, "no hay películas de las dos clases");
+    ok(r.razon > 2.5 && r.razon < 3.6, "una popular no sale el triple que una que no lo es: sale " + r.razon.toFixed(2) + " veces más");
+    ok(r.unaVez, "el mazo de Cartelera y Creativo repite películas");
+    const esperada = 3 * r.nc / (3 * r.nc + r.nr);
+    ok(Math.abs(r.mazoParte - esperada) < 0.08, "el mazo no reparte las populares como el sorteo: " + r.mazoParte.toFixed(2) + " en vez de " + esperada.toFixed(2));
+    ok(r.fam, "el mazo Infantil no da 16 películas infantiles distintas");
+    // Pegatina de descubrimiento: las apuntadas y las de la colección Descubrimientos; con estrella manda la estrella; nunca al votar
+    const m = await p.evaluate(() => {
+      const M = window.movieRetos, fuera = new Set(RETIRADAS), rec = Object.keys(RECOMENDADAS)[0], d = DESCUBRIMIENTOS.find(id => !RECOMENDADAS[id]);
+      const ids = PELICULAS.map(f => f[0] + String(f[1]).padStart(3, "0")).filter(id => !fuera.has(id));
+      const im = ids.find(id => id.startsWith("im") && !RECOMENDADAS[id]), normal = ids.find(id => !id.startsWith("im") && !RECOMENDADAS[id] && !DESCUBRIMIENTOS.includes(id));
+      return { d, lista: M.marcas(d), im: M.marcas(im), rec: M.marcas(rec), normal: M.marcas(normal), voto: M.marcas(d, true) + M.marcas(rec, true) };
+    });
+    ok(m.lista === "d" && m.im === "d", "un descubrimiento no lleva su pegatina");
+    ok(m.rec === "r", "una recomendada no lleva solo su estrella");
+    ok(m.normal === "" && m.voto === "", "sale una pegatina donde no toca (una película sin marca, o mientras se vota)");
+    await p.evaluate(id => window.movieRetos.ficha(id), m.d); await wait(500);
+    ok(await p.$("#layer .cvhs-desc") && (await text(p, "#layer .desc-nota")).includes("Descubrimiento del videoclub"), "la ficha de un descubrimiento no lo dice");
+  });
+
   await step("«Atrás» con una hoja abierta en el inicio la cierra sin salir", async () => {
     const p = await mk("atras");
     await p.goto("about:blank"); await p.goto(BASE + "/"); await wait(700);

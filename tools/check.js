@@ -28,11 +28,11 @@ for (const f of ["public/fichas.json", "public/reto.json", "public/manifest.webm
 
 // 2. Películas
 const app = rd("public/app.js"), worker = rd("src/worker.js");
-let P = [], RET = [], NUC = [], REC = {};
+let P = [], RET = [], NUC = [], REC = {}, DES = [];
 try {
   const ctx = {};
-  vm.runInNewContext(rd("public/peliculas.js") + `;this.P = PELICULAS; this.R = typeof RETIRADAS !== "undefined" ? RETIRADAS : []; this.N = typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : []; this.C = typeof RECOMENDADAS !== "undefined" ? RECOMENDADAS : {};`, ctx);
-  P = ctx.P; RET = ctx.R; NUC = ctx.N; REC = ctx.C || {};
+  vm.runInNewContext(rd("public/peliculas.js") + `;this.P = PELICULAS; this.R = typeof RETIRADAS !== "undefined" ? RETIRADAS : []; this.N = typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : []; this.C = typeof RECOMENDADAS !== "undefined" ? RECOMENDADAS : {}; this.D = typeof DESCUBRIMIENTOS !== "undefined" ? DESCUBRIMIENTOS : [];`, ctx);
+  P = ctx.P; RET = ctx.R; NUC = ctx.N; REC = ctx.C || {}; DES = ctx.D || [];
 } catch (e) { fail("public/peliculas.js no se puede cargar: " + e.message); }
 const TAGS = new Set(["fam", "ani", "com", "acc", "mie", "rom", "cf", "dra", "his", "cri", "mus"]);
 const seriesApp = new Set(((app.match(/const SERIES = \{([^}]*)\}/) || [])[1] || "").match(/"?([a-z]{2})"?\s*:/g)?.map(x => x.replace(/["\s:]/g, "")) || []);
@@ -61,6 +61,13 @@ for (const r of P) {
 }
 for (const id of RET) if (!ids.has(id)) fail(`RETIRADAS: ${id} no existe`);
 for (const id of NUC) if (!ids.has(id)) fail(`NUCLEO_EXTRA: ${id} no existe`);
+if (new Set(NUC).size !== NUC.length) fail("NUCLEO_EXTRA: hay películas repetidas");
+// Descubrimientos del videoclub: películas que existen y están en juego, sin repetir
+if (!Array.isArray(DES)) fail("DESCUBRIMIENTOS tiene que ser una lista de ids");
+else {
+  for (const id of DES) { if (!ids.has(id)) fail(`DESCUBRIMIENTOS: ${id} no existe`); else if (RET.includes(id)) warn(`DESCUBRIMIENTOS: ${id} está retirada (no sale en ningún sitio)`); }
+  if (new Set(DES).size !== DES.length) fail("DESCUBRIMIENTOS: hay películas repetidas");
+}
 // Recomendadas por el videoclub: películas que existen y están en juego, con su frase
 for (const [id, t] of Object.entries(REC)) {
   if (!ids.has(id)) fail(`RECOMENDADAS: ${id} no existe`);

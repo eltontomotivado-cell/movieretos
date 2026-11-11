@@ -7,6 +7,7 @@
      el.innerHTML = CintaVHS.html({id:'az001', titulo:'Moulin Rouge', anio:2001, director:'Baz Luhrmann',
                                    numero:'001', decada:'Años 2000', serie:'az', oscar:2, fs:14.2, rec:true});
      rec: lleva la estrella «Recomendada por el videoclub».
+     desc: lleva la pegatina redonda «Descubrimiento del videoclub» (si también es recomendada, manda la estrella).
      CintaVHS.pintar(ctx, x, y, ancho, alto, {…lo mismo…});   // la misma cinta en un canvas (imagen de la campeona)
    paleta = [oscuro, base, acento, acento2, claro] en hex sin #. fs = tamaño del título en cqw (si no, se estima).
    Hace falta cinta-vhs.css. */
@@ -103,7 +104,7 @@
     var bars = S.map(function (c, i) { return '<rect x="0" y="' + (262 + i * 24) + '" width="300" height="24.2" fill="#' + c + '"/>'; }).join('');
     var ficha = [f.anio, f.director].filter(Boolean).join(' · ');
     var dec = f.decada || decada(f.anio);
-    return '<div class="cvhs' + (f.serie ? ' s-' + esc(f.serie) : '') + '" role="img" aria-label="' + esc(f.titulo || f.id) + (f.rec ? ', recomendada por el videoclub' : '') + '" style="--anillo:#' + S[1] + '">' +
+    return '<div class="cvhs' + (f.serie ? ' s-' + esc(f.serie) : '') + '" role="img" aria-label="' + esc(f.titulo || f.id) + (f.rec ? ', recomendada por el videoclub' : '') + (f.desc ? ', descubrimiento del videoclub' : '') + '" style="--anillo:#' + S[1] + '">' +
       '<div class="cvhs-top"><div class="cvhs-fondo" style="background:' + fondo(p, f.id) + '"></div><div class="cvhs-vel"></div></div>' +
       '<svg class="cvhs-art" viewBox="0 0 300 495" preserveAspectRatio="none" aria-hidden="true">' + bars +
       '<path d="M300,272 L214,336 Q202,348 214,360 L300,402 Z" fill="#17171a" stroke="#34343a" stroke-width="1.2"/></svg>' +
@@ -112,7 +113,8 @@
       '<div class="cvhs-tit" style="font-size:' + fs.toFixed(2) + 'cqw">' + esc(titulo) + '</div>' +
       (ficha ? '<div class="cvhs-ficha">' + esc(ficha) + '</div>' : '') +
       '<div class="cvhs-pie" aria-hidden="true"><b>VIDEO CASSETTE</b>' + (f.oscar > 0 ? '<span class="cvhs-osc" title="' + f.oscar + ' Óscar">' + TROFEO + f.oscar + '</span>' : '') + '<i>VHS</i></div>' +
-      (f.rec ? '<div class="cvhs-rec" aria-hidden="true"><i></i><span><b>Recomen-<br>dada</b><small>POR EL VIDEOCLUB</small></span></div>' : '') + '</div>';
+      (f.rec ? '<div class="cvhs-rec" aria-hidden="true"><i></i><span><b>Recomen-<br>dada</b><small>POR EL VIDEOCLUB</small></span></div>' : '') +
+      (f.desc && !f.rec ? '<div class="cvhs-desc" aria-hidden="true"><i></i><span><b>Descubri-<br>miento</b><small>DEL VIDEOCLUB</small></span></div>' : '') + '</div>';
   }
 
   /* Estrella de oferta de los videoclubs (24 puntas), en % de su caja: la usan el CSS (clip-path) y el canvas */
@@ -214,6 +216,19 @@
       ctx.font = '900 ' + (5.6 * cq) + 'px "Big Shoulders Display", Impact, sans-serif';
       ctx.fillText('RECOMEN-', 0, -2.2 * cq); ctx.fillText('DADA', 0, 3 * cq);
       ctx.font = '400 ' + (3.8 * cq) + 'px "VT323", monospace'; ctx.fillText('POR EL VIDEOCLUB', 0, 7.6 * cq);
+      ctx.restore();
+    }
+    // Pegatina redonda «Descubrimiento del videoclub» (en el sitio de la estrella; si hay estrella, no sale)
+    if (f.desc && !f.rec) {
+      var dz = 31 * cq, dx = x + 2 * cq + dz / 2, dy = y + 15 * cq + dz / 2;
+      ctx.save(); ctx.translate(dx, dy); ctx.rotate(-12 * Math.PI / 180);
+      ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2 * cq; ctx.shadowOffsetY = 1.3 * cq;
+      ctx.beginPath(); ctx.arc(0, 0, dz / 2, 0, Math.PI * 2); ctx.fillStyle = '#c3e04a'; ctx.fill(); ctx.shadowColor = 'transparent';
+      ctx.beginPath(); ctx.arc(0, 0, dz / 2 - 1.25 * cq, 0, Math.PI * 2); ctx.lineWidth = 0.5 * cq; ctx.strokeStyle = '#1c2600'; ctx.stroke();
+      ctx.fillStyle = '#1c2600'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = '900 ' + (5.4 * cq) + 'px "Big Shoulders Display", Impact, sans-serif';
+      ctx.fillText('DESCUBRI-', 0, -2.2 * cq); ctx.fillText('MIENTO', 0, 2.8 * cq);
+      ctx.font = '400 ' + (3.8 * cq) + 'px "VT323", monospace'; ctx.fillText('DEL VIDEOCLUB', 0, 7.4 * cq);
       ctx.restore();
     }
     ctx.restore();

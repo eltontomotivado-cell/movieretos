@@ -7,12 +7,18 @@ const RAW = (typeof PELICULAS !== "undefined" ? PELICULAS : []);
 const FILMS = RAW.map(([s,n,t,y,d,o,g]) => ({id: s + String(n).padStart(3,"0"), s, n, t, y, d, o, g: typeof g === "string" && g ? g.split("+") : []}));
 /* Películas retiradas (ver RETIRADAS en peliculas.js): siguen existiendo para que el ranking y las partidas guardadas no se rompan, pero no juegan */
 const RETIRED = new Set(typeof RETIRADAS !== "undefined" ? RETIRADAS : []);
-/* Núcleo: las películas más populares (series Azul y Rosa y NUCLEO_EXTRA). El 60 % de cada sorteo sale de aquí. */
+/* Populares (el «núcleo»): las series Azul y Rosa y NUCLEO_EXTRA. En cada sorteo, una popular sale el triple que una que no lo es. */
 const CORE_EXTRA = new Set(typeof NUCLEO_EXTRA !== "undefined" ? NUCLEO_EXTRA : []);
 /* Recomendadas por el videoclub (RECOMENDADAS en peliculas.js: id → la frase de Diego). Estrella en la cinta y tarjeta en la ficha,
    pero nunca mientras se vota (duelos de la Batalla, voto en la sala, duelo del día del Reto), para no influir. */
 const RECOM = typeof RECOMENDADAS !== "undefined" && RECOMENDADAS && typeof RECOMENDADAS === "object" && !Array.isArray(RECOMENDADAS) ? RECOMENDADAS : {};
-const CORE_SHARE = .6;
+const CORE_PESO = 3;
+/* Parte del sorteo que toca a las populares, según cuántas hay de cada clase: con el triple de peso, si son 615 de 957, el 84 %. */
+const coreShare = (nc, nr) => nc + nr ? CORE_PESO * nc / (CORE_PESO * nc + nr) : 0;
+/* Descubrimientos del videoclub: los de la colección «im» y los que Diego apunta en DESCUBRIMIENTOS (peliculas.js). Pegatina en la
+   cinta y una línea en la ficha, con las mismas reglas que la estrella: nunca mientras se vota. */
+const DESCUB = new Set(typeof DESCUBRIMIENTOS !== "undefined" && Array.isArray(DESCUBRIMIENTOS) ? DESCUBRIMIENTOS : []);
+const isDesc = f => !!f && (f.s === "im" || DESCUB.has(f.id));
 const isCore = id => { const f = BY_ID[id]; return !!f && (f.s === "az" || f.s === "ro" || CORE_EXTRA.has(id)); };
 const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
@@ -238,7 +244,7 @@ const titleSizeWide = t => fitTitle(t, 52, 24, 12);
 /* La carátula de cada película es su cinta VHS (modelo C de Diego), dentro de la caja .vhs de siempre:
    así no cambian los tamaños, la selección del duelo ni el brillo de plástico. */
 function cintaData(f, noRec){
-  return {id:f.id, titulo:f.t, anio:f.y, director:f.d, numero:String(f.n).padStart(3, "0"), decada:decName(f.y), serie:f.s, oscar:f.o, paleta:palHex(f), fs:cintaSize(f.t), rec:!noRec && typeof RECOM[f.id] === "string"};
+  return {id:f.id, titulo:f.t, anio:f.y, director:f.d, numero:String(f.n).padStart(3, "0"), decada:decName(f.y), serie:f.s, oscar:f.o, paleta:palHex(f), fs:cintaSize(f.t), rec:!noRec && typeof RECOM[f.id] === "string", desc:!noRec && isDesc(f)};
 }
 /* Tamaño del título de la cinta (en cqw): medido con la letra real, 87 de ancho y 46 de alto como mucho, hasta 16 */
 const cintaSize = t => fitTitle(t, 87, 46, 16);
@@ -336,12 +342,16 @@ function recNoteHTML(f){
   const t = RECOM[f.id]; if(typeof t !== "string" || !t) return "";
   return `<div class="rec-card"><p class="rec-k"><span aria-hidden="true">★</span>El videoclub recomienda</p><p class="rec-t">${esc(t)}</p><p class="rec-f">— Diego, movieRetos</p></div>`;
 }
+/* «Descubrimiento del videoclub»: una línea en la ficha de las que llevan la pegatina */
+function descNoteHTML(f){
+  return isDesc(f) ? `<p class="desc-nota"><i aria-hidden="true">◆</i><span><b>Descubrimiento del videoclub.</b> Buena y poco conocida.</span></p>` : "";
+}
 function infoBtn(f){ return fichaOf(f.id) ? `<button class="info-btn" data-act="info" data-id="${f.id}" aria-label="De qué va ${esc(f.t)}">i · De qué va</button>` : ""; }
 function openInfo(id){
   const f = BY_ID[id]; if(!f) return;
   const voting = S.view === "duel" || S.view === "sala" || S.view === "compat";   /* «De qué va» desde un duelo: sin recomendar nada */
   openSheet(`<div class="info-head"><div class="info-cover">${cardHTML(f, "", voting)}</div><div><h2>${esc(f.t)}</h2><p class="hint">${f.y} · ${esc(f.d)}</p></div></div>
-    ${fichaHTML(f)}${voting ? "" : recNoteHTML(f)}
+    ${fichaHTML(f)}${voting ? "" : recNoteHTML(f) + descNoteHTML(f)}
     <button class="btn secondary" data-act="close-layer">Cerrar</button>`);
 }
 
@@ -672,7 +682,7 @@ function appTheme(){
    Después de cada pintado y de cada mensaje de la sala, vigilarEstados() apunta los cambios y, si uno no está en la tabla,
    lo avisa en la consola. No cambia el juego: solo lo mira. La prueba completa (tools/test.js) convierte esos avisos en
    errores y ESTADOS.md se genera desde aquí (node tools/estados.js; npm run check avisa si no está al día).
-   Para agentes y pruebas: window.movieRetos.estado() y <body data-fase>. Sin datos secretos (ni películas ni respuestas). */
+   Para agentes y pruebas: window.movieRetos.estado() y <body data-fase>. Sin datos secretos (ni películas ni respuestas de la partida). */
 /* MAQUINAS-INICIO */
 const MAQUINAS = {
   pantalla: {
@@ -826,7 +836,14 @@ try{
     /* Dónde está cada máquina ahora, los últimos cambios y los avisos de transiciones no previstas */
     estado(){ vigilarEstados("consulta"); return {pantalla:S.view, maquinas:{...EST.now}, historial:EST.log.slice(-25), avisos:EST.avisos.slice()}; },
     /* Las tablas: estados, a dónde se puede ir y qué significa cada uno */
-    maquinas(){ const o = {}; for(const k in MAQUINAS){ const m = MAQUINAS[k]; o[k] = {es:m.es, libre:!!m.libre, estados:{...m.estados}, va:m.va ? JSON.parse(JSON.stringify(m.va)) : null}; } return o; }
+    maquinas(){ const o = {}; for(const k in MAQUINAS){ const m = MAQUINAS[k]; o[k] = {es:m.es, libre:!!m.libre, estados:{...m.estados}, va:m.va ? JSON.parse(JSON.stringify(m.va)) : null}; } return o; },
+    /* Para las pruebas del sorteo: n películas de un mazo ("all" o "fam") o, sin n, el mazo entero barajado; de cada una, si es popular.
+       Es un sorteo nuevo cada vez: no dice nada de la partida en marcha. */
+    sorteo(n, mazo){ const pool = poolFor(mazo === "fam" ? {theme:"fam"} : null); return (n ? mixPick(pool, n) : mixDeck(pool).reverse()).map(id => ({id, popular:isCore(id), fam:BY_ID[id].g.includes("fam")})); },
+    /* Qué marcas lleva la cinta de una película: "r" la estrella de recomendada, "d" la pegatina de descubrimiento. Votando, ninguna. */
+    marcas(id, votando){ const f = BY_ID[id]; if(!f) return null; const c = cintaData(f, !!votando); return (c.rec ? "r" : "") + (c.desc && !c.rec ? "d" : ""); },
+    /* Abre la ficha de una película */
+    ficha(id){ if(BY_ID[id]) openFilm(id); }
   })});
 }catch(e){}
 
@@ -1075,21 +1092,22 @@ VIEWS.btsetup = {
 function savedName(){ return (lsGet("mr.name", "") || "").trim().slice(0, 18); }
 function defName(p, i){ return (p||"").trim() || (i === 0 && savedName()) || ("Jugador " + (i+1)); }
 function newKey(){ const a = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let k = ""; for(let i = 0; i < 24; i++) k += a[rnd(a.length)]; return k; }
-/* n películas del mazo, con exactamente el 60 % del núcleo (si el núcleo o el resto no dan, se completa con lo que haya) */
+/* n películas del mazo, con la parte de populares que les toca (si las populares o el resto no dan, se completa con lo que haya) */
 function mixPick(pool, n){
   const core = shuffle(pool.filter(isCore)), rest = shuffle(pool.filter(id => !isCore(id)));
-  const x = n * CORE_SHARE, base = Math.floor(x);   // con 16: 9 o 10 del núcleo, de modo que de media salga el 60 %
+  const x = n * coreShare(core.length, rest.length), base = Math.floor(x);   // si tocan 13,5 de 16: 13 o 14, para que la media salga exacta
   let c = Math.min(core.length, base + (rnd(1000) < (x - base) * 1000 ? 1 : 0)), r = n - c;
   if(r > rest.length){ r = rest.length; c = Math.min(core.length, n - r); }
   return shuffle(core.slice(0, c).concat(rest.slice(0, r)));
 }
-/* Mazo entero para Cartelera y Creativo (se saca con pop): de cada 10 cartas, 6 del núcleo y 4 del resto */
+/* Mazo entero para Cartelera y Creativo (se saca con pop): de cada 10 cartas, las populares que les tocan (8 o 9 si son el 84 %) */
 function mixDeck(pool){
   const core = shuffle(pool.filter(isCore)), rest = shuffle(pool.filter(id => !isCore(id))), out = [];
+  const x = 10 * coreShare(core.length, rest.length), base = Math.floor(x);
   while(core.length || rest.length){
-    const chunk = [];
+    const chunk = [], c = base + (rnd(1000) < (x - base) * 1000 ? 1 : 0);
     for(let i = 0; i < 10; i++){
-      const src = i < 6 ? (core.length ? core : rest) : (rest.length ? rest : core);
+      const src = i < c ? (core.length ? core : rest) : (rest.length ? rest : core);
       if(!src.length) break;
       chunk.push(src.pop());
     }
@@ -1595,7 +1613,7 @@ function openFilm(id){
   openSheet(`<div class="detail-card">${cardHTML(f)}</div>
     <h2 style="text-align:center">${esc(f.t)}</h2>
     ${RETIRED.has(id) ? "" : `<div class="mine-acts" id="mine-acts">${mineActsHTML(id)}</div>`}
-    ${fichaHTML(f)}${recNoteHTML(f)}
+    ${fichaHTML(f)}${recNoteHTML(f)}${descNoteHTML(f)}
     ${s ? `<div class="stats">
       <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
       <div class="stat"><b>${s.w + s.l}</b><span>Duelos</span></div>
@@ -4570,7 +4588,7 @@ VIEWS.compat = {
 };
 
 /* ---------- ¿Qué vemos esta noche? ---------- */
-/* Ocho candidatas: primero tus pendientes; si no llegan, películas que no has marcado como vistas (60 % del núcleo, como
+/* Ocho candidatas: primero tus pendientes; si no llegan, películas que no has marcado como vistas (con la parte de populares de siempre, como
    siempre); y solo si lo has visto casi todo, cualquiera. Después es una Batalla normal de 8 (g.noche) con otro final. */
 function nocheIds(aud){
   const pool = poolFor({theme:aud === "fam" ? "fam" : "normal"});
