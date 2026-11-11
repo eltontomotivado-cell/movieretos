@@ -4660,7 +4660,7 @@ function qvElige(fam, cat){
   return out;
 }
 /* De la colección del juego (cuando no hay datos de plataformas, o para completar hasta ocho): primero tus pendientes,
-   después películas que no has marcado como vistas (60 % del núcleo) y solo si lo has visto casi todo, cualquiera. */
+   después películas que no has marcado como vistas (con la parte de populares de siempre) y solo si lo has visto casi todo, cualquiera. */
 function nocheIds(aud, n, fuera, cat){
   const pool = poolFor({theme:aud === "fam" ? "fam" : "normal"}).filter(id => !fuera.includes(id) && (!cat || BY_ID[id].g.includes(cat)));
   let ids = shuffle(pool.filter(id => VISTAS[id] === "p")).slice(0, n);
