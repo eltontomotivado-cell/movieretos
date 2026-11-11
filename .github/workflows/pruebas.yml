@@ -2,7 +2,8 @@
 # (varios móviles emulados jugando a cada modo contra la web y el servidor en local).
 # Cloudflare publica main por su cuenta, sin esperar a esta prueba. GitHub no puede impedir que algo llegue a main:
 # el repositorio es privado y de una cuenta gratuita, y ahí las reglas de rama se crean pero no se aplican.
-# Por eso, si la prueba falla en main, se abre un aviso (issue «prueba-en-rojo», que menciona al dueño del
+# Por eso nada se sube directo a main (rama, PR y esta prueba en verde: la norma está en CLAUDE.md) y,
+# si aun así la prueba falla en main, se abre un aviso (issue «prueba-en-rojo», que menciona al dueño del
 # repositorio para que le llegue el correo) y se cierra solo cuando main vuelve a pasar. Lo hace tools/aviso.sh.
 name: Pruebas
 on:
