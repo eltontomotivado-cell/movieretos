@@ -42,6 +42,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + "/"); await wait(900);
     ok(await p.$(".btn.quick"), "no sale «Partida rápida»");
     ok(await p.$(".tile.pjs"), "no sale la tarjeta Personajes");
+    ok((await p.$$(".mine .mrow")).length === 3, "no salen los tres usos de «Tu videoclub»");
     ok(await p.$(".sharebar"), "no sale la barra de compartir");
     const d = await mk("ordenador", { viewport: { width: 1366, height: 768 } });
     await d.goto(BASE + "/"); await wait(900);
@@ -392,6 +393,119 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.click(`.mbc-role.r-k[data-id="${ids[0]}"]`); await p.click(`.mbc-role.r-b[data-id="${ids[1]}"]`);
     await p.click('[data-act="mbc-ok"]'); await wait(800);
     ok(await p.$('[data-act="mbc-next"]'), "no se ve el resultado de la ronda");
+  });
+
+  await step("¿Cuántas has visto?: una tanda de 20, la cifra, el carné y las listas", async () => {
+    const p = await mk("vistas");
+    await p.goto(BASE + "/?vistas"); await wait(800);
+    ok(await p.$(".vi-fan"), "no sale la presentación");
+    await p.click('[data-act="vi-go"]'); await wait(700);
+    ok(await p.evaluate(() => window.movieRetos.estado().maquinas.vistas) === "carta", "el mapa de estados no dice «carta»");
+    // El orden es fijo: la primera película es la misma en cualquier móvil
+    const titulo = q => q.$eval("#view h2.sr-only", e => e.textContent.trim());
+    const q = await mk("vistas-otro"); await q.goto(BASE + "/?vistas"); await wait(600); await q.click('[data-act="vi-go"]'); await wait(600);
+    const primera = await titulo(p);
+    ok(primera && primera === await titulo(q), "dos móviles no ven la misma primera película");
+    // 20 respuestas: 12 vistas, 3 pendientes y 5 no; una de ellas, deshecha y repetida
+    const seq = "vvvpvnvvnvpvnvvnpvnv";
+    for (let i = 0; i < 20; i++) {
+      await p.click(`[data-act="vi-set"][data-v="${seq[i]}"]`); await wait(360);
+      if (i === 1) {
+        await p.click('[data-act="vi-undo"]'); await wait(150);
+        ok((await text(p, ".duel-count")).startsWith("2/"), "«Deshacer» no vuelve a la película anterior");
+        await p.click('[data-act="vi-set"][data-v="v"]'); await wait(360);
+      }
+    }
+    await wait(300);
+    ok((await text(p, ".vi-big")).toUpperCase().includes("HAS VISTO 12 DE 20"), "la tanda no dice «Has visto 12 de 20»: " + await text(p, ".vi-big"));
+    const st = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem("mr.vistas"))).join(""));
+    ok(st.length === 20 && st.split("v").length - 1 === 12 && st.split("p").length - 1 === 3, "mr.vistas no guarda las 20 respuestas");
+    ok(decodeURIComponent(await p.$eval(".sharebar a.wa", e => e.href)).includes("He visto 12 de 20 películas"), "el texto para compartir no lleva la cifra");
+    await p.click('[data-act="vi-inicio"]'); await wait(300);
+    ok((await text(p, ".carne-n")).includes("12") && (await text(p, ".carne-l")).toLowerCase().includes("cliente habitual"), "el carné no enseña la cifra y la categoría");
+    await p.click('[data-act="vi-lista"][data-v="p"]'); await wait(300);
+    ok((await p.$$(".vl")).length === 3, "la lista de pendientes no tiene las 3");
+    await p.click('.vl [data-act="vi-mark"]'); await wait(300);
+    ok((await p.$$(".vl")).length === 2, "marcar un pendiente como visto no lo quita de la lista");
+    // La ficha de una película deja marcarla y lleva «Dónde verla»
+    await p.click(".vl-main"); await wait(400);
+    ok((await p.$eval("#mine-acts a", e => e.href)).startsWith("https://www.justwatch.com/es/buscar?q="), "la ficha no lleva «Dónde verla»");
+    await p.keyboard.press("Escape"); await wait(200);
+    // «Atrás» dentro de la pantalla vuelve a su portada, no al inicio
+    await p.goBack(); await wait(400);
+    ok(await p.evaluate(() => document.body.dataset.view) === "vistas" && await p.$(".carne"), "«atrás» desde las listas no vuelve al carné");
+    await p.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await wait(700);
+    const uso = await (await fetch(BASE + "/uso?clave=local")).text();
+    const hoy = +((uso.split("Tandas de «¿Cuántas has visto?» terminadas</th><td>")[1] || "0").split("<")[0]);
+    ok(hoy >= 1, "los recuentos de uso no apuntan la tanda terminada");
+  });
+
+  await step("¿Sois compatibles?: el test viaja en el enlace y sale el porcentaje en los dos móviles", async () => {
+    const a = await mk("compat-a"), b = await mk("compat-b");
+    const enlace = async p => { const t = decodeURIComponent((await p.$eval("#cp-share a.wa", e => e.href)).split("text=")[1]); return t.slice(t.indexOf("http")); };
+    const pct = async p => (await text(p, ".cp-pct")).split(" ").join("");
+    await a.goto(BASE + "/?compat"); await wait(700);
+    await a.click('[data-act="cp-go"]'); await wait(600);
+    ok((await a.$$(".cp-stage .pick")).length === 2, "no salen las dos películas");
+    for (let i = 0; i < 16; i++) { await a.click('[data-act="cp-pick"][data-side="0"]'); await wait(520); }
+    await wait(300);
+    ok(await a.evaluate(() => window.movieRetos.estado().maquinas.compat) === "enviar", "quien empieza no llega a «mandar el test»");
+    await a.fill("#cp-name", "Marta"); await wait(200);
+    const l1 = await enlace(a);
+    const code = new URL(l1).searchParams.get("c") || "";
+    ok(code.length === 32 * 4 + 5 && code.endsWith(".0000") && new URL(l1).searchParams.get("a") === "Marta", "el enlace del test no tiene la forma esperada: " + l1);
+    // Quien lo recibe: ve quién le reta, vota los mismos duelos (12 iguales y 4 distintos) y sale el 75 %
+    await b.goto(l1); await wait(800);
+    ok((await text(b, ".vi")).toLowerCase().includes("marta te reta"), "quien recibe el test no ve quién le reta");
+    await b.click('[data-act="cp-go"]'); await wait(600);
+    for (let i = 0; i < 16; i++) { await b.click(`[data-act="cp-pick"][data-side="${i < 12 ? 0 : 1}"]`); await wait(520); }
+    await wait(300);
+    ok(await pct(b) === "75%", "no sale el 75 %: " + await pct(b));
+    ok((await text(b, ".neon-hint")).toLowerCase().includes("marta y tú") && await b.$(".cp-two"), "el resultado no dice de quién es ni la película que os separa");
+    await b.fill("#cp-name", "Diego"); await wait(200);
+    const l2 = await enlace(b), u2 = new URL(l2);
+    ok(u2.searchParams.get("c").split(".").length === 3 && u2.searchParams.get("a") === "Marta" && u2.searchParams.get("b") === "Diego", "el enlace del resultado no lleva las dos respuestas: " + l2);
+    // Quien lo empezó abre el resultado: es el mismo, con su nombre cambiado por «Tú»
+    await a.goto(l2); await wait(800);
+    ok((await text(a, ".neon-hint")).toLowerCase().includes("tú y diego") && await pct(a) === "75%", "quien lo empezó no ve el mismo resultado");
+    ok((await a.$$(".cp-list li.no")).length === 4 && (await a.$$(".cp-list li.ok")).length === 12, "el duelo a duelo no cuadra con las respuestas");
+    // Un enlace roto o manipulado no rompe nada: abre el inicio
+    for (const malo of ["/?c=zz99.0", "/?c=az01az02.zzzzz", "/?c=%3Cscript%3E.0", "/?c=" + "az01".repeat(32) + ".0"]) {
+      await b.goto(BASE + malo); await wait(350);
+      ok(await b.evaluate(() => document.body.dataset.view) === "home", "un enlace roto no lleva al inicio: " + malo);
+    }
+    await b.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await wait(700);
+    const uso = await (await fetch(BASE + "/uso?clave=local")).text();
+    ok(+((uso.split("contestados por la otra persona</th><td>")[1] || "0").split("<")[0]) >= 1, "los recuentos de uso no apuntan el test contestado");
+  });
+
+  await step("¿Qué vemos esta noche?: salen los pendientes, queda una y lleva «Dónde verla»", async () => {
+    const p = await mk("noche");
+    await p.goto(BASE + "/"); await wait(600);
+    await p.evaluate(() => localStorage.setItem("mr.vistas", JSON.stringify({ az001: "p", az002: "p", ro003: "p", az004: "v", az005: "v" })));
+    await p.reload(); await wait(800);
+    ok((await text(p, ".mrow.n")).includes("3 pendientes"), "el inicio no dice cuántos pendientes hay");
+    await p.click('[data-act="noche"]'); await wait(300);
+    await p.click('#layer [data-act="noche-go"]'); await wait(700);
+    const g = await p.evaluate(() => JSON.parse(localStorage.getItem("mr.current")));
+    ok(g.noche && g.size === 8 && ["az001", "az002", "ro003"].every(id => g.round.includes(id)), "no salen los pendientes entre las ocho");
+    ok(!g.round.includes("az004") && !g.round.includes("az005"), "sale una película marcada como vista");
+    ok((await text(p, ".round-card")).includes("candidatas para esta noche"), "el cartel no dice que son las candidatas de esta noche");
+    for (let i = 0; i < 20 && !(await p.$(".champ")); i++) {
+      const go = await p.$('.overlay [data-act="round-go"]'); if (go) { await go.click(); await wait(250); }
+      const pick = await p.$('[data-act="pick"][data-side="1"]'); if (pick) { await pick.click(); await wait(900); }
+    }
+    ok((await text(p, ".champ-eyebrow")).toLowerCase().includes("esta noche toca"), "el final no dice «Esta noche toca»");
+    const titulo = await p.$eval(".champ h1", e => e.textContent.trim());
+    ok(decodeURIComponent(await p.$eval(".champ a.btn.primary", e => e.href)) === "https://www.justwatch.com/es/buscar?q=" + titulo, "«Dónde verla» no busca el título de la ganadora");
+    ok(!(await p.$('.champ [data-act="share"]')), "sale el botón de la imagen de la campeona, que no es de este final");
+    const vistas = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem("mr.vistas"))).filter(x => x === "v").length);
+    const antes = await vistas();
+    await p.click('[data-act="noche-vista"]'); await wait(300);
+    ok(await vistas() === antes + 1, "«Ya la hemos visto» no la apunta como vista");
+    // Es una Batalla de verdad: lleva su fondo y los siete duelos cuentan en la clasificación de este móvil
+    ok(await p.evaluate(() => document.documentElement.dataset.mode) === "bt", "«esta noche» no lleva el fondo de la Batalla");
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem("mr.torneos")).some(d => d.duels.length === 7 && d.done)), "los siete duelos no cuentan en la clasificación de este móvil");
   });
 
   await browser.close();

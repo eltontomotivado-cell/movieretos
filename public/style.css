@@ -1248,3 +1248,109 @@ body[data-view="pjrank"] .tabs button{font-size:16px;padding:10px 6px}
 .cr-center .netnote{margin-top:14px;max-width:34em}
 .net-steps{margin:0 0 14px;padding-left:22px;line-height:1.5}
 .net-steps li{margin:4px 0}
+
+/* ---------- Tu videoclub: «¿Cuántas has visto?», «¿Sois compatibles?» y «¿Qué vemos esta noche?» ---------- */
+/* En el inicio: tres filas debajo de los modos (en el ordenador, tres columnas) */
+.sec-new{display:inline-block;margin-left:8px;padding:3px 7px 1px;border-radius:4px;background:var(--osd);color:var(--tinta);font-family:var(--f-osd);font-size:15px;line-height:1;letter-spacing:.12em;transform:rotate(-3deg);vertical-align:1px}
+.mine{display:grid;gap:8px}
+.mrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:66px;padding:10px 10px 10px 12px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea);text-align:left}
+.mrow:active{transform:scale(.99)}
+.mrow-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#f4b41a1f;color:var(--oro);border:1px solid #f4b41a55}
+.mrow-ico svg{width:25px;height:25px}
+.mrow.c .mrow-ico{background:#ff7a451f;color:var(--neon);border-color:#ff7a4555}
+.mrow.n .mrow-ico{background:#9dfcc01f;color:var(--osd);border-color:#9dfcc055}
+.mrow-txt b{display:block;font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase}
+.mrow-txt > span{display:block;margin-top:3px;font-size:13px;line-height:1.3;color:var(--texto-2);text-wrap:pretty}
+.mrow > svg{flex:none;color:var(--texto-3)}
+.vi .mrow{margin-top:2px}
+
+/* Pantallas de texto centrado: presentación, fin de tanda, carné, mandar el test y resultado */
+.vi{display:flex;flex-direction:column;gap:16px;padding-block:10px 24px;text-align:center}
+.vi-big{font-family:var(--f-display);font-weight:900;font-size:clamp(40px,12vw,64px);line-height:.92;text-transform:uppercase;text-wrap:balance}
+.vi-big em{font-style:normal;color:var(--neon)}
+.vi-big.sm{font-size:clamp(30px,9vw,46px)}
+.vi-lead{max-width:46ch;margin-inline:auto;color:var(--texto-2);text-wrap:pretty}
+.vi-lead b{color:var(--texto)}
+.vi > .hint{text-wrap:balance}
+.vi-fan{display:flex;justify-content:center;align-items:flex-end;height:178px;margin:8px 0 0}
+.vi-fan > div{width:92px;aspect-ratio:10/16.5;margin:0 -7px;transform-origin:50% 100%}
+.vi-fan > div:nth-child(1){transform:rotate(-9deg) translateY(4px)}
+.vi-fan > div:nth-child(2){transform:translateY(-8px);z-index:1}
+.vi-fan > div:nth-child(3){transform:rotate(9deg) translateY(4px)}
+/* El carné de socio: tu cifra */
+.carne{position:relative;overflow:hidden;width:min(100%,420px);margin:6px auto 0;padding:28px 20px 20px;border-radius:18px;background:linear-gradient(160deg,var(--sala-3),var(--sala-2));border:1px solid var(--linea);box-shadow:0 14px 34px #0008;text-align:left}
+.carne-rayas{position:absolute;inset:0 0 auto 0;display:flex;height:10px}
+.carne-rayas i{flex:1}
+.carne-rayas i:nth-child(1){background:#8c0027}.carne-rayas i:nth-child(2){background:#dd4111}.carne-rayas i:nth-child(3){background:#f1a512}.carne-rayas i:nth-child(4){background:#a1d4b1}.carne-rayas i:nth-child(5){background:#2baf90}
+.carne-k{font-family:var(--f-osd);font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--osd)}
+.carne-n{display:flex;align-items:center;gap:14px;margin:8px 0 12px}
+.carne-n b{font-family:var(--f-display);font-weight:900;font-size:clamp(76px,25vw,108px);line-height:.82;font-variant-numeric:tabular-nums}
+.carne-n span{font-size:15px;line-height:1.3;color:var(--texto-2)}
+.carne-l{display:inline-block;padding:5px 12px 4px;border-radius:999px;background:var(--oro);color:#2a1a00;font-family:var(--f-display);font-weight:900;font-size:20px;line-height:1.1;letter-spacing:.03em;text-transform:uppercase}
+.carne-l.off{padding:6px 12px;background:transparent;border:1px dashed var(--linea);color:var(--texto-2);font-family:var(--f-ui);font-weight:600;font-size:13px;letter-spacing:0;text-transform:none}
+
+/* Una película en pantalla: ¿la has visto? */
+.vi-stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size;padding-top:4px}
+.vi-card{position:relative;height:min(100cqh,165cqw);aspect-ratio:10/16.5;border-radius:5px;transition:filter .2s ease}
+.vi-card.is-v .stamp,.vi-card.is-p .stamp,.vi-card.is-n .stamp{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1);transition:all .18s cubic-bezier(.2,1.6,.4,1)}
+.vi-card.is-v .stamp{color:var(--oro)}
+.vi-card.is-p .stamp{color:var(--osd)}
+.vi-card.is-n .stamp{color:var(--texto-2)}
+.vi-card.is-n{filter:grayscale(1) brightness(.6)}
+.vi-card.is-v .vhs{box-shadow:0 0 0 3px var(--oro),0 0 34px #f4b41a99}
+.vi-card.is-p .vhs{box-shadow:0 0 0 3px var(--osd),0 0 28px #a9e4c466}
+.vi-bar{display:flex;flex-direction:column;gap:8px;padding-block:8px calc(10px + env(safe-area-inset-bottom,0px))}
+.vi-info{display:flex;justify-content:center;align-items:center;min-height:26px}
+.vi-ans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:8px}
+.vi-ans .btn{padding:0 6px;gap:6px;white-space:nowrap}
+.btn.want{background:transparent;border:1.5px solid var(--osd);color:var(--osd);font-size:16px}
+/* Listas: pendientes y vistas */
+.vi-list{text-align:left}
+.vi-list .rows{margin-top:-6px}
+.vl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #3a3247}
+.vl-main{min-width:0;padding:4px 0;text-align:left}
+.vl-b{position:relative;width:40px;height:40px}
+.vl-b::after{content:"";position:absolute;inset:-3px}
+.vl-b.ok{color:var(--ok)}
+/* En la ficha de una película: vista, pendiente y dónde verla */
+.mine-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0 16px}
+.mine-acts .pill-btn{padding:0 13px}
+a.pill-btn{text-decoration:none;color:inherit}
+.pill-btn[aria-pressed="true"]{background:var(--texto);border-color:var(--texto);color:var(--sala)}
+
+/* ¿Sois compatibles?: el duelo es el de la Batalla en el móvil (tiras en vertical; en horizontal, dos carátulas que no se
+   deforman: lo hacen las reglas de «.stage:not(.wide)» de más arriba) */
+.pick.dim{filter:grayscale(1) brightness(.55);transform:scale(.96)}
+.pick.dim ~ .info-btn{opacity:0;transition:opacity .2s}
+body[data-view="compat"] .duel-bar{width:100%;max-width:560px;margin-inline:auto}
+.cp-how{text-align:left;width:min(100%,440px);margin:0 auto}
+.cp-name{width:min(100%,440px);margin:0 auto;text-align:left}
+.cp-name .field-label{margin-bottom:6px}
+.cp-pct{display:flex;justify-content:center;align-items:flex-start;margin:-4px 0 -6px;font-family:var(--f-display);font-weight:900;line-height:.82;color:var(--neon);text-shadow:0 0 28px #ff7a4566}
+.cp-pct b{font-size:clamp(112px,36vw,172px);font-variant-numeric:tabular-nums}
+.cp-pct span{margin-top:.2em;font-size:clamp(40px,12vw,58px)}
+.cp-two{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;max-width:360px;margin:0 auto}
+.cp-cov{width:min(100%,128px);aspect-ratio:10/16.5;margin:0 auto 8px}
+.cp-two b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-vs{font-family:var(--f-display);font-weight:900;font-size:22px;color:var(--texto-3)}
+.cp-res .more{text-align:left}
+.cp-list{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.cp-list li{padding:9px 12px;border-radius:10px;background:var(--sala-3);font-size:14px;line-height:1.4}
+.cp-list li i{display:inline-block;width:1.1em;font-style:normal;font-weight:900}
+.cp-list li.ok i{color:var(--ok)}
+.cp-list li.no i{color:var(--ko)}
+.cp-list span{color:var(--texto-2)}
+/* ¿Qué vemos esta noche?: la que queda, con de qué va y dónde verla */
+.champ.noche .ficha{text-align:left;margin:0}
+.champ.noche .ficha-d{margin-inline:auto}
+.champ.noche > .hint{margin-top:-8px;text-wrap:balance}
+
+@media (min-width:1000px) and (min-height:560px){
+  .mine{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .mrow{min-height:88px;padding:14px 14px 14px 16px}
+  .mrow-txt b{font-size:24px}
+  .mrow-txt > span{font-size:14px}
+  body[data-view="vistas"],body[data-view="compat"]{--col:640px}
+  body[data-view="compat"]:has(.cp-stage){--col:820px}
+  .vi{gap:18px;padding-top:22px}
+}

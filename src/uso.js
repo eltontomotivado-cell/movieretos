@@ -15,6 +15,11 @@ export const USO_CLAVES = [
   ["reto.inicio", "Retos del día empezados"], ["reto.fin", "Retos del día terminados"],
   ["pj.inicio", "Batallas de personajes empezadas"], ["pj.fin", "Batallas de personajes terminadas"],
   ["mbc.inicio", "Matar, besar o casar empezados"], ["mbc.fin", "Matar, besar o casar terminados"],
+  ["vistas.inicio", "Tandas de «¿Cuántas has visto?» empezadas"], ["vistas.fin", "Tandas de «¿Cuántas has visto?» terminadas"],
+  ["compat.inicio", "Tests de compatibilidad empezados"], ["compat.fin", "Tests de compatibilidad terminados"],
+  ["compat.responde", "Tests de compatibilidad contestados por la otra persona"],
+  ["noche.inicio", "«¿Qué vemos esta noche?» empezados"], ["noche.fin", "«¿Qué vemos esta noche?» decididos"],
+  ["donde", "Toques en «Dónde verla»"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
   ["compartir", "Toques en compartir"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
   ["instalar", "Instalaciones en la pantalla de inicio"],
@@ -27,7 +32,7 @@ const MAX_ERRORES = 25;   // mensajes de error distintos que se guardan por día
 export function usoLimpia(b) {
   const e = {}, x = [];
   if (b && b.e && typeof b.e === "object") {
-    for (const k of Object.keys(b.e).slice(0, 24)) {
+    for (const k of Object.keys(b.e).slice(0, 32)) {
       const n = b.e[k];
       if (VALIDAS.has(k) && Number.isInteger(n) && n > 0) e[k] = Math.min(n, 40);
     }
@@ -62,7 +67,8 @@ export function usoPage(dias, hoy) {
   const suma = (k, n) => fechas(n).reduce((a, d) => a + (de(d).c[k] || 0), 0);
   const ayer = fechas(2)[1];
   const fila = ([k, nombre]) => `<tr><th scope="row">${esc(nombre)}</th><td>${num(de(hoy).c[k])}</td><td>${num(de(ayer).c[k])}</td><td>${num(suma(k, 7))}</td><td>${num(suma(k, 30))}</td></tr>`;
-  const modos = [["batalla", "Batalla"], ["cartelera", "Cartelera"], ["creativo", "Creativo"], ["reto", "Reto del día"], ["pj", "Batalla de personajes"], ["mbc", "Matar, besar o casar"]];
+  const modos = [["batalla", "Batalla"], ["cartelera", "Cartelera"], ["creativo", "Creativo"], ["reto", "Reto del día"], ["pj", "Batalla de personajes"], ["mbc", "Matar, besar o casar"],
+    ["vistas", "¿Cuántas has visto? (tandas)"], ["compat", "¿Sois compatibles?"], ["noche", "¿Qué vemos esta noche?"]];
   const acaban = modos.map(([k, nombre]) => { const a = suma(k + ".inicio", 30), z = suma(k + ".fin", 30); return `<tr><th scope="row">${esc(nombre)}</th><td>${num(a)}</td><td>${num(z)}</td><td>${a ? Math.min(100, Math.round(100 * z / a)) + " %" : "—"}</td></tr>`; }).join("");
   const errores = new Map();
   for (const d of fechas(7)) for (const [m, n] of Object.entries(de(d).e || {})) errores.set(m, (errores.get(m) || 0) + n);
