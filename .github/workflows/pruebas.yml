@@ -1,7 +1,9 @@
 # Pruebas de movieRetos en cada cambio: comprobación de código y datos, y la prueba completa con navegador
 # (varios móviles emulados jugando a cada modo contra la web y el servidor en local).
-# Cloudflare publica main por su cuenta; para que una prueba en rojo impida fusionar, activa en GitHub
-# Settings → Branches → regla para main → «Require status checks to pass» con «pruebas».
+# Cloudflare publica main por su cuenta, sin esperar a esta prueba. GitHub no puede impedir que algo llegue a main:
+# el repositorio es privado y de una cuenta gratuita, y ahí las reglas de rama se crean pero no se aplican.
+# Por eso, si la prueba falla en main, se abre un aviso (issue «prueba-en-rojo», que menciona al dueño del
+# repositorio para que le llegue el correo) y se cierra solo cuando main vuelve a pasar. Lo hace tools/aviso.sh.
 name: Pruebas
 on:
   push:
@@ -11,6 +13,9 @@ jobs:
   pruebas:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
     env:
       WRANGLER_SEND_METRICS: "false"
     steps:
@@ -35,3 +40,21 @@ jobs:
       - name: Registro del servidor si algo falla
         if: failure()
         run: tail -n 60 wrangler.log
+      # Los dos pasos del aviso no cambian el resultado de la prueba (continue-on-error).
+      - name: Aviso si la prueba falla en main
+        if: failure() && github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DUENO: ${{ github.repository_owner }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+          EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash tools/aviso.sh rojo
+      - name: Cierra el aviso cuando main vuelve a pasar
+        if: success() && github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/aviso.sh verde
