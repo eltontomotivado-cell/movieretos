@@ -1,0 +1,41 @@
+{
+  "_": "Datos de ejemplo para probar «¿Qué vemos esta noche?» en local (tools/test.js los mete con POST /api/quever/prueba). Tienen la forma de lo que guarda src/quever.js por plataforma: [id, título, año, [géneros de TMDB], sinopsis, popularidad, nota, novedad]. Los títulos inventados no existen; los de la colección (Moulin Rouge, Jumanji, Terminator 2, Paddington, Hitch) sirven para probar que se reconocen. No dicen nada de dónde está de verdad cada película.",
+  "plataformas": [
+    { "prov": 8, "films": [
+      [900001, "La última sesión", 2025, [18, 53], "El proyeccionista de un cine de barrio descubre, la noche antes del cierre, una lata de película que nadie recuerda haber rodado.", 320.5, 7.4, 1],
+      [900002, "Marea baja", 2026, [53, 9648], "Un pueblo costero amanece sin mar. La única que parece saber por qué es la farera, y no piensa contarlo.", 298.1, 6.9, 1],
+      [900003, "Los domingos no se trabaja", 2025, [35], "Tres hermanos heredan la ferretería de su padre con una condición: abrir solo los domingos.", 250.0, 6.6, 1],
+      [900004, "Cometa", 2024, [16, 10751, 12], "Una niña y su abuelo construyen una cometa tan grande que acaba llevándoselos de viaje.", 240.2, 7.8, 0],
+      [11, "Moulin Rouge", 2001, [18, 10402, 10749], "Sinopsis de ejemplo que no debería verse: esta película está en la colección y usa su propia ficha.", 180.3, 7.6, 0],
+      [8844, "Jumanji", 1995, [12, 14, 10751], "Sinopsis de ejemplo que no debería verse: esta película está en la colección y usa su propia ficha.", 170.9, 7.2, 0],
+      [900005, "El turno de noche", 2023, [27, 53], "La nueva vigilante de un museo descubre que los cuadros cambian de sitio cuando nadie mira.", 160.0, 6.1, 0],
+      [900006, "Kilómetro cero", 2022, [18, 10749], "Dos desconocidos comparten coche de Cádiz a Bilbao y deciden no decirse el nombre hasta llegar.", 150.4, 7.0, 0],
+      [900007, "Operación Sobremesa", 2024, [28, 35], "Un espía retirado tiene que salvar el mundo sin que se le enfríe la paella familiar.", 140.8, 6.3, 0],
+      [900008, "La casa de enfrente", 2021, [9648, 18], "Una traductora empieza a recibir las cartas de quien vivió antes en su piso. Todas llevan fecha de mañana.", 131.5, 6.8, 0],
+      [900009, "Planeta Bocadillo", 2025, [16, 35, 10751], "Un cocinero de comedor escolar y su clase viajan por error a un planeta donde todo se come.", 120.0, 6.7, 1],
+      [900010, "Último tren a Canfranc", 2020, [36, 10752, 18], "Un jefe de estación ayuda a cruzar la frontera a quien puede, apuntando cada nombre en un cuaderno de horarios.", 110.7, 7.5, 0]
+    ] },
+    { "prov": 119, "films": [
+      [900002, "Marea baja", 2026, [53, 9648], "Un pueblo costero amanece sin mar. La única que parece saber por qué es la farera, y no piensa contarlo.", 298.1, 6.9, 1],
+      [900011, "Sin cobertura", 2025, [35, 10749], "Una boda en un valle sin señal obliga a doscientos invitados a hablar entre ellos. Sale regular.", 270.3, 6.4, 1],
+      [900012, "Acero y sal", 2024, [28, 12], "La capitana de un carguero recupera su barco con una llave inglesa y muy poca paciencia.", 230.6, 6.5, 0],
+      [280, "Terminator 2: El juicio final", 1991, [28, 878, 53], "Sinopsis de ejemplo que no debería verse: esta película está en la colección y usa su propia ficha.", 210.0, 8.1, 0],
+      [116149, "Paddington", 2014, [35, 10751, 12], "Sinopsis de ejemplo que no debería verse: esta película está en la colección y usa su propia ficha.", 190.2, 7.1, 0],
+      [900013, "Lo que queda del verano", 2023, [18], "Cuatro amigas vuelven al camping de su infancia para vender la caravana y acaban quedándose todo agosto.", 150.9, 7.2, 0],
+      [900014, "Cero absoluto", 2025, [878, 53], "En una base antártica alguien ha borrado tres días de grabaciones. Solo hay seis personas, y todas mienten.", 148.0, 6.8, 1],
+      [900015, "El gran robo del turrón", 2024, [35, 10751, 80], "Unos primos planean el golpe del siglo en la despensa de la abuela, la víspera de Nochebuena.", 126.4, 6.2, 0],
+      [900016, "Niebla", 2019, [27], "Una cuadrilla de segadores pasa la noche en un cortijo donde cada puerta da a una habitación distinta cada vez.", 99.3, 5.9, 0],
+      [900017, "La doble vida de un cartero", 2022, [35, 18], "Un cartero lleva treinta años contestando él mismo las cartas que nadie responde.", 92.8, 7.3, 0]
+    ] },
+    { "prov": 63, "films": [
+      [900018, "Tres inviernos", 2025, [18], "Una maestra llega a una escuela de montaña con tres alumnos y ninguna gana de quedarse.", 88.0, 7.7, 1],
+      [900006, "Kilómetro cero", 2022, [18, 10749], "Dos desconocidos comparten coche de Cádiz a Bilbao y deciden no decirse el nombre hasta llegar.", 150.4, 7.0, 0],
+      [900019, "El coleccionista de silencios", 2024, [99], "Un técnico de sonido recorre España grabando los lugares donde ya no vive nadie.", 70.2, 7.9, 0],
+      [6038, "Hitch", 2005, [35, 10749], "Sinopsis de ejemplo que no debería verse: esta película está en la colección y usa su propia ficha.", 66.6, 6.5, 0],
+      [900020, "Bailar mal", 2023, [35, 10402], "Una academia de baile a punto de cerrar se apunta a un concurso con los peores alumnos de su historia.", 61.1, 6.9, 0],
+      [900021, "La orilla de enfrente", 2021, [18, 36], "Dos familias separadas por un río se hablan durante años con banderas de colores.", 55.5, 7.4, 0],
+      [900022, "Animales de compañía", 2025, [16, 10751], "Un perro, una tortuga y un loro cruzan la ciudad para llegar a la mudanza a tiempo.", 54.0, 7.0, 1],
+      [900023, "Hora punta", 2020, [53, 28], "Un conductor de autobús recibe una llamada: si baja de cuarenta por hora, alguien pierde su trabajo. El suyo.", 50.3, 6.0, 0]
+    ] }
+  ]
+}
