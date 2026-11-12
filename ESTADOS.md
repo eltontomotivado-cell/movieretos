@@ -59,6 +59,8 @@ En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del m
 | `mbc` | Matar, besar o casar | cualquiera |
 | `vistas` | ¿Cuántas has visto? | cualquiera |
 | `compat` | ¿Sois compatibles? | cualquiera |
+| `videoclub` | El videoclub: la clasificación en directo, recomendadas, descubrimientos y géneros | cualquiera |
+| `historias` | ¿Te gustan las historias? Libros y audiolibros que recomienda Diego | cualquiera |
 
 ## capa
 

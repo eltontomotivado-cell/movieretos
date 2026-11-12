@@ -3,7 +3,7 @@
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
 // Imágenes y fuentes: lo guardado al momento y se actualiza por detrás (los retratos, por versión: ?v=…).
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v107";
+const CACHE = "movieretos-v108";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -18,6 +18,7 @@ const CORE = [
   "/paletas.js",
   "/cinta-vhs.js",
   "/cinta-vhs.css",
+  "/historias.js",
   "/arranque.js",
   // «Ver qué pasa en este móvil» tiene que abrir también durante un bloqueo
   "/reparar",

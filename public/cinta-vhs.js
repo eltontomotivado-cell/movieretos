@@ -9,6 +9,8 @@
      rec: lleva la estrella «Recomendada por el videoclub».
      desc: lleva la pegatina redonda «Descubrimiento del videoclub» (si también es recomendada, manda la estrella).
      CintaVHS.pintar(ctx, x, y, ancho, alto, {…lo mismo…});   // la misma cinta en un canvas (imagen de la campeona)
+     CintaVHS.texturas()   // promesa: cuando han llegado las texturas del cartón (sin ellas, pintar() dibuja la cinta sin desgaste)
+   Todas llevan el cartón de una funda de videoclub gastada (public/textura/, lo genera tools/carton.py).
    paleta = [oscuro, base, acento, acento2, claro] en hex sin #. fs = tamaño del título en cqw (si no, se estima).
    Hace falta cinta-vhs.css. */
 (function (root) {
@@ -113,8 +115,17 @@
       '<div class="cvhs-tit" style="font-size:' + fs.toFixed(2) + 'cqw">' + esc(titulo) + '</div>' +
       (ficha ? '<div class="cvhs-ficha">' + esc(ficha) + '</div>' : '') +
       '<div class="cvhs-pie" aria-hidden="true"><b>VIDEO CASSETTE</b>' + (f.oscar > 0 ? '<span class="cvhs-osc" title="' + f.oscar + ' Óscar">' + TROFEO + f.oscar + '</span>' : '') + '<i>VHS</i></div>' +
+      carton(f.id) +
       (f.rec ? '<div class="cvhs-rec" aria-hidden="true"><i></i><span><b>Recomen-<br>dada</b><small>POR EL VIDEOCLUB</small></span></div>' : '') +
       (f.desc && !f.rec ? '<div class="cvhs-desc" aria-hidden="true"><i></i><span><b>Descubri-<br>miento</b><small>DEL VIDEOCLUB</small></span></div>' : '') + '</div>';
+  }
+
+  /* El cartón de la funda (tools/carton.py, public/textura/): el grano del papel, el desgaste y la luz. Cada cinta coge uno
+     de los cuatro desgastes según su id y, a veces, volteado: así no hay dos iguales en una balda. */
+  function usoDe(id) { var h = hash(String(id || '')); return { n: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3][h % 10], fx: (h >>> 4) & 1, fy: ((h >>> 6) & 3) === 0 }; }
+  function carton(id) {
+    var u = usoDe(id);
+    return '<i class="cvhs-grano" aria-hidden="true"></i><i class="cvhs-uso u' + u.n + (u.fx ? ' fx' : '') + (u.fy ? ' fy' : '') + '" aria-hidden="true"></i><i class="cvhs-luz" aria-hidden="true"></i>';
   }
 
   /* Estrella de oferta de los videoclubs (24 puntas), en % de su caja: la usan el CSS (clip-path) y el canvas */
@@ -205,6 +216,8 @@
       ctx.moveTo(ox + rad, pb - oh); ctx.arcTo(ox + ow, pb - oh, ox + ow, pb, rad); ctx.arcTo(ox + ow, pb, ox, pb, rad); ctx.arcTo(ox, pb, ox, pb - oh, rad); ctx.arcTo(ox, pb - oh, ox + ow, pb - oh, rad); ctx.closePath();
       ctx.fillStyle = '#f4b41a'; ctx.fill(); ctx.fillStyle = '#2a1a00'; ctx.fillText(t, ox + 2 * cq, pb - 1.6 * cq);
     }
+    // El cartón (grano, desgaste y luz), por encima del dibujo y por debajo de las pegatinas, como en la cinta de la web
+    cartonCanvas(ctx, x, y, w, h, f.id);
     // Estrella «Recomendada por el videoclub»
     if (f.rec) {
       var sz = 32 * cq, sx = x + 1.5 * cq + sz / 2, sy = y + 14.5 * cq + sz / 2;
@@ -234,8 +247,50 @@
     ctx.restore();
   }
 
+  /* Las texturas para el canvas, desde la carpeta de este archivo (en la web, /textura/) */
+  var BASE = (function () { try { var c = document.currentScript; return c && c.src ? c.src.replace(/[^/]*$/, '') : '/'; } catch (e) { return '/'; } })();
+  var TEX = null;
+  function texturas() {
+    if (!TEX) {
+      TEX = { grano: new Image(), uso: [0, 1, 2, 3].map(function () { return new Image(); }) };
+      var todas = [TEX.grano].concat(TEX.uso);
+      TEX.listo = Promise.all(todas.map(function (im, i) {
+        return new Promise(function (ok) { im.onload = im.onerror = ok; im.src = BASE + 'textura/' + (i ? 'uso-' + (i - 1) : 'grano') + '.webp'; });
+      }));
+    }
+    return TEX.listo;
+  }
+  var lista = function (im) { return im && im.complete && im.naturalWidth > 0; };
+  function cartonCanvas(ctx, x, y, w, h, id) {
+    if (!TEX) { texturas(); return; }
+    var u = usoDe(id), cq = w / 100;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    if (lista(TEX.grano)) {
+      var t = 48 * cq, c = document.createElement('canvas'); c.width = c.height = Math.max(8, Math.round(t));
+      c.getContext('2d').drawImage(TEX.grano, 0, 0, c.width, c.height);
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.7;
+      ctx.translate(x, y); ctx.fillStyle = ctx.createPattern(c, 'repeat'); ctx.fillRect(0, 0, w, h); ctx.translate(-x, -y);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
+    var im = TEX.uso[u.n];
+    if (lista(im)) {
+      ctx.save(); ctx.translate(x + (u.fx ? w : 0), y + (u.fy ? h : 0)); ctx.scale(u.fx ? -1 : 1, u.fy ? -1 : 1);
+      ctx.drawImage(im, 0, 0, w, h); ctx.restore();
+    }
+    // La luz: el borde de arriba y el de la izquierda, más claros; el de la derecha y el de abajo, más oscuros
+    var g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, 'rgba(255,255,255,.14)'); g.addColorStop(0.06, 'rgba(255,255,255,0)'); g.addColorStop(0.24, 'rgba(255,255,255,0)');
+    g.addColorStop(0.31, 'rgba(255,255,255,.07)'); g.addColorStop(0.40, 'rgba(255,255,255,0)'); g.addColorStop(0.84, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    var v = ctx.createLinearGradient(0, y, 0, y + h);
+    v.addColorStop(0, 'rgba(255,255,255,.10)'); v.addColorStop(0.08, 'rgba(255,255,255,0)'); v.addColorStop(0.9, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.2)');
+    ctx.fillStyle = v; ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
   root.CintaVHS = {
-    html: html, pintar: pintar, rayas: rayas, fondo: fondo, capas: capas, base: base, ajusta: ajusta,
+    html: html, pintar: pintar, texturas: texturas, carton: carton, rayas: rayas, fondo: fondo, capas: capas, base: base, ajusta: ajusta,
     usar: function (json) { PALETAS = (json && json.peliculas) || json || {}; },
     paleta: function (id) { return PALETAS[id] && PALETAS[id].p; }
   };
