@@ -27,7 +27,6 @@ Cada juego, la sala y la conexión van pasando por estados. En el código casi n
 - [mbc](#mbc): Una partida de Matar, besar o casar (S.mbc, no se guarda).
 - [vistas](#vistas): «¿Cuántas has visto?» (S.vi.paso; lo marcado se guarda en mr.vistas).
 - [compat](#compat): «¿Sois compatibles?» (S.cp, guardado en mr.compat).
-- [noche](#noche): «¿Qué vemos esta noche?» (S.nq, no se guarda): ocho candidatas de las plataformas (o de la colección, si no hay datos), siete duelos y queda una.
 - [red](#red): Si este móvil llega al servidor del ranking (NET.state).
 - [envios](#envios): Votos, resultados del reto y rondas de Personajes que faltan por subir (mr.pending, mr.retoq, mr.pjq).
 - [Sala (servidor)](#sala-servidor) y su [protocolo](#protocolo-de-la-sala)
@@ -60,7 +59,6 @@ En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del m
 | `mbc` | Matar, besar o casar | cualquiera |
 | `vistas` | ¿Cuántas has visto? | cualquiera |
 | `compat` | ¿Sois compatibles? | cualquiera |
-| `noche` | ¿Qué vemos esta noche? | cualquiera |
 
 ## capa
 
@@ -550,30 +548,6 @@ stateDiagram-v2
   s3 --> s0
   s4 --> s1
   s4 --> s0
-```
-
-## noche
-
-«¿Qué vemos esta noche?» (S.nq, no se guarda): ocho candidatas de las plataformas (o de la colección, si no hay datos), siete duelos y queda una. No cuenta en la clasificación.
-
-| Estado | Qué significa | Puede ir a |
-|---|---|---|
-| `fuera` | En otra pantalla (o sin candidatas elegidas) | `duelo`, `fin` |
-| `duelo` | Dos candidatas: ¿cuál te apetece más? | `fin`, `fuera` |
-| `fin` | Decidido: la de esta noche y dónde está | `duelo`, `fuera` |
-
-```mermaid
-stateDiagram-v2
-  state "fuera" as s0
-  state "duelo" as s1
-  state "fin" as s2
-  [*] --> s0
-  s0 --> s1
-  s0 --> s2
-  s1 --> s2
-  s1 --> s0
-  s2 --> s1
-  s2 --> s0
 ```
 
 ## red
