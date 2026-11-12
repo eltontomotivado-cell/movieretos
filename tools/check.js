@@ -90,7 +90,16 @@ try {
     if (b.p != null && (!ids.has(b.p) || RET.includes(b.p))) fail(`${q}: la película ${b.p} no existe o está retirada`);
     if (typeof b.d === "string" && b.d.length > 260) warn(`${q}: la frase es larga (${b.d.length} caracteres)`);
     if (/https?:\/\//i.test(JSON.stringify(b))) fail(`${q}: sin enlaces (la sección no lleva enlaces de compra ni afiliados)`);
+    if (b.y != null && !Number.isInteger(b.y)) fail(`${q}: «y» es el año, un número sin comillas`);
+    if (b.g != null && typeof b.g !== "boolean") fail(`${q}: «g» es true (cartón gastado) o false (limpio)`);
+    if (b.l != null && !/^#[0-9a-f]{6}$/i.test(b.l)) fail(`${q}: «l» es el color del lomo, como "#2a1d14"`);
+    if (b.c == null) warn(`${q}: sin portada real; sale una inventada (tools/portadas.py)`);
+    else if (typeof b.c !== "string" || !/^[a-z0-9-]+$/.test(b.c)) fail(`${q}: «c» es el nombre de la portada, en minúsculas y con guiones`);
+    else if (!fs.existsSync(path.join(ROOT, "public/libros", b.c + ".webp"))) fail(`${q}: falta la portada public/libros/${b.c}.webp (la prepara tools/portadas.py)`);
   });
+  const usadas = new Set(ctxH.H.map(b => b && b.c));
+  if (fs.existsSync(path.join(ROOT, "public/libros"))) for (const f of fs.readdirSync(path.join(ROOT, "public/libros")))
+    if (!usadas.has(f.replace(/\.webp$/, ""))) warn(`public/libros/${f}: ningún libro de historias.js la usa`);
 } catch (e) { fail("public/historias.js no se puede cargar: " + e.message); }
 
 // 3. Fichas y calendario del Reto

@@ -315,18 +315,25 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.evaluate(() => window.movieRetos.estado().pantalla) === "videoclub", "/?videoclub no abre el videoclub");
   });
 
-  await step("¿Te gustan las historias?: sale solo si hay libros, sin enlaces, y «Si te gustó…» abre la película", async () => {
+  await step("¿Te gustan las historias?: sale solo si hay libros, con su portada real (gastada si es antiguo), sin enlaces, y «Si te gustó…» abre la película", async () => {
     const p = await mk("historias");
     await p.goto(BASE + "/"); await wait(600);
     const hay = await p.evaluate(() => typeof HISTORIAS !== "undefined" && HISTORIAS.length);
     ok(!!(await p.$(".hist-card")) === !!hay, "la tarjeta de los libros sale (o no sale) sin corresponder a la lista");
-    // Con dos libros de prueba
+    // Con dos libros de prueba: uno antiguo con portada real (gastada) y uno nuevo sin portada (inventada y limpia)
     await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
-      'const HISTORIAS = [{t:"Libro de prueba", a:"Autora de prueba", y:2001, f:"las dos", d:"Una frase de prueba para ver la ficha.", p:"az044"},{t:"Otro de prueba", a:"Autor", f:"audiolibro", d:"Otra frase."}];' }));
+      'const HISTORIAS = [{t:"Libro de prueba", a:"Autora de prueba", y:1985, f:"las dos", d:"Una frase de prueba para ver la ficha.", p:"az044", c:"prueba", l:"#2a1d14"},{t:"Otro de prueba", a:"Autor", y:2021, f:"audiolibro", d:"Otra frase."}];' }));
+    const fs = require("fs"), dirPj = require("path").join(__dirname, "..", "public/pj");
+    const pj = fs.readdirSync(dirPj).find(f => f.endsWith(".webp"));
+    await p.route("**/libros/prueba.webp", r => r.fulfill({ status: 200, contentType: "image/webp", body: fs.readFileSync(require("path").join(dirPj, pj)) }));
     await p.goto(BASE + "/"); await wait(700);
     ok(await p.$(".hist-card"), "con libros, el inicio no enseña la tarjeta");
     await p.click(".hist-card"); await wait(600);
-    ok((await p.$$(".hist")).length === 2 && await p.$(".hist .libro .cvhs-uso"), "no salen los dos libros con su portada de cartón");
+    ok((await p.$$(".hist")).length === 2, "no salen los dos libros");
+    await wait(400);
+    const [viejo, nuevo] = await p.$$eval(".hist .libro", e => e.map(x => { const i = x.querySelector("img.libro-img"); return { img: i ? i.naturalWidth : -1, uso: !!x.querySelector(".cvhs-uso"), luz: !!x.querySelector(".cvhs-luz") }; }));
+    ok(viejo.img > 0 && viejo.uso, "el libro antiguo no sale con su portada real y el cartón gastado");
+    ok(nuevo.img === -1 && !nuevo.uso && nuevo.luz, "el libro nuevo sin portada no sale con la inventada, limpia y con su luz");
     ok((await text(p, ".hist-sec")).includes("ni afiliados"), "no se dice que no hay afiliados");
     ok(!(await p.$('.hist-sec a[href^="http"]')), "la sección de libros lleva enlaces");
     await p.click(".hist-p"); await wait(500);

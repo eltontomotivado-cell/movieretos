@@ -1453,4 +1453,11 @@ body[data-view="compat"] .duel-bar{width:100%;max-width:560px;margin-inline:auto
 .libro-r i{display:block;height:5cqw;background:var(--li);opacity:.85}
 .libro-r i:nth-child(2){opacity:.55} .libro-r i:nth-child(3){opacity:.3}
 .libro-a{font:700 8.4cqw/1.1 var(--f-type)}
+/* Portada real (public/libros, tools/portadas.py): la imagen llena la portada; el pliegue del lomo va encima */
+.libro-real{padding:0}
+.libro-img{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover}
+.libro-real::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 3px 0 0 #0000004d,inset 4px 0 6px #0000002b}
+/* Libro nuevo: sin grano en el canto ni en el lomo */
+.libro-caja.nuevo::before{background-image:linear-gradient(90deg,rgba(255,255,255,.34),rgba(255,255,255,.2))}
+.libro-caja.nuevo::after{background-image:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.5))}
 @media (min-width:700px){ .vc-tabs button{font-size:18px;padding:12px 8px} }

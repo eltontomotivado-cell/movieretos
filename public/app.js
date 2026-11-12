@@ -4844,20 +4844,31 @@ function puertaHTML(){
 
 /* ================= ¿Te gustan las historias? (noviembre de 2026) ================= */
 /* Libros y audiolibros que a Diego le han atrapado, en public/historias.js. Sin enlaces de compra ni afiliados: es solo
-   para quien le apetezca leer. Sin portadas de verdad: cada libro es una portada de bolsillo inventada con los colores de
-   la casa y el mismo cartón gastado que las cintas. Si la lista está vacía, la sección no sale en el inicio. */
+   para quien le apetezca leer. Si la lista está vacía, la sección no sale en el inicio.
+   Portada real (decisión de Diego, 12 nov 2026): `c` es su archivo en public/libros (300 × 450, lo prepara
+   tools/portadas.py) y `l`, el color del lomo que da la herramienta. Sin `c`, una portada de bolsillo inventada.
+   El cartón gastado (grano y desgaste), solo en los libros antiguos: anteriores a LIBRO_VIEJO, o con `g:true`
+   (`g:false` lo quita). Los nuevos salen limpios, con el mismo volumen y la misma luz. */
 const HIST_FMT = {libro:"Libro", audiolibro:"Audiolibro", "las dos":"Libro y audiolibro"};
 const HIST = (typeof HISTORIAS !== "undefined" && Array.isArray(HISTORIAS) ? HISTORIAS : [])
   .filter(b => b && typeof b.t === "string" && b.t && typeof b.a === "string" && typeof b.d === "string" && b.d);
 const LIBRO_COLOR = [["#7a1f2b", "#f3e6cf"], ["#1f3b5a", "#f1e2c2"], ["#2f5d50", "#f4ead6"], ["#c26a1b", "#21160f"], ["#e9dcc0", "#2a1c14"],
   ["#3a2a52", "#f2e3c8"], ["#a8321d", "#f6e9d2"], ["#d8a521", "#22180e"]];
 const hHash = s => { let h = 2166136261; for(const ch of s){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const LIBRO_VIEJO = 2000;
+const libroViejo = b => typeof b.g === "boolean" ? b.g : Number.isInteger(b.y) && b.y < LIBRO_VIEJO;
+const rgbSum = c => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16);
 function libroHTML(b, w){
   const [bg, ink] = LIBRO_COLOR[hHash(b.t + b.a) % LIBRO_COLOR.length];
-  const carton = typeof CintaVHS !== "undefined" && CintaVHS.carton ? CintaVHS.carton(b.t) : "";
-  return `<span class="cvhs-caja libro-caja" style="--w:${w}px;--lomo:${bg}" data-t="${esc(b.t)}" aria-hidden="true"><span class="libro" style="--lb:${bg};--li:${ink}">
-    <span class="libro-k">${esc((HIST_FMT[b.f] || "Libro").toUpperCase())}</span><b class="libro-t">${esc(b.t)}</b>
-    <span class="libro-r"><i></i><i></i><i></i></span><span class="libro-a">${esc(b.a)}</span>${carton}</span></span>`;
+  const viejo = libroViejo(b), real = typeof b.c === "string" && /^[a-z0-9-]+$/.test(b.c);
+  const lomo = typeof b.l === "string" && /^#[0-9a-f]{6}$/i.test(b.l) ? b.l : (rgbSum(bg) < rgbSum(ink) ? bg : ink);
+  const luz = '<i class="cvhs-luz" aria-hidden="true"></i>';
+  const carton = !viejo ? luz : typeof CintaVHS !== "undefined" && CintaVHS.carton ? CintaVHS.carton(b.t) : luz;
+  const cara = real ? `<img class="libro-img" src="/libros/${b.c}.webp" alt="" width="300" height="450" loading="lazy" decoding="async">`
+    : `<span class="libro-k">${esc((HIST_FMT[b.f] || "Libro").toUpperCase())}</span><b class="libro-t">${esc(b.t)}</b>
+    <span class="libro-r"><i></i><i></i><i></i></span><span class="libro-a">${esc(b.a)}</span>`;
+  return `<span class="cvhs-caja libro-caja${viejo ? "" : " nuevo"}" style="--w:${w}px;--lomo:${lomo}" data-t="${esc(b.t)}" aria-hidden="true"><span class="libro${real ? " libro-real" : ""}" style="--lb:${bg};--li:${ink}">
+    ${cara}${carton}</span></span>`;
 }
 VIEWS.historias = {
   top: () => topBack("Historias", "movieRetos"),
