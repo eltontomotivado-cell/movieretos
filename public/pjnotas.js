@@ -132,6 +132,7 @@ const PJ_NOTAS = {
 "ph045":"Dentista tranquilo y prometido que acaba una despedida de soltero sin recordar nada. Ni el diente.",
 "ph046":"Estrella de acción en horas bajas que rueda una película bélica. Sus mejores años quedan lejos.",
 "ph047":"Representante de estrellas que habla por teléfono hasta en plena selva. Su cartera pesa más que su conciencia.",
+"ph048":"Corre más que nadie, sale en las fotos de medio siglo de historia y nunca suelta sus bombones.",
 "pi194":"Joven guerrero de las llanuras al que encargan salvar Fantasia. Viaja con su caballo, Artax.",
 "pi206":"Espadachín español que lleva veinte años buscando a un hombre de seis dedos. Tiene la frase preparada.",
 "pi207":"Noble de modales suaves, con seis dedos en la mano derecha. Es la mano derecha del príncipe, cómo no.",
