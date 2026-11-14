@@ -22,8 +22,5 @@
     { "tag": "v1", "new_sqlite_classes": ["RankingStore"] },
     { "tag": "v2", "new_sqlite_classes": ["Sala"] }
   ],
-  // Cada 20 minutos se refresca una plataforma de «¿Qué vemos esta noche?» (src/quever.js). Hace falta el secreto TMDB_TOKEN
-  // (el «API Read Access Token» de TMDB), que se pone en el panel de Cloudflare: sin él, el cron no hace nada.
-  "triggers": { "crons": ["*/20 * * * *"] },
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }
