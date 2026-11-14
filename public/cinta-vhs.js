@@ -102,7 +102,7 @@
   function html(f) {
     var p = paletaDe(f), S = rayas(p), titulo = String(f.titulo || f.id).toUpperCase();
     var fs = f.fs ? +f.fs : ajusta(titulo) / 3;
-    var num = f.numero != null ? f.numero : (String(f.id).match(/\d+/) || [''])[0];   // numero: '' → sin pegatina
+    var num = f.numero || (String(f.id).match(/\d+/) || [''])[0];
     var bars = S.map(function (c, i) { return '<rect x="0" y="' + (262 + i * 24) + '" width="300" height="24.2" fill="#' + c + '"/>'; }).join('');
     var ficha = [f.anio, f.director].filter(Boolean).join(' · ');
     var dec = f.decada || decada(f.anio);
@@ -175,7 +175,7 @@
     if (dec) { ctx.globalAlpha = 0.85; ctx.font = '400 ' + (4.2 * cq) + 'px "VT323", monospace'; ctx.fillText(dec.toUpperCase(), x + 5 * cq, y + 10.2 * cq); ctx.globalAlpha = 1; }
     ctx.shadowBlur = 0;
     // Pegatina Nº (anillo del color de la colección si se da)
-    var num = f.numero != null ? f.numero : (String(f.id).match(/\d+/) || [''])[0];   // numero: '' → sin pegatina
+    var num = f.numero || (String(f.id).match(/\d+/) || [''])[0];
     if (num) {
       var rr = 6.665 * cq, nx = x + w - 4.67 * cq - rr, ny = y + 4 * cq + rr;
       ctx.beginPath(); ctx.arc(nx, ny, rr, 0, Math.PI * 2); ctx.fillStyle = f.anillo || ('#' + S[1]); ctx.fill();

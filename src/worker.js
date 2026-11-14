@@ -7,7 +7,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { rankingPage } from "./ranking.js";
 import { usoLimpia, usoSuma, usoPage } from "./uso.js";
-import { PLATAFORMAS, queverMezcla, queverSiguiente, queverPide } from "./quever.js";
 
 const FILM_RE = /^(az|am|ve|ro|in|nu|gr|es|im)(\d{3})$/; // series de la baraja + Infantil, Estrenos, Grandes, Cine español e Imprescindibles
 const SIZES = new Set([8, 16, 32, 64, 128, 256, 512]);
@@ -80,24 +79,7 @@ export default {
   async fetch(request, env, ctx) {
     return secure(await route(request, env, ctx));
   },
-  /* El cron (wrangler.jsonc, cada 20 minutos) refresca una plataforma de «¿Qué vemos esta noche?» (src/quever.js) */
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(queverRefresca(env));
-  },
 };
-
-/* Pide a TMDB lo de la plataforma que lleva más tiempo sin refrescar y lo guarda. Sin el secreto TMDB_TOKEN no hace nada.
-   Si TMDB falla, se queda lo que había. */
-async function queverRefresca(env) {
-  if (!env.TMDB_TOKEN) return "sin clave";
-  const stub = env.RANKING.get(env.RANKING.idFromName("global"));
-  const sig = await (await stub.fetch("https://do/quever/siguiente")).json();
-  if (!sig || !sig.prov) return "al día";
-  const films = await queverPide(sig.prov, env.TMDB_TOKEN);
-  if (!films) return "TMDB no responde";
-  await stub.fetch("https://do/quever/pon", { method: "POST", body: JSON.stringify({ prov: sig.prov, films }) });
-  return "refrescada " + sig.prov;
-}
 
 async function route(request, env, ctx) {
     const url = new URL(request.url);
@@ -147,24 +129,6 @@ async function route(request, env, ctx) {
       out.headers.set("cache-control", "public, max-age=15");
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
-    }
-    if (request.method === "GET" && url.pathname === "/api/quever") {
-      // Lo que hay hoy en las plataformas (src/quever.js). Caché de 30 min en el borde; sin datos, 503 y la web usa su colección.
-      const cache = caches.default;
-      const key = new Request(url.origin + "/api/quever", { method: "GET" });
-      const hit = LOCAL.has(url.hostname) ? null : await cache.match(key);
-      if (hit) return hit;
-      const res = await stub.fetch("https://do/quever");
-      const out = new Response(res.body, res);
-      if (res.ok && !LOCAL.has(url.hostname)) { out.headers.set("cache-control", "public, max-age=1800"); ctx.waitUntil(cache.put(key, out.clone())); }
-      else out.headers.set("cache-control", "no-store");
-      return out;
-    }
-    // Solo en local (wrangler dev y las pruebas): meter una plataforma de ejemplo sin pasar por TMDB
-    if (LOCAL.has(url.hostname) && request.method === "POST" && url.pathname === "/api/quever/prueba") {
-      const body = await readBody(request, 400 * 1024);
-      if (body == null) return json({ error: "Demasiado grande" }, 413);
-      return stub.fetch("https://do/quever/pon", { method: "POST", body });
     }
     if (request.method === "GET" && url.pathname.startsWith("/api/film/")) {
       const id = url.pathname.slice("/api/film/".length);
@@ -368,7 +332,6 @@ export class RankingStore extends DurableObject {
       CREATE TABLE IF NOT EXISTS pj_mbc (id TEXT PRIMARY KEY, k INTEGER NOT NULL, b INTEGER NOT NULL, c INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pj_mbc_rid (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS uso (day TEXT PRIMARY KEY, datos TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS quever (prov INTEGER PRIMARY KEY, at INTEGER NOT NULL, datos TEXT NOT NULL);
     `);
     // Recuentos de uso: los de hoy van en memoria y se guardan como mucho cada 20 s, en una sola fila por día
     this.uso = null; this.usoSucio = false; this.usoHits = new Map();
@@ -496,33 +459,6 @@ export class RankingStore extends DurableObject {
     return json({ hoy: hoy.day, dias });
   }
 
-  /* ----- «¿Qué vemos esta noche?» (src/quever.js): una fila por plataforma con sus películas, y el documento ya mezclado
-     en «meta» para servirlo sin trabajo. Solo escribe el cron: 1 fila y 1 meta cada 20 minutos. ----- */
-  queverFilas() {
-    const filas = [];
-    for (const r of this.sql.exec("SELECT prov, at, datos FROM quever")) {
-      try { const films = JSON.parse(r.datos); if (Array.isArray(films)) filas.push({ prov: r.prov, at: r.at, films }); } catch {}
-    }
-    return filas;
-  }
-  queverSig() {
-    const filas = [...this.sql.exec("SELECT prov, at FROM quever")].map(r => ({ prov: r.prov, at: r.at }));
-    return json({ prov: queverSiguiente(filas) });
-  }
-  async queverPon(request) {
-    let b;
-    try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
-    if (!b || !PLATAFORMAS.some(p => p[0] === b.prov) || !Array.isArray(b.films) || !b.films.length) return json({ error: "Datos no válidos" }, 400);
-    this.sql.exec("INSERT INTO quever (prov, at, datos) VALUES (?, ?, ?) ON CONFLICT(prov) DO UPDATE SET at = excluded.at, datos = excluded.datos", b.prov, Date.now(), JSON.stringify(b.films));
-    this.sql.exec("INSERT INTO meta (k, v) VALUES ('quever', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(queverMezcla(this.queverFilas())));
-    return json({ ok: true });
-  }
-  getQuever() {
-    const row = [...this.sql.exec("SELECT v FROM meta WHERE k = 'quever'")][0];
-    if (!row || !row.v || row.v.length < 40) return json({ error: "Sin datos de plataformas" }, 503);
-    return new Response(row.v, { headers: { "content-type": "application/json; charset=utf-8" } });
-  }
-
   rateLimited(ip) {
     const now = Date.now();
     const list = (this.hits.get(ip) || []).filter(t => now - t < 60000);
@@ -537,9 +473,6 @@ export class RankingStore extends DurableObject {
     this.rollDay();
     if (url.pathname === "/uso" && request.method === "POST") return this.postUso(request);
     if (url.pathname === "/uso") return this.getUso();
-    if (url.pathname === "/quever") return this.getQuever();
-    if (url.pathname === "/quever/siguiente") return this.queverSig();
-    if (url.pathname === "/quever/pon" && request.method === "POST") return this.queverPon(request);
     if (url.pathname === "/ranking") return this.getRanking();
     if (url.pathname === "/film") return this.getFilm(url.searchParams.get("id"));
     if (url.pathname === "/torneo") return this.postTorneo(request);
