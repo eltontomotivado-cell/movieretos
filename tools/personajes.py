@@ -55,6 +55,7 @@ SIN_MBC = {
     "ph041": "Marty McFly tiene 17 años",
     "ph042": "Danny Zuko es alumno de instituto",
     "ph043": "Sandy es alumna de instituto",
+    "pa146": "Katniss tiene 16 años",
 }
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
