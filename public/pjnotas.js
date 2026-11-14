@@ -153,6 +153,7 @@ const PJ_NOTAS = {
 "pi259":"Niño alemán que no para de comer. Le toca una entrada dorada para la fábrica de chocolate más famosa.",
 "pi260":"Alumno goloso que se enfrenta a una tarta de chocolate enorme con todo el colegio mirando.",
 "pi261":"Gigante de buen corazón al que su familia tiene encerrado. Le pierden las chocolatinas y los amigos.",
+"pi263":"Encuentra un extraterrestre en el cobertizo de casa y decide esconderlo. Nadie más puede saberlo.",
 "ps003":"Soldado de los años 40 con un escudo redondo y buenos modales. Aún cree en hacer lo correcto.",
 "ps005":"Dios del trueno con melena rubia y un martillo que vuelve solo a su mano. Entra por la puerta grande.",
 "ps006":"Dios embaucador de sonrisa afilada. Miente tan bien que a veces se lo cree él.",
