@@ -158,7 +158,9 @@ const I = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   mark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>',
   heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>',
-  tv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="M8.5 3.2 12 7l3.5-3.8M8.5 22h7"/></svg>'
+  tv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="M8.5 3.2 12 7l3.5-3.8M8.5 22h7"/></svg>',
+  book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8.5 7.5h7"/></svg>',
+  audio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg>'
 };
 const FACES = [
   {k:"teatro", n:"Teatro", r:"1, 2, 3… ¡acción! Haz mímica hasta que adivinen la película. Puedes recrear escenas, pero sin decir nombres propios.",
@@ -277,9 +279,10 @@ function stripHTML(f){
       ${hook ? `<span class="vs-hook">${esc(hook)}</span>` : ""}</div>
   </div>`;
 }
-/* Cinta de frente en la balda del inicio, como en los videoclubs (antes eran lomos de canto) */
+/* Cinta de frente en la balda del inicio, como en los videoclubs, con volumen: el canto de arriba y el lomo con el título */
+const lomoDe = f => "#" + String(palHex(f)[0] || "26262b").replace("#", "");
 function tapeHTML(f){
-  return `<button class="tape" data-act="film" data-id="${f.id}" aria-label="${esc(f.t)}">${cintaHTML(cintaData(f))}</button>`;
+  return `<button class="tape cvhs-caja" data-act="film" data-id="${f.id}" data-t="${esc(f.t)}" style="--lomo:${lomoDe(f)}" aria-label="${esc(f.t)}">${cintaHTML(cintaData(f))}</button>`;
 }
 
 /* ¿Falta alguna película? Correo con el asunto y una plantilla; al lado, copiar la dirección (en el navegador de Instagram o TikTok el enlace al correo a veces no abre nada) */
@@ -329,7 +332,7 @@ function needFichas(){
   fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => {
     if(!d || typeof d !== "object"){ fichasSt = 0; return; }
     FICHAS = d; fichasSt = 2;
-    if((S.view === "duel" && !S.busy) || S.view === "reto" || ((S.view === "vistas" || S.view === "compat") && !$("#layer").innerHTML)) render(true);
+    if((S.view === "duel" && !S.busy) || S.view === "reto" || ((S.view === "vistas" || S.view === "compat") && !$("#layer").innerHTML) || (S.view === "videoclub" && VC.tab === "desc")) render(true);
   }).catch(() => { fichasSt = 0; });
 }
 const fichaOf = id => { const x = FICHAS[id]; return x && typeof x.d === "string" ? x : null; };
@@ -384,7 +387,7 @@ S.crSetup.room = false; S.neSetup.room = false;
 let LOCAL = lsGet("mr.torneos", []);
 if(!Array.isArray(LOCAL)) LOCAL = [];
 let dataVersion = 0;
-const NET = { state:"connecting", data:lsGet("mr.rk", null), offline:false };
+const NET = { state:"connecting", data:lsGet("mr.rk", null), offline:false, at:0 };   // at: cuándo llegó el último ranking del servidor
 
 function saveLocalDoc(doc){
   const i = LOCAL.findIndex(d => d.id === doc.id);
@@ -460,7 +463,7 @@ async function fetchRanking(){
     if(!r.ok) throw new Error(String(r.status));
     const d = await r.json();
     if(!d || !Array.isArray(d.films)) throw new Error("datos");
-    NET.data = d; NET.state = "live"; lsSet("mr.rk", d); bump();
+    NET.data = d; NET.state = "live"; NET.at = Date.now(); lsSet("mr.rk", d); bump();
   }catch(e){ NET.state = NET.data ? "stale" : "error"; }
   refreshStatus();
 }
@@ -607,7 +610,7 @@ let statusTimer = null;
 function refreshStatus(){
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => {
-    if(S.view === "home" || S.view === "ranking") render(true);
+    if(S.view === "home" || S.view === "ranking" || (S.view === "videoclub" && VC.tab === "directo")) render(true);
     else if(S.view === "champ"){ const el = $("#saved-line"); if(el) el.textContent = savedLine(); }
   }, 60);
 }
@@ -616,7 +619,7 @@ function refreshStatus(){
 const VIEWS = {};
 /* Historial: la portada queda debajo y cualquier otra pantalla va encima, así el botón
    «atrás» del móvil vuelve al inicio (o pregunta antes de salir de una partida) en vez de cerrar la web. */
-const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : view === "vistas" ? "?vistas" : view === "compat" ? "?compat" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
+const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : view === "vistas" ? "?vistas" : view === "compat" ? "?compat" : view === "videoclub" ? "?videoclub" : view === "historias" ? "?historias" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
 function navSync(view){
   try{
     const st = history.state, url = navUrl(view);
@@ -627,6 +630,7 @@ function navSync(view){
 }
 function go(view){
   const cf = document.getElementById("confetti"); if(cf) cf.remove();
+  if((view === "videoclub" || view === "historias") && S.view !== view) cuenta(view);
   S.view = view;
   navSync(view);
   if(view === "home" && UPD.ready){ UPD.ready = false; location.reload(); return; }
@@ -693,7 +697,8 @@ const MAQUINAS = {
       reglas:"Cómo se juega", crsetup:"Preparar Creativo", cr:"Creativo", nesetup:"Preparar Cartelera", ne:"Cartelera", reto:"Reto del día",
       join:"Unirse a una sala", sala:"Móvil de un jugador en una sala", pj:"Personajes", pjsetup:"Preparar la batalla de personajes",
       pjduel:"Duelo de personajes", pjchamp:"Personaje campeón", pjrank:"Clasificación de personajes", mbcsetup:"Preparar Matar, besar o casar", mbc:"Matar, besar o casar",
-      vistas:"¿Cuántas has visto?", compat:"¿Sois compatibles?"}
+      vistas:"¿Cuántas has visto?", compat:"¿Sois compatibles?", videoclub:"El videoclub: la clasificación en directo, recomendadas, descubrimientos y géneros",
+      historias:"¿Te gustan las historias? Libros y audiolibros que recomienda Diego"}
   },
   capa: {
     es: "Lo que está abierto encima de la pantalla (#layer, un solo hueco): una hoja o el cartel de la ronda. Lo que se abre sustituye a lo que hubiera.",
@@ -857,12 +862,13 @@ function render(soft){
   const scroll = soft ? main.scrollTop : 0;
   const keep = soft ? focusKey() : null;
   try{
+    const prev = soft && v.antes ? v.antes() : null;
     const top = v.top ? v.top() : "", body = v.body();
     $("#topbar").innerHTML = top;
     main.className = v.fixed ? "fixed" : "";
     main.innerHTML = body;
     main.scrollTop = scroll;
-    if(v.mount) v.mount();
+    if(v.mount) v.mount(prev);
   }catch(e){
     console.error(e);
     if(window.__mrErr) window.__mrErr("Pantalla " + S.view + ": " + ((e && e.message) || e));
@@ -1024,6 +1030,7 @@ VIEWS.home = {
         </div>
       </div>
       ${mine}
+      <div class="club-box">${puertaHTML()}${historiasHTML()}</div>
       <div class="home-low">
         <div class="multi">
           <span class="multi-ico" aria-hidden="true">${I.phones}</span>
@@ -1378,6 +1385,8 @@ function wrapLines(x, text, maxW){
 }
 async function champImage(g){
   const f = BY_ID[g.champion];
+  // las texturas del cartón de la cinta, como mucho 2,5 s (sin ellas, la cinta sale sin desgaste)
+  try{ if(typeof CintaVHS !== "undefined" && CintaVHS.texturas) await Promise.race([CintaVHS.texturas(), sleep(2500)]); }catch(e){}
   try{ await Promise.all(['900 80px "Big Shoulders Display"','400 40px "Courier Prime"','400 40px "VT323"','400 80px "Shrikhand"','700 40px "Figtree"'].map(q => document.fonts.load(q))); }catch(e){}
   const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const x = cv.getContext("2d");
@@ -4730,6 +4739,164 @@ async function keepAwake(on){
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && AWAKE.has(S.view)) keepAwake(true); });
 
 /* ================= Acciones ================= */
+/* ================= El videoclub: la lista en directo (noviembre de 2026) ================= */
+/* Diego quería entrar al videoclub y ver moverse la clasificación. Probó baldas planas y en 3D y se quedó con la lista:
+   «En directo», las 40 primeras de la clasificación de todos, que se colocan solas mientras miras (se pide el ranking cada
+   20 s y las filas suben o bajan hasta su sitio nuevo); las recomendadas; los descubrimientos y una balda por género. Las
+   cintas llevan su cartón y su volumen. Se entra por la puerta del inicio o con /?videoclub. */
+const VC_N = 40, VC_BALDA = 14;
+const VC_TABS = [["directo", "En directo"], ["rec", "Recomendadas"], ["desc", "Descubrimientos"], ["generos", "Géneros"]];
+const VC_GENEROS = [["com", "Comedia"], ["acc", "Acción y aventura"], ["mie", "Miedo y suspense"], ["cf", "Ciencia ficción y fantasía"], ["dra", "Drama"],
+  ["rom", "Romance"], ["cri", "Crimen y mafia"], ["ani", "Animación"], ["his", "Historia y guerra"], ["mus", "Música y baile"], ["fam", "Para toda la familia"]];
+const VC = {tab:"directo", tick:0};
+/* La clasificación de todos si hay datos del servidor; si no, la de este móvil */
+const vcRank = () => rankData(globalOk() ? "global" : "local", "all");
+function vcPuestos(rd){ const p = {}; rd.lists.elo.forEach((s, i) => { p[s.id] = i + 1; }); return p; }
+/* Una cinta con volumen (canto y lomo); «chica»: sin el título en el lomo */
+function vcCinta(f, w, chica){
+  return `<span class="cvhs-caja vc-caja${chica ? " chica" : ""}" style="--w:${w}px;--lomo:${lomoDe(f)}" data-t="${esc(f.t)}" aria-hidden="true">${cintaHTML(cintaData(f))}</span>`;
+}
+const vcMov = m => m === "new" ? `<span class="vc-mv nueva">Nueva</span>` : m > 0 ? `<span class="vc-mv sube">▲${m}</span>` : m < 0 ? `<span class="vc-mv baja">▼${-m}</span>` : `<span class="vc-mv">–</span>`;
+/* Primero las que tienen puesto (por puesto), después las populares y luego el resto, por título */
+function vcOrden(ids, pos){
+  return ids.slice().sort((a, b) => (pos[a] || 1e6) - (pos[b] || 1e6) || (isCore(b) - isCore(a)) || BY_ID[a].t.localeCompare(BY_ID[b].t, "es"));
+}
+const vcHace = () => { if(!NET.at) return ""; const s = Math.round((Date.now() - NET.at) / 1000); return s < 5 ? "ahora mismo" : s < 60 ? `hace ${s} s` : `hace ${Math.round(s / 60)} min`; };
+function vcDirecto(){
+  const rd = vcRank(), pos = vcPuestos(rd), list = rd.lists.elo.slice(0, VC_N), mv = rd.moves.elo, global = globalOk();
+  let best = null;
+  for(const s of rd.lists.elo){ const m = mv[s.id]; if(typeof m === "number" && m > 0 && (!best || m > best.m)) best = {id:s.id, m}; }
+  const filas = list.map((s, i) => { const f = BY_ID[s.id]; return `<li class="vc-fila" data-id="${s.id}"><button class="vc-b" data-act="film" data-id="${s.id}" aria-label="${i + 1}. ${esc(f.t)}">
+      <span class="vc-pos">${i + 1}</span>${vcMov(mv[s.id])}${vcCinta(f, 40, true)}
+      <span class="vc-txt"><b>${esc(f.t)}</b><small>${f.y} · ${esc(f.d)}</small></span>
+      <span class="vc-val"><b>${winPct(s)}%</b><small>de ${s.w + s.l}</small></span></button></li>`; }).join("");
+  return `<div class="vc-vivo">
+      <p class="vc-live${global && NET.state === "live" ? " on" : ""}"><i aria-hidden="true"></i>${global ? (NET.state === "live" ? "En directo" : "Sin conexión ahora mismo") : "La clasificación de este móvil"}${global ? ` <span id="vc-hace">${NET.state === "live" ? "· actualizada " + vcHace() : ""}</span>` : ""}</p>
+      <p class="tab-note">${global ? "La clasificación de todos, con los votos de toda la gente que juega. Se coloca sola mientras miras: si alguien vota, las películas suben o bajan hasta su sitio." : "Cuando vuelva la conexión, verás aquí la clasificación de todos."}</p>
+      ${best ? `<p class="vc-best">Hoy lo que más sube: <b>${esc(BY_ID[best.id].t)}</b> <span class="vc-mv sube">▲${best.m}</span></p>` : ""}
+    </div>
+    ${list.length ? `<ol class="vc-lista">${filas}</ol>` : `<p class="empty">Todavía no hay votos. La primera batalla que juguéis estrena la lista.</p>`}
+    <button class="link vc-mas" data-act="go" data-to="ranking">Ver la clasificación entera</button>`;
+}
+/* Recomendadas y descubrimientos: una fila por película, con su frase o su «de qué va» */
+function vcCatalogo(ids, extra){
+  const pos = vcPuestos(vcRank());
+  return `<ul class="vc-cat">${vcOrden(ids, pos).map(id => { const f = BY_ID[id], txt = extra(f); return `<li><button class="vc-c" data-act="film" data-id="${id}" aria-label="${esc(f.t)}">
+      ${vcCinta(f, 58, true)}
+      <span class="vc-ctxt"><b>${esc(f.t)}</b><small>${f.y} · ${esc(f.d)}${pos[id] ? ` · <span class="vc-nm">Nº ${pos[id]}</span>` : ""}</small>${txt ? `<span class="vc-frase">${esc(txt)}</span>` : ""}</span></button></li>`; }).join("")}</ul>`;
+}
+const vcEnJuego = () => FILMS.filter(f => !RETIRED.has(f.id));
+function vcDe(f){ const x = fichaOf(f.id); if(!x) return ""; const s = x.d.split(". "); let h = s[0]; if(h.length < 45 && s[1]) h += ". " + s[1]; return clip(h, 130); }
+/* Géneros: una balda por género, que se llena al acercarse a la pantalla */
+function vcGeneros(){
+  return VC_GENEROS.map(([g, n]) => `<section class="vc-gen"><h3 class="vc-rotulo">${esc(n)}</h3><div class="vc-balda" data-g="${g}" role="list" aria-label="${esc(n)}"></div></section>`).join("");
+}
+function vcLlenaBalda(el){
+  const g = el.dataset.g, pos = vcPuestos(vcRank());
+  const ids = vcOrden(vcEnJuego().filter(f => f.g.includes(g)).map(f => f.id), pos).slice(0, VC_BALDA);
+  el.innerHTML = ids.map(id => { const f = BY_ID[id]; return `<button class="vc-t" role="listitem" data-act="film" data-id="${id}" aria-label="${esc(f.t)}${pos[id] ? ", puesto " + pos[id] : ""}">${vcCinta(f, 84)}${pos[id] ? `<span class="vc-tn">Nº ${pos[id]}</span>` : ""}</button>`; }).join("");
+  el.dataset.hecha = "1";
+}
+VIEWS.videoclub = {
+  top: () => topBack("El videoclub", "movieRetos"),
+  body(){
+    const t = VC.tab;
+    const tabs = `<div class="tabs vc-tabs" role="tablist">${VC_TABS.map(([k, n]) => `<button role="tab" data-act="vc-tab" data-v="${k}" aria-selected="${t === k}">${n}</button>`).join("")}</div>`;
+    let cuerpo;
+    if(t === "rec") cuerpo = `<p class="tab-note">Las que lleva la estrella del videoclub, con lo que diría el dependiente.</p>` + vcCatalogo(Object.keys(RECOM).filter(id => BY_ID[id] && !RETIRED.has(id)), f => RECOM[f.id]);
+    else if(t === "desc") cuerpo = `<p class="tab-note">Buenas y poco conocidas: las que te recomendaría alguien que ya lo ha visto todo.</p>` + vcCatalogo(vcEnJuego().filter(f => isDesc(f) && !RECOM[f.id]).map(f => f.id), vcDe);
+    else if(t === "generos") cuerpo = `<p class="tab-note">Una balda por género. Primero, las que mejor van en la clasificación.</p>` + vcGeneros();
+    else cuerpo = vcDirecto();
+    return `<section class="vc">${tabs}${cuerpo}</section>`;
+  },
+  /* Antes de redibujar «En directo», dónde estaba cada fila: así se ve cómo sube o baja hasta su sitio nuevo */
+  antes(){ if(VC.tab !== "directo") return null; const m = {}; document.querySelectorAll(".vc-fila").forEach(e => { m[e.dataset.id] = e.getBoundingClientRect().top; }); return m; },
+  mount(prev){
+    // al entrar, el ranking del momento; después, cada 20 s mientras se mira «En directo» (ver más abajo)
+    if(!prev && VC.tab === "directo" && Date.now() - (NET.at || 0) > 15000) fetchRanking();
+    if(prev){
+      document.querySelectorAll(".vc-fila").forEach(e => {
+        const a = prev[e.dataset.id];
+        if(a == null){ e.classList.add("entra"); return; }
+        const dy = a - e.getBoundingClientRect().top;
+        if(Math.abs(dy) < 2) return;
+        e.classList.add(dy > 0 ? "sube" : "baja");
+        if(!reduceMotion() && e.animate) e.animate([{transform:`translateY(${dy}px)`}, {transform:"none"}], {duration:dy > 0 ? 900 : 700, easing:"cubic-bezier(.3,.8,.2,1)"});
+      });
+    }
+    clearInterval(VC.tick);
+    VC.tick = setInterval(() => { const el = $("#vc-hace"); if(!el || S.view !== "videoclub"){ clearInterval(VC.tick); return; } if(NET.state === "live") el.textContent = "· actualizada " + vcHace(); }, 5000);
+    const baldas = [...document.querySelectorAll(".vc-balda:not([data-hecha])")];
+    if(baldas.length){
+      if(typeof IntersectionObserver === "undefined") baldas.forEach(vcLlenaBalda);
+      else{ const ob = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ ob.unobserve(e.target); vcLlenaBalda(e.target); } }), {rootMargin:"300px 0px"}); baldas.forEach(b => ob.observe(b)); }
+    }
+  }
+};
+/* «En directo» se mantiene al día solo mientras se mira (y al volver a la pestaña) */
+setInterval(() => { if(!document.hidden && S.view === "videoclub" && VC.tab === "directo") fetchRanking(); }, 20000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && S.view === "videoclub" && VC.tab === "directo") fetchRanking(); });
+/* La puerta del inicio */
+function puertaHTML(){
+  return `<button class="puerta-vc" data-act="go" data-to="videoclub"><span class="puerta-ico" aria-hidden="true"><i></i><b>Abierto</b></span>
+    <span class="multi-txt"><b>Entra al videoclub</b><span>La clasificación en directo, las recomendadas, los descubrimientos y los géneros</span></span>${I.chev}</button>`;
+}
+
+/* ================= ¿Te gustan las historias? (noviembre de 2026) ================= */
+/* Libros y audiolibros que a Diego le han atrapado, en public/historias.js. Sin enlaces de compra ni afiliados: es solo
+   para quien le apetezca leer. Si la lista está vacía, la sección no sale en el inicio.
+   Portada real (decisión de Diego, 12 nov 2026): `c` es su archivo en public/libros (300 × 450, lo prepara
+   tools/portadas.py) y `l`, el color del lomo que da la herramienta. Sin `c`, una portada de bolsillo inventada.
+   El cartón gastado (grano y desgaste), solo en los libros antiguos: anteriores a LIBRO_VIEJO, o con `g:true`
+   (`g:false` lo quita). Los nuevos salen limpios, con el mismo volumen y la misma luz. */
+const HIST_FMT = {libro:"Libro", audiolibro:"Audiolibro", "las dos":"Libro y audiolibro"};
+const HIST = (typeof HISTORIAS !== "undefined" && Array.isArray(HISTORIAS) ? HISTORIAS : [])
+  .filter(b => b && typeof b.t === "string" && b.t && typeof b.a === "string" && typeof b.d === "string" && b.d);
+const LIBRO_COLOR = [["#7a1f2b", "#f3e6cf"], ["#1f3b5a", "#f1e2c2"], ["#2f5d50", "#f4ead6"], ["#c26a1b", "#21160f"], ["#e9dcc0", "#2a1c14"],
+  ["#3a2a52", "#f2e3c8"], ["#a8321d", "#f6e9d2"], ["#d8a521", "#22180e"]];
+const hHash = s => { let h = 2166136261; for(const ch of s){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const LIBRO_VIEJO = 2000;
+const libroViejo = b => typeof b.g === "boolean" ? b.g : Number.isInteger(b.y) && b.y < LIBRO_VIEJO;
+const rgbSum = c => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16);
+function libroHTML(b, w){
+  const [bg, ink] = LIBRO_COLOR[hHash(b.t + b.a) % LIBRO_COLOR.length];
+  const viejo = libroViejo(b), real = typeof b.c === "string" && /^[a-z0-9-]+$/.test(b.c);
+  const lomo = typeof b.l === "string" && /^#[0-9a-f]{6}$/i.test(b.l) ? b.l : (rgbSum(bg) < rgbSum(ink) ? bg : ink);
+  const luz = '<i class="cvhs-luz" aria-hidden="true"></i>';
+  const carton = !viejo ? luz : typeof CintaVHS !== "undefined" && CintaVHS.carton ? CintaVHS.carton(b.t) : luz;
+  const cara = real ? `<img class="libro-img" src="/libros/${b.c}.webp" alt="" width="300" height="450" loading="lazy" decoding="async">`
+    : `<span class="libro-k">${esc((HIST_FMT[b.f] || "Libro").toUpperCase())}</span><b class="libro-t">${esc(b.t)}</b>
+    <span class="libro-r"><i></i><i></i><i></i></span><span class="libro-a">${esc(b.a)}</span>`;
+  return `<span class="cvhs-caja libro-caja${viejo ? "" : " nuevo"}" style="--w:${w}px;--lomo:${lomo}" data-t="${esc(b.t)}" aria-hidden="true"><span class="libro${real ? " libro-real" : ""}" style="--lb:${bg};--li:${ink}">
+    ${cara}${carton}</span></span>`;
+}
+VIEWS.historias = {
+  top: () => topBack("Historias", "movieRetos"),
+  body(){
+    const lista = HIST.map(b => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; return `<li class="hist">
+      ${libroHTML(b, 92)}
+      <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
+        <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
+        <p class="hist-d">${esc(b.d)}</p>
+        ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}</div></li>`; }).join("");
+    return `<section class="hist-sec">
+      <h2 class="hist-h">¿Te gustan las historias?</h2>
+      <p class="lead">Libros y audiolibros que me han atrapado. No hay enlaces de compra ni afiliados: no gano nada con ellos. Es solo para quien le apetezca leer.</p>
+      <p class="hist-firma">— Diego</p>
+      ${lista ? `<ul class="hist-lista">${lista}</ul>` : `<p class="empty">Pronto, los primeros.</p>`}
+      <p class="hint">Si no quieres comprarlo, pregunta en tu biblioteca: se pueden pedir prestados gratis.</p>
+    </section>`;
+  }
+};
+function historiasHTML(){
+  if(!HIST.length) return "";
+  return `<button class="hist-card" data-act="go" data-to="historias"><span class="hist-ico" aria-hidden="true">${I.book}</span>
+    <span class="multi-txt"><b>¿Te gustan las historias?</b><span>Libros y audiolibros que me han atrapado</span></span>${I.chev}</button>`;
+}
+const CLUBA = {
+  "vc-tab"(el){ VC.tab = el.dataset.v; render(); if(VC.tab === "directo" && Date.now() - (NET.at || 0) > 15000) fetchRanking(); }
+};
+
 const A = {
   home(){ closeSheet(); go("home"); },
   reload(){ location.reload(); },
@@ -4988,7 +5155,7 @@ const A = {
     catch(e){ openSheet(`<h2>Tu resultado</h2><p class="lead">Cópialo y pégalo donde quieras.</p><pre class="share-pre">${esc(shareText)}</pre><button class="btn secondary" data-act="close-layer">Cerrar</button>`); }
   }
 };
-Object.assign(A, PJA, VCA);
+Object.assign(A, PJA, VCA, CLUBA);
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if(!el) return;
   if(el.disabled) return;
@@ -5047,6 +5214,8 @@ function start(){
   else if(qs.has("c")){ if(cpAbre(qs.get("c"), qs.get("a"), qs.get("b"))) S.view = "compat"; history.replaceState(null, "", "/"); }   // un test de compatibilidad que te han mandado
   else if(qs.has("compat")){ S.view = "compat"; history.replaceState(null, "", "/"); }
   else if(qs.has("vistas")){ S.view = "vistas"; history.replaceState(null, "", "/"); }
+  else if(qs.has("videoclub")){ S.view = "videoclub"; cuenta("videoclub"); history.replaceState(null, "", "/"); }
+  else if(qs.has("historias") && HIST.length){ S.view = "historias"; cuenta("historias"); history.replaceState(null, "", "/"); }
   else if(location.hash === "#ranking") S.view = "ranking";
   else if(location.hash === "#reglas") S.view = "reglas";
   // Si se entra directo a una pantalla, la portada queda debajo para que «atrás» lleve al inicio
@@ -5083,7 +5252,7 @@ function swSetup(){
     else UPD.ready = true;
   });
   navigator.serviceWorker.register("/sw.js").then(reg => {
-    document.addEventListener("visibilitychange", () => { if(!document.hidden) reg.update().catch(() => {}); });
+    document.addEventListener("visibilitychange", () => { if(!document.hidden && reg && reg.update) reg.update().catch(() => {}); });
   }).catch(() => {});
   navigator.serviceWorker.ready.then(keepCopy).catch(() => {});
 }

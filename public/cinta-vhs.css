@@ -45,6 +45,31 @@
 .cvhs-desc span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1c2600}
 .cvhs-desc b{display:block;font:900 5.4cqw/.9 var(--cvhs-f);text-transform:uppercase}
 .cvhs-desc small{display:block;margin-top:.7cqw;font:400 3.8cqw/1 var(--cvhs-m);white-space:nowrap}
+/* El cartón de una funda de videoclub gastada (tools/carton.py hace las texturas de public/textura/): el grano del papel, que
+   amarillea un poco los blancos; el desgaste (bordes y esquinas rozados, pliegues, grietas, arañazos y motas), uno de cuatro
+   según la película y a veces volteado; y la luz, que da relieve: bordes de arriba y de la izquierda más claros y los otros
+   más oscuros, con un brillo suave donde la funda se abomba. Va por encima del dibujo y por debajo de las pegatinas. */
+.cvhs-grano,.cvhs-uso,.cvhs-luz{position:absolute;inset:0;z-index:3;pointer-events:none}
+.cvhs-grano{background:url(textura/grano.webp) 0 0/48cqw auto;mix-blend-mode:multiply;opacity:.7}
+.cvhs-uso{background:url(textura/uso-1.webp) 0 0/100% 100% no-repeat}
+.cvhs-uso.u0{background-image:url(textura/uso-0.webp)} .cvhs-uso.u2{background-image:url(textura/uso-2.webp)} .cvhs-uso.u3{background-image:url(textura/uso-3.webp)}
+.cvhs-uso.fx{transform:scaleX(-1)} .cvhs-uso.fy{transform:scaleY(-1)} .cvhs-uso.fx.fy{transform:scale(-1,-1)}
+.cvhs-luz{background:
+   linear-gradient(90deg,rgba(255,255,255,.14),rgba(255,255,255,0) 6%,rgba(255,255,255,0) 24%,rgba(255,255,255,.07) 31%,rgba(255,255,255,0) 40%,rgba(0,0,0,0) 84%,rgba(0,0,0,.22)),
+   linear-gradient(rgba(255,255,255,.10),rgba(255,255,255,0) 8%,rgba(0,0,0,0) 90%,rgba(0,0,0,.2));
+  box-shadow:inset 0 0 0 .35cqw rgba(0,0,0,.38),inset .5cqw .5cqw .3cqw rgba(255,255,255,.12)}
+/* Volumen: la funda como una caja vista un poco desde arriba y desde la izquierda. Envuelve la cinta: encima, el canto; a la
+   derecha, el lomo con el título (data-t). --w es el ancho de la cinta y --lomo el color oscuro de su paleta. */
+.cvhs-caja{--w:78px;--g:calc(var(--w) * .13);position:relative;display:block;width:var(--w);margin:var(--g) var(--g) 0 0}
+.cvhs-caja > .cvhs{width:100%}
+.cvhs-caja::before,.cvhs-caja::after{content:"";position:absolute;pointer-events:none;background-color:var(--lomo,#26262b)}
+.cvhs-caja::before{left:0;bottom:100%;width:100%;height:var(--g);transform-origin:0 100%;transform:skewX(-45deg);
+  background-image:url(textura/grano.webp),linear-gradient(90deg,rgba(255,255,255,.34),rgba(255,255,255,.2));background-size:calc(var(--w) * .5) auto,auto;background-blend-mode:multiply,normal}
+.cvhs-caja::after{content:attr(data-t);left:100%;top:0;width:var(--g);height:100%;transform-origin:0 0;transform:skewY(-45deg);
+  background-image:url(textura/grano.webp),linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.5));background-size:calc(var(--w) * .5) auto,auto;background-blend-mode:multiply,normal;
+  writing-mode:vertical-rl;line-height:var(--g);font:900 calc(var(--g) * .62)/var(--g) var(--f-display,'Big Shoulders Display',Impact,sans-serif);text-transform:uppercase;letter-spacing:.04em;
+  color:rgba(255,248,236,.86);padding-top:calc(var(--g) * 1.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvhs-caja.chica::after{content:""}
 /* Pequeña (miniaturas, lista de voto): solo el cartel, las rayas, la cuña y el título; diminuta, ni el título */
 @container (max-width:120px){ .cvhs-marca,.cvhs-dec,.cvhs-ficha,.cvhs-pie,.cvhs-rec small,.cvhs-desc small{display:none} }
-@container (max-width:70px){ .cvhs-tit,.cvhs-num,.cvhs-rec,.cvhs-desc{display:none} }
+@container (max-width:70px){ .cvhs-tit,.cvhs-num,.cvhs-rec,.cvhs-desc{display:none} .cvhs-uso{opacity:.75} }

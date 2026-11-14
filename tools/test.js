@@ -272,6 +272,74 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.$('.foot-links a[href="/ranking"]'), "el inicio no enlaza al ranking");
   });
 
+  await step("El videoclub: la lista en directo se coloca sola, con las cintas de cartón; recomendadas, descubrimientos y géneros", async () => {
+    // Va después de la partida rápida, así que ya hay duelos votados
+    const p = await mk("videoclub");
+    // El ranking del servidor; cuando «cambio» está puesto, la sexta sube con fuerza (como si alguien la hubiera votado mucho)
+    let cambio = false, sube = null;
+    await p.route("**/api/ranking", async r => {
+      const res = await r.fetch(), d = await res.json();
+      if (cambio) {
+        const adj = x => { const n = x[2] + x[3]; return 1500 + (x[1] - 1500) * n / (n + 10); };
+        const ord = d.films.filter(x => x[2] + x[3] > 0).sort((a, b) => adj(b) - adj(a) || b[2] - a[2]);
+        const x = ord[Math.min(5, ord.length - 1)]; x[1] += 400; x[2] += 30; sube = x[0];
+      }
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await p.goto(BASE + "/"); await wait(700);
+    ok(await p.$(".puerta-vc"), "el inicio no tiene la puerta del videoclub");
+    await p.click(".puerta-vc"); await wait(900);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla) === "videoclub", "la puerta no lleva al videoclub");
+    const n = (await p.$$(".vc-fila")).length;
+    ok(n > 0 && n <= 40, "«En directo» no enseña entre 1 y 40 películas: " + n);
+    ok(await p.$(".vc-fila .cvhs-caja .cvhs-uso") && await p.$(".vc-fila .cvhs-grano"), "las cintas de la lista no llevan su cartón");
+    // Las texturas del cartón existen
+    for (const t of ["grano", "uso-0", "uso-1", "uso-2", "uso-3"]) { const r = await fetch(BASE + "/textura/" + t + ".webp"); ok(r.ok && /webp/.test(r.headers.get("content-type") || ""), "falta la textura " + t); }
+    if (n > 3) {
+      cambio = true;
+      await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await wait(1200);
+      const ids = await p.$$eval(".vc-fila", e => e.map(x => x.dataset.id));
+      ok(sube && ids.indexOf(sube) >= 0 && ids.indexOf(sube) < 5, "la película votada no sube sola en la lista");
+      ok(await p.$(`.vc-fila.sube[data-id="${sube}"]`), "la que sube no se marca al colocarse");
+    }
+    await p.click('[data-act="vc-tab"][data-v="rec"]'); await wait(300);
+    ok((await p.$$(".vc-c")).length > 0 && (await text(p, ".vc-c .vc-frase")).length > 10, "Recomendadas no enseña las películas con su frase");
+    await p.click('[data-act="vc-tab"][data-v="desc"]'); await wait(300);
+    ok((await p.$$(".vc-c")).length > 0, "Descubrimientos está vacío");
+    await p.click('[data-act="vc-tab"][data-v="generos"]'); await wait(700);
+    ok((await p.$$(".vc-gen")).length >= 8 && (await p.$$(".vc-balda[data-hecha] .vc-t")).length > 0, "Géneros no enseña sus baldas");
+    await p.click(".vc-balda[data-hecha] .vc-t"); await wait(500);
+    ok(await p.$("#layer .detail-card"), "tocar una cinta de una balda no abre su ficha");
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), "el videoclub se sale de la pantalla por un lado");
+    await p.goto(BASE + "/?videoclub"); await wait(700);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla) === "videoclub", "/?videoclub no abre el videoclub");
+  });
+
+  await step("¿Te gustan las historias?: sale solo si hay libros, con su portada real (gastada si es antiguo), sin enlaces, y «Si te gustó…» abre la película", async () => {
+    const p = await mk("historias");
+    await p.goto(BASE + "/"); await wait(600);
+    const hay = await p.evaluate(() => typeof HISTORIAS !== "undefined" && HISTORIAS.length);
+    ok(!!(await p.$(".hist-card")) === !!hay, "la tarjeta de los libros sale (o no sale) sin corresponder a la lista");
+    // Con dos libros de prueba: uno antiguo con portada real (gastada) y uno nuevo sin portada (inventada y limpia)
+    await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
+      'const HISTORIAS = [{t:"Libro de prueba", a:"Autora de prueba", y:1985, f:"las dos", d:"Una frase de prueba para ver la ficha.", p:"az044", c:"prueba", l:"#2a1d14"},{t:"Otro de prueba", a:"Autor", y:2021, f:"audiolibro", d:"Otra frase."}];' }));
+    const fs = require("fs"), dirPj = require("path").join(__dirname, "..", "public/pj");
+    const pj = fs.readdirSync(dirPj).find(f => f.endsWith(".webp"));
+    await p.route("**/libros/prueba.webp", r => r.fulfill({ status: 200, contentType: "image/webp", body: fs.readFileSync(require("path").join(dirPj, pj)) }));
+    await p.goto(BASE + "/"); await wait(700);
+    ok(await p.$(".hist-card"), "con libros, el inicio no enseña la tarjeta");
+    await p.click(".hist-card"); await wait(600);
+    ok((await p.$$(".hist")).length === 2, "no salen los dos libros");
+    await wait(400);
+    const [viejo, nuevo] = await p.$$eval(".hist .libro", e => e.map(x => { const i = x.querySelector("img.libro-img"); return { img: i ? i.naturalWidth : -1, uso: !!x.querySelector(".cvhs-uso"), luz: !!x.querySelector(".cvhs-luz") }; }));
+    ok(viejo.img > 0 && viejo.uso, "el libro antiguo no sale con su portada real y el cartón gastado");
+    ok(nuevo.img === -1 && !nuevo.uso && nuevo.luz, "el libro nuevo sin portada no sale con la inventada, limpia y con su luz");
+    ok((await text(p, ".hist-sec")).includes("ni afiliados"), "no se dice que no hay afiliados");
+    ok(!(await p.$('.hist-sec a[href^="http"]')), "la sección de libros lleva enlaces");
+    await p.click(".hist-p"); await wait(500);
+    ok(await p.$("#layer .detail-card"), "«Si te gustó…» no abre la película");
+  });
+
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
     const h = await mk("bt-anfitrion"), a = await mk("bt-ana");
     // Lo que recibe el móvil de Ana: el identificador de cada móvil solo lo ve la pantalla principal

@@ -17,7 +17,7 @@ const errors = [], warns = [];
 const fail = m => errors.push(m), warn = m => warns.push(m);
 
 // 1. Que el código se pueda leer (un error de sintaxis deja la web en blanco)
-for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/reparar.js", "public/arranque.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "public/paletas.js", "public/cinta-vhs.js", "src/worker.js", "src/ranking.js", "src/uso.js", "tools/paletas.js", "tools/reto.js", "tools/add_series.js"]) {
+for (const f of ["public/app.js", "public/sw.js", "public/legal.js", "public/reparar.js", "public/arranque.js", "public/peliculas.js", "public/personajes.js", "public/pjnotas.js", "public/paletas.js", "public/cinta-vhs.js", "public/historias.js", "src/worker.js", "src/ranking.js", "src/uso.js", "tools/paletas.js", "tools/reto.js", "tools/add_series.js"]) {
   if (!fs.existsSync(path.join(ROOT, f))) continue;
   try { execFileSync(process.execPath, ["--check", path.join(ROOT, f)], { stdio: "pipe" }); }
   catch (e) { fail(`${f}: error de sintaxis\n    ${String(e.stderr || e.message).split("\n").slice(0, 4).join("\n    ")}`); }
@@ -76,6 +76,31 @@ for (const [id, t] of Object.entries(REC)) {
   else if (t.length > 130) warn(`RECOMENDADAS: la frase de ${id} es larga (${t.length} caracteres)`);
 }
 if (Object.keys(REC).length > 60) warn(`RECOMENDADAS: hay ${Object.keys(REC).length}; si son muchas, la estrella deja de significar algo`);
+
+// «¿Te gustan las historias?»: cada libro con título, autor, formato y su frase; la película de «Si te gustó…», si la hay, existe y está en juego
+try {
+  const ctxH = {};
+  vm.runInNewContext(rd("public/historias.js") + ";this.H = HISTORIAS;", ctxH);
+  if (!Array.isArray(ctxH.H)) fail("HISTORIAS tiene que ser una lista");
+  else ctxH.H.forEach((b, i) => {
+    const q = `HISTORIAS[${i}]${b && b.t ? " (" + b.t + ")" : ""}`;
+    if (!b || typeof b !== "object") return fail(`${q}: no es un libro`);
+    for (const k of ["t", "a", "d"]) if (typeof b[k] !== "string" || !b[k].trim()) fail(`${q}: falta «${k}»`);
+    if (!["libro", "audiolibro", "las dos"].includes(b.f)) fail(`${q}: «f» tiene que ser "libro", "audiolibro" o "las dos"`);
+    if (b.p != null && (!ids.has(b.p) || RET.includes(b.p))) fail(`${q}: la película ${b.p} no existe o está retirada`);
+    if (typeof b.d === "string" && b.d.length > 260) warn(`${q}: la frase es larga (${b.d.length} caracteres)`);
+    if (/https?:\/\//i.test(JSON.stringify(b))) fail(`${q}: sin enlaces (la sección no lleva enlaces de compra ni afiliados)`);
+    if (b.y != null && !Number.isInteger(b.y)) fail(`${q}: «y» es el año, un número sin comillas`);
+    if (b.g != null && typeof b.g !== "boolean") fail(`${q}: «g» es true (cartón gastado) o false (limpio)`);
+    if (b.l != null && !/^#[0-9a-f]{6}$/i.test(b.l)) fail(`${q}: «l» es el color del lomo, como "#2a1d14"`);
+    if (b.c == null) warn(`${q}: sin portada real; sale una inventada (tools/portadas.py)`);
+    else if (typeof b.c !== "string" || !/^[a-z0-9-]+$/.test(b.c)) fail(`${q}: «c» es el nombre de la portada, en minúsculas y con guiones`);
+    else if (!fs.existsSync(path.join(ROOT, "public/libros", b.c + ".webp"))) fail(`${q}: falta la portada public/libros/${b.c}.webp (la prepara tools/portadas.py)`);
+  });
+  const usadas = new Set(ctxH.H.map(b => b && b.c));
+  if (fs.existsSync(path.join(ROOT, "public/libros"))) for (const f of fs.readdirSync(path.join(ROOT, "public/libros")))
+    if (!usadas.has(f.replace(/\.webp$/, ""))) warn(`public/libros/${f}: ningún libro de historias.js la usa`);
+} catch (e) { fail("public/historias.js no se puede cargar: " + e.message); }
 
 // 3. Fichas y calendario del Reto
 let F = {}; try { F = JSON.parse(rd("public/fichas.json")); } catch (e) {}

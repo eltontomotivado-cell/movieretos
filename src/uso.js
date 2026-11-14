@@ -20,6 +20,7 @@ export const USO_CLAVES = [
   ["compat.responde", "Tests de compatibilidad contestados por la otra persona"],
   ["noche.inicio", "«¿Qué vemos esta noche?» empezados"], ["noche.fin", "«¿Qué vemos esta noche?» decididos"],
   ["donde", "Toques en «Dónde verla»"],
+  ["videoclub", "Visitas al videoclub (la clasificación en directo)"], ["historias", "Visitas a «¿Te gustan las historias?»"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
   ["compartir", "Toques en compartir"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
   ["instalar", "Instalaciones en la pantalla de inicio"],
