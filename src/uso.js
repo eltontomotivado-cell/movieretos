@@ -21,6 +21,7 @@ export const USO_CLAVES = [
   ["noche.inicio", "«¿Qué vemos esta noche?» empezados"], ["noche.fin", "«¿Qué vemos esta noche?» decididos"],
   ["donde", "Toques en «Dónde verla»"],
   ["videoclub", "Visitas al videoclub (la clasificación en directo)"], ["historias", "Visitas a «¿Te gustan las historias?»"],
+  ["derbis", "Visitas a los derbis del videoclub"], ["rebobinar", "Visitas a Rebobinar (el resumen del año)"], ["album", "Visitas al álbum de cromos"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
   ["compartir", "Toques en compartir"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
   ["instalar", "Instalaciones en la pantalla de inicio"],

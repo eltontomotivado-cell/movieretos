@@ -275,7 +275,7 @@ a.btn{text-decoration:none;color:inherit}
 .stat b{display:block;font-family:var(--f-display);font-weight:900;font-size:26px;line-height:1;font-variant-numeric:tabular-nums}
 .stat span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--texto-2)}
 .rival{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--sala-3);margin-bottom:8px}
-.rival small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--texto-2)}
+.rival small{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--texto-2)}
 .rival b{display:block;font-size:15px}
 
 /* ---------- Creativo ---------- */
@@ -1357,7 +1357,7 @@ body[data-view="compat"] .duel-bar{width:100%;max-width:560px;margin-inline:auto
 
 .vc{display:flex;flex-direction:column;gap:12px}
 .vc-tabs{gap:0}
-.vc-tabs button{flex:1 1 auto;font-size:15px;letter-spacing:.01em;padding:10px 5px}
+.vc-tabs button{flex:1 1 auto;font-size:15px;letter-spacing:.01em;padding:10px 7px;white-space:nowrap}
 @media (max-width:370px){ .vc-tabs button{font-size:14px;padding:10px 3px} }
 .vc-vivo{display:flex;flex-direction:column;gap:4px}
 .vc-live{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:400 19px/1.1 var(--f-osd);letter-spacing:.06em;text-transform:uppercase;color:var(--texto-2)}
@@ -1443,3 +1443,95 @@ body[data-view="compat"] .duel-bar{width:100%;max-width:560px;margin-inline:auto
 .libro-caja.nuevo::before{background-image:linear-gradient(90deg,rgba(255,255,255,.34),rgba(255,255,255,.2))}
 .libro-caja.nuevo::after{background-image:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.5))}
 @media (min-width:700px){ .vc-tabs button{font-size:18px;padding:12px 8px} }
+
+/* Derbis (videoclub y ficha): las parejas que más veces se han enfrentado. Cada lado abre su ficha; la barra dice quién manda. */
+.dv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 8px;padding:10px;border-radius:12px;background:var(--sala-2);border:1px solid var(--linea)}
+.dv-f{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:44px;text-align:center}
+.dv-f b{font-size:14px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;hyphens:auto;text-wrap:balance}
+.dv-f .vc-caja{flex:none}
+.dv-m{display:flex;flex-direction:column;align-items:center;gap:2px}
+.dv-score{font:900 28px/1 var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dv-score i{font-style:normal;color:var(--texto-3);margin:0 3px}
+.dv-m small{font-size:13px;color:var(--texto-2);white-space:nowrap}
+.dv-bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--azul);overflow:hidden}
+.dv-bar i{display:block;height:100%;background:var(--neon)}
+.dv.big{padding:14px 12px;background:linear-gradient(180deg,var(--sala-3),var(--sala-2));border-color:var(--oro)}
+.dv.big .dv-score{font-size:44px}
+.dv.big .dv-f b{font-size:16px}
+.dv-h{margin:18px 0 8px;font:800 20px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:var(--oro)}
+.dv-top .dv-h{margin-top:6px}
+.dv-nota{margin:8px 2px 0;font-size:14px;color:var(--texto-2);text-wrap:pretty}
+.dv-lista{display:flex;flex-direction:column;gap:8px}
+.rival.derbis .rd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0}
+.rival.derbis .rd b{font-size:15px;min-width:0}
+.rival.derbis .rd em{flex:none;font:800 18px/1 var(--f-display);font-style:normal;font-variant-numeric:tabular-nums;color:var(--oro)}
+/* Ficha: compartir la página de la película (/pelicula/…) */
+.film-share{width:100%;margin-top:12px;gap:8px}
+.film-share svg{width:18px;height:18px;flex:none}
+
+/* ---------- Rebobinar: tu año en movieRetos (VIEWS.rebobinar) ---------- */
+.rb{display:flex;flex-direction:column;gap:16px}
+.rb-cab{position:relative;overflow:hidden;padding:26px 18px 22px;border-radius:18px;background:linear-gradient(160deg,var(--sala-3),var(--sala-2));border:1px solid var(--linea);text-align:center}
+.rb-rew{margin:0;font:400 22px/1 var(--f-osd);letter-spacing:.14em;color:var(--osd)}
+.rb-h{margin:6px 0 8px;font:900 clamp(44px,13vw,76px)/.9 var(--f-display);text-transform:uppercase}
+.rb-h em{display:block;font-style:normal;font-size:1.5em;color:var(--texto);text-shadow:4px 4px 0 var(--neon-btn),8px 8px 0 var(--oro)}
+.rb-cab .lead{margin:10px auto 0;max-width:34ch}
+.rb-rayas{position:absolute;inset:auto 0 0 0;display:flex;height:8px}
+.rb-rayas i{flex:1}
+.rb-rayas i:nth-child(1){background:#8c0027}.rb-rayas i:nth-child(2){background:#dd4111}.rb-rayas i:nth-child(3){background:#f1a512}.rb-rayas i:nth-child(4){background:#a1d4b1}.rb-rayas i:nth-child(5){background:#2baf90}
+.rb-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.rb-c{padding:16px;border-radius:16px;background:var(--sala-2);border:1px solid var(--linea);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.9,.3,1)}
+.rb-c:not(.on){opacity:0;transform:translateX(-36px)}
+.rb-c.oro{border-color:var(--oro);background:linear-gradient(160deg,#f4b41a1c,var(--sala-2))}
+.rb-c.perfil{border-color:var(--osd)}
+.rb-k{margin:0 0 8px;font:400 18px/1 var(--f-osd);letter-spacing:.1em;text-transform:uppercase;color:var(--osd)}
+.rb-c.oro .rb-k{color:var(--oro)}
+.rb-c p{margin:0;font-size:16px;color:var(--texto-2);text-wrap:pretty}
+.rb-c p b{color:var(--texto)}
+.rb-n{display:block;font:900 64px/.9 var(--f-display);font-variant-numeric:tabular-nums;margin-bottom:6px}
+.rb-t{display:block;font:900 34px/1 var(--f-display);text-transform:uppercase;color:var(--oro);margin-bottom:6px}
+.rb-g{margin-top:8px!important}
+.rb-peli{display:flex;align-items:flex-end;gap:16px;width:100%;text-align:left}
+.rb-peli .vc-caja{flex:none}
+.rb-peli span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rb-peli b{font:800 24px/1.05 var(--f-display);text-transform:uppercase;text-wrap:balance}
+.rb-peli small{font:400 14px/1.3 var(--f-type);color:var(--texto-2)}
+.rb-peli em{font-style:normal;font-weight:700;font-size:15px;color:var(--oro)}
+.rb-share{gap:8px}
+.rb-share svg{width:20px;height:20px}
+@media (prefers-reduced-motion:reduce){ .rb-c:not(.on){opacity:1;transform:none} }
+.mrow.r .mrow-ico{background:#a9e4c41f;color:var(--osd);border-color:#a9e4c455}
+
+/* ---------- Álbum de cromos de Personajes (VIEWS.pjalbum) ---------- */
+.alb{display:flex;flex-direction:column;gap:14px}
+.alb-prog{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 10px;padding:14px 16px;border-radius:14px;background:var(--sala-2);border:1px solid var(--linea)}
+.alb-prog b{font:900 44px/.9 var(--f-display);font-variant-numeric:tabular-nums;color:var(--oro)}
+.alb-prog span{font-size:16px;color:var(--texto-2)}
+.alb-prog .progress{grid-column:1/-1;margin-top:6px}
+.alb-cat{padding:12px;border-radius:14px;background:var(--sala-2);border:1px solid var(--linea)}
+.alb-ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 2px 10px;font:800 21px/1 var(--f-display);text-transform:uppercase}
+.alb-ch small{font:700 14px/1 var(--f-ui);letter-spacing:0;text-transform:none;color:var(--texto-2)}
+.alb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px}
+.alb-s{position:relative;display:block;aspect-ratio:3/4;border-radius:8px;border:2px dashed var(--linea);background:var(--sala);overflow:hidden}
+.alb-s .alb-n{position:absolute;inset:0;display:grid;place-items:center;font:900 20px/1 var(--f-display);color:var(--texto-3);font-variant-numeric:tabular-nums}
+.alb-s.on{border:2px solid #e8dcc0;background:#e8dcc0;box-shadow:0 4px 10px #0007;transform:rotate(var(--rot,0deg))}
+.alb-s.on:nth-child(3n){--rot:-1.5deg}.alb-s.on:nth-child(3n+1){--rot:1deg}
+.alb-s.on img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 18%;border-radius:5px}
+.alb-s.on .alb-n{inset:auto auto 3px 3px;display:block;padding:2px 5px;border-radius:5px;background:#1b0f08cc;color:#f8efe0;font-size:13px}
+.alb-rep{position:absolute;top:3px;right:3px;padding:2px 6px;border-radius:999px;background:var(--oro);color:var(--tinta);font:800 12px/1.2 var(--f-ui)}
+.alb-big{width:min(68vw,280px);margin:0 auto 12px}
+.alb-entra,.alb-aviso{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:66px;padding:10px 12px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea);text-align:left}
+.alb-entra-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#f4b41a1f;color:var(--oro);border:1px solid #f4b41a55}
+.alb-entra-ico svg{width:24px;height:24px}
+.alb-aviso-ico{min-width:56px;padding:8px 6px;border-radius:10px;background:var(--sala-3);font:900 18px/1 var(--f-display);text-align:center;text-transform:uppercase;color:var(--texto-2)}
+.alb-aviso.nuevo{border-color:var(--oro);background:linear-gradient(135deg,#f4b41a26,var(--sala-2))}
+.alb-aviso.nuevo .alb-aviso-ico{background:var(--oro);color:var(--tinta)}
+@media (prefers-reduced-motion:no-preference){ .alb-aviso.nuevo .alb-aviso-ico{animation:alb-pop .7s cubic-bezier(.2,1.6,.4,1) both .3s} }
+@keyframes alb-pop{0%{transform:scale(.3) rotate(-14deg);opacity:0}100%{transform:none;opacity:1}}
+
+/* ---------- Recargo por retraso: un sello de videoclub si se perdió la racha del Reto ---------- */
+.reto-card.tarde{position:relative}
+.recargo{position:absolute;z-index:2;pointer-events:none;padding:4px 10px;border:3px solid #e23b3b;border-radius:6px;color:#ff5a5a;font:900 15px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;text-align:center;transform:rotate(-12deg);opacity:.92;background:#1a132499;mix-blend-mode:normal}
+.reto-card .recargo{top:6px;right:10px}
+.carne-sello{top:96px;right:14px;font-size:16px;line-height:1.05;transform:rotate(-10deg)}
+@media (min-width:900px){ .dv-lista{display:grid;grid-template-columns:1fr 1fr;gap:10px} }

@@ -283,10 +283,30 @@ try {
   if (tocados.length && !changed.has("public/sw.js")) warn(`Han cambiado archivos del modo sin conexión (${tocados.join(", ")}) y no sw.js: ¿has subido el número de CACHE?`);
 } catch (e) { /* sin historial (copia superficial): no se mira */ }
 
-for (const w of warns) console.log("⚠ " + w);
-if (errors.length) {
-  for (const e of errors) console.log("✗ " + e);
-  console.log(`\n✗ ${errors.length} ${errors.length === 1 ? "error" : "errores"}: no se publica.`);
-  process.exit(1);
-}
-console.log(`✓ Comprobado: ${ids.size} películas, ${acts.size} acciones, ${core.length} archivos del modo sin conexión${warns.length ? `, ${warns.length} ${warns.length === 1 ? "aviso" : "avisos"}` : ""}.`);
+// 8. El mapa del sitio tiene una página por película en juego (tools/sitemap.js), y app.js hace las mismas direcciones
+//    que el servidor (peliUrl en app.js y peliPath en src/ranking.js)
+(async () => {
+  process.removeAllListeners("warning");
+  try {
+    const { sitemapXML } = require("./sitemap.js");
+    if ((await sitemapXML()) !== rd("public/sitemap.xml")) fail("public/sitemap.xml no está al día: ejecuta node tools/sitemap.js (hay películas nuevas o retiradas)");
+    const { peliPath, parseFilms } = await import(path.join(ROOT, "src/ranking.js"));
+    const m = /const peliSlug = (t => [^\n]+);/.exec(app);
+    if (!m) fail("app.js: no encuentro peliSlug");
+    else {
+      const slugApp = eval(m[1]);
+      for (const [id, f] of parseFilms(rd("public/peliculas.js")).by) {
+        const a = "/pelicula/" + id + (slugApp(f.t) ? "-" + slugApp(f.t) : "");
+        if (a !== peliPath(id, f.t)) { fail(`app.js (peliSlug) y src/ranking.js (slug) no hacen la misma dirección para ${id}: ${a}`); break; }
+      }
+    }
+  } catch (e) { fail("No he podido comprobar el mapa del sitio: " + e.message); }
+
+  for (const w of warns) console.log("⚠ " + w);
+  if (errors.length) {
+    for (const e of errors) console.log("✗ " + e);
+    console.log(`\n✗ ${errors.length} ${errors.length === 1 ? "error" : "errores"}: no se publica.`);
+    process.exit(1);
+  }
+  console.log(`✓ Comprobado: ${ids.size} películas, ${acts.size} acciones, ${core.length} archivos del modo sin conexión${warns.length ? `, ${warns.length} ${warns.length === 1 ? "aviso" : "avisos"}` : ""}.`);
+})();
