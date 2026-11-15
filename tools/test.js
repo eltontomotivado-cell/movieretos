@@ -461,7 +461,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
     // Álbum de cromos: el campeón (con retrato) se pega y la pantalla lo dice
     ok(await p.$(".alb-aviso"), "el campeón no se pega en el álbum de cromos");
-    ok(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("mr.album") || "{}")).length === 1), "el álbum no guarda el cromo del campeón");
+    // (la partida guardada se borra al llegar al campeón: los cromos se cuentan en el álbum)
+    ok(await p.evaluate(() => { const n = Object.keys(JSON.parse(localStorage.getItem("mr.album") || "{}")).length; return n >= 1 && n <= 2; }), "el álbum no guarda el campeón (y, si tiene retrato, el finalista)");
+    // Deshacer el último duelo despega los cromos de esta batalla
+    await p.click('[data-act="pj-undo"]'); await wait(500);
+    ok(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("mr.album") || "{}")).length === 0), "deshacer el último duelo no despega los cromos");
+    const pick2 = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick2) { await pick2.click(); await wait(950); }
+    ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp" && await p.$(".alb-aviso"), "después de deshacer, la batalla no vuelve al campeón con sus cromos");
     ok(actor, "las cartas del duelo no dicen quién interpreta al personaje («Con …»)");
     // Cada retrato se pide con su versión: si se cambia o se retira uno, el móvil no sigue enseñando el de antes
     ok(await p.$$eval("img.pjc-img", e => e.every(x => /\/pj\/p[a-z]\d{3}\.webp\?v=[0-9a-f]{6}$/.test(x.getAttribute("src")))), "los retratos se piden sin su versión (?v=…)");

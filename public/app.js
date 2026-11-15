@@ -3734,7 +3734,7 @@ VIEWS.pj = {
         <button class="pj-mode m-mbc" data-act="go" data-to="mbcsetup"><span class="pj-mode-ico">${PJI.trio}</span><span><b>Matar, besar o casar</b><small>Tres personajes, tres destinos</small></span></button>
       </div>
       <button class="alb-entra" data-act="go" data-to="pjalbum"><span class="alb-entra-ico" aria-hidden="true">${PJI.trio}</span>
-        <span class="multi-txt"><b>Tu álbum de cromos</b><span>${albumCuenta() ? `Llevas ${albumCuenta()} de ${n}. Faltan ${Math.max(0, n - albumCuenta())}` : "Cada campeón de tus batallas se pega aquí"}</span></span>${I.chev}</button>
+        <span class="multi-txt"><b>Tu álbum de cromos</b><span>${albumCuenta() ? `Llevas ${albumCuenta()} de ${n}. Faltan ${Math.max(0, n - albumCuenta())}` : "El campeón y el finalista de cada batalla se pegan aquí"}</span></span>${I.chev}</button>
       <div class="pj-cols">
         <div class="multi">
           <span class="multi-ico" aria-hidden="true">${I.phones}</span>
@@ -3908,7 +3908,7 @@ function pjTap(side){
 function pjUndo(){
   const g = S.pjg; if(!g || !g.stack.length || S.busy) return;
   const prev = JSON.parse(g.stack.pop());
-  if(g.champion) albumDespega(g);
+  if(g.champion) albumDespega(g);   // el campeón y el finalista de esta batalla se despegan
   g.round = prev.round; g.next = prev.next; g.idx = prev.idx; g.champion = prev.champion || null;
   g.duels = g.duels.slice(0, prev.n); g.showRound = false; g.vtry = 0; g.vn = (g.vn || 0) + 1;
   pjSave(); pjPersist();
@@ -4989,36 +4989,45 @@ function historiasHTML(){
     <span class="multi-txt"><b>¿Te gustan las historias?</b><span>Libros y audiolibros que me han atrapado</span></span>${I.chev}</button>`;
 }
 /* ================= Álbum de cromos de Personajes (noviembre de 2026) ================= */
-/* Cada campeón de tus batallas de personajes se pega en el álbum (mr.album: {id: [día de la primera vez, veces]}). Solo
-   cuentan los que tienen retrato (son los cromos); los huecos llevan su número y su categoría, como en los álbumes de
-   siempre: lo que engancha es ver el hueco vacío. Los repetidos se cuentan. Si se deshace el último duelo, el cromo de
-   ese campeón se despega. Todo se queda en este móvil. */
+/* El campeón y el finalista de cada batalla de personajes se pegan en el álbum (mr.album: {id: [día de la primera vez,
+   veces]}): dos cromos por batalla, como un sobre, para que se llene a buen ritmo. Solo cuentan los que tienen retrato
+   (son los cromos); los huecos llevan su número y su categoría, como en los álbumes de siempre: lo que engancha es ver el
+   hueco vacío. Los repetidos se cuentan. Si se deshace el último duelo, se despegan los dos. Todo se queda en este móvil. */
 let ALBUM = lsGet("mr.album", {});
 if(!ALBUM || typeof ALBUM !== "object" || Array.isArray(ALBUM)) ALBUM = {};
 const albumCuenta = () => Object.keys(ALBUM).filter(id => /^p[a-z]\d{3}$/.test(id) && Array.isArray(ALBUM[id]) && (!PJ.list || (PJ.by[id] && PJ.by[id].img))).length;
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const diaTxt = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]} de ${d.slice(0, 4)}` : "";
-/* Pega el campeón de una batalla (una vez por batalla): devuelve si es nuevo */
+/* Pega el campeón y el finalista de una batalla, una vez por batalla (g.alb: los que se han pegado; g.albNuevos: los nuevos) */
 function albumPega(g){
-  if(!g || !g.champion || g.alb === g.champion) return;
-  const p = PJ.by[g.champion]; if(!p || !p.img) return;
-  const x = Array.isArray(ALBUM[p.id]) ? ALBUM[p.id] : null;
-  ALBUM[p.id] = [x ? x[0] : madridNow().day, (x ? +x[1] || 1 : 0) + 1];
-  g.alb = p.id; g.albNuevo = !x;
+  if(!g || !g.champion || g.albDe === g.champion) return;
+  const last = String(g.duels[g.duels.length - 1] || "").split(">"), fin = last[0] === g.champion ? last[1] : null;
+  g.alb = []; g.albNuevos = []; g.albDe = g.champion;
+  for(const id of [g.champion, fin]){
+    const p = id && PJ.by[id]; if(!p || !p.img) continue;
+    const x = Array.isArray(ALBUM[p.id]) ? ALBUM[p.id] : null;
+    ALBUM[p.id] = [x ? x[0] : madridNow().day, (x ? +x[1] || 1 : 0) + 1];
+    g.alb.push(p.id); if(!x) g.albNuevos.push(p.id);
+  }
   lsSet("mr.album", ALBUM); pjSave();
 }
 function albumDespega(g){
-  if(!g || !g.alb) return;
-  const x = ALBUM[g.alb];
-  if(Array.isArray(x)){ if(+x[1] > 1) x[1] = +x[1] - 1; else delete ALBUM[g.alb]; lsSet("mr.album", ALBUM); }
-  g.alb = null; g.albNuevo = false;
+  if(!g || !g.albDe) return;
+  for(const id of (Array.isArray(g.alb) ? g.alb : [])){
+    const x = ALBUM[id];
+    if(Array.isArray(x)){ if(+x[1] > 1) x[1] = +x[1] - 1; else delete ALBUM[id]; }
+  }
+  lsSet("mr.album", ALBUM);
+  g.alb = null; g.albNuevos = null; g.albDe = null;
 }
 function albumAvisoHTML(g){
-  const p = g && g.alb && PJ.by[g.alb]; if(!p) return "";
-  const total = PJ.list.filter(q => q.img).length, x = ALBUM[p.id] || [0, 1];
-  return `<button class="alb-aviso${g.albNuevo ? " nuevo" : ""}" data-act="go" data-to="pjalbum">
-    <span class="alb-aviso-ico" aria-hidden="true">${g.albNuevo ? "¡Nuevo!" : "×" + x[1]}</span>
-    <span class="multi-txt"><b>${g.albNuevo ? "Cromo nuevo para tu álbum" : "Repetido: ya lo tenías"}</b><span>Llevas ${albumCuenta()} de ${total}. Ver el álbum</span></span>${I.chev}</button>`;
+  const ids = g && Array.isArray(g.alb) ? g.alb.filter(id => PJ.by[id]) : []; if(!ids.length) return "";
+  const total = PJ.list.filter(q => q.img).length, nuevos = (g.albNuevos || []).filter(id => PJ.by[id]);
+  const nombres = ids.map(id => PJ.by[id].n), quien = ids.length > 1 ? `${nombres[0]} y ${nombres[1]}` : nombres[0];
+  const titulo = nuevos.length === 2 ? "Dos cromos nuevos para tu álbum" : nuevos.length ? `Cromo nuevo: ${PJ.by[nuevos[0]].n}` : ids.length > 1 ? "Repetidos: ya los tenías" : "Repetido: ya lo tenías";
+  return `<button class="alb-aviso${nuevos.length ? " nuevo" : ""}" data-act="go" data-to="pjalbum">
+    <span class="alb-aviso-ico" aria-hidden="true">${nuevos.length ? "+" + nuevos.length : "×" + ((ALBUM[ids[0]] || [0, 1])[1])}</span>
+    <span class="multi-txt"><b>${esc(titulo)}</b><span>${nuevos.length ? "" : esc(quien) + ". "}Llevas ${albumCuenta()} de ${total}. Ver el álbum</span></span>${I.chev}</button>`;
 }
 VIEWS.pjalbum = {
   top: () => `<button class="icon-btn" data-act="go" data-to="pj" aria-label="Volver a Personajes">${I.back}</button><h1 class="tb-title"><span class="tb-sub">Personajes</span>Tu álbum de cromos</h1>`,
@@ -5034,7 +5043,7 @@ VIEWS.pjalbum = {
           : `<span class="alb-s" role="img" aria-label="Hueco Nº ${num}"><span class="alb-n">${num}</span></span>`; }).join("")}</div></section>`;
     }).join("");
     return `<section class="alb">
-      <p class="lead">Cada campeón de tus batallas de personajes se pega aquí. Los huecos son los que te faltan: ¿los llenarás todos?</p>
+      <p class="lead">El campeón y el finalista de cada batalla de personajes se pegan aquí. Los huecos son los que te faltan: ¿los llenarás todos?</p>
       <div class="alb-prog"><b>${tengo}</b><span>de ${con.length} cromos</span><span class="progress" aria-hidden="true"><i style="width:${con.length ? Math.round(100 * tengo / con.length) : 0}%"></i></span></div>
       ${cats}
       <button class="btn primary" data-act="pj-setup" data-k="g">Jugar una batalla para conseguir más</button>
@@ -5101,7 +5110,7 @@ VIEWS.rebobinar = {
       d.perfil ? carta("▶ Tu perfil de videoclub", "perfil", `<b class="rb-t">${esc(d.perfil.t)}</b><p>${esc(d.perfil.d)}</p>${d.perfil.g ? `<p class="rb-g">Tu género: <b>${esc(d.perfil.g)}</b></p>` : ""}`) : "",
       d.retos ? carta("▶ Reto del día", "", `<b class="rb-n">${d.retos}</b><p>${d.retos === 1 ? "día jugado" : "días jugados"}, ${d.aciertos} ${d.aciertos === 1 ? "acertado" : "acertados"} y ${d.puntos} ${d.puntos === 1 ? "punto" : "puntos"}. Tu mejor racha: <b>${d.racha} ${d.racha === 1 ? "día" : "días"}</b>.</p>`) : "",
       d.vc.r ? carta("▶ Tu videoclub", "", `<b class="rb-n">${d.vc.v}</b><p>películas vistas de las ${d.vc.r} que has repasado${viNivel(d.vc.v, d.vc.r) ? `. En el carné: <b>${esc(viNivel(d.vc.v, d.vc.r))}</b>` : ""}.</p>`) : "",
-      d.album ? carta("▶ Tu álbum de cromos", "", `<b class="rb-n">${d.album}</b><p>${d.album === 1 ? "cromo pegado" : "cromos pegados"} con los campeones de tus batallas de personajes.</p>`) : "",
+      d.album ? carta("▶ Tu álbum de cromos", "", `<b class="rb-n">${d.album}</b><p>${d.album === 1 ? "cromo pegado" : "cromos pegados"} con los campeones y finalistas de tus batallas de personajes.</p>`) : "",
     ].filter(Boolean);
     return `<section class="rb">${cab}<ol class="rb-lista">${items.join("")}</ol>
       <button class="btn primary rb-share" data-act="rb-img">${SHI.more}Compartir mi año</button>
