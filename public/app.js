@@ -24,7 +24,6 @@ const BY_ID = Object.create(null);
 FILMS.forEach(f => { BY_ID[f.id] = f; });
 const SERIES = {az:"Serie Azul", am:"Serie Amarilla", ve:"Serie Verde", ro:"Serie Rosa", "in":"Colección Infantil", nu:"Colección Estrenos", gr:"Colección Grandes", es:"Colección Cine español", im:"Colección Descubrimientos"};
 const SERIES_KEYS = Object.keys(SERIES).filter(k => FILMS.some(f => f.s === k));
-const COUNT = {}; SERIES_KEYS.forEach(k => { COUNT[k] = FILMS.filter(f => f.s === k).length; });
 function normSeries(v){
   if(Array.isArray(v)){ const a = SERIES_KEYS.filter(k => v.includes(k)); return a.length ? a : SERIES_KEYS.slice(); }
   if(typeof v === "string" && v.includes("+")) return normSeries(v.split("+"));
@@ -46,7 +45,9 @@ function deckCode(v){ return normSeries(v).join("+"); }
 const SIZES = [8,16,32,64,128,256,512];
 const MUNDIAL = {cl:"Mundial de los clásicos","70":"Mundial de los 70","80":"Mundial de los 80","90":"Mundial de los 90","00":"Mundial de los 2000","10":"Mundial de los 2010","20":"Mundial de los 2020"};
 const BATTLE_OF = {fam:"Batalla en familia", ani:"Batalla de animación", com:"Batalla de comedias", acc:"Batalla de acción y aventura", mie:"Batalla de miedo", rom:"Batalla romántica", cf:"Batalla de ciencia ficción", dra:"Batalla de dramas", his:"Batalla de historia", cri:"Batalla de crimen", mus:"Batalla musical"};
-/* Dos mazos: Normal (todas menos la colección Infantil) e Infantil (todas las aptas para niños) */
+/* Dos mazos: Normal (todas las películas en juego, también las de la colección Infantil) e Infantil (todas las aptas para niños) */
+const nPl = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+const salirCuenta = n => n ? (n === 1 ? "El duelo jugado ya cuenta" : `Los ${n} duelos jugados ya cuentan`) + " en la clasificación." : "Todavía no has jugado ningún duelo.";
 const AUDIENCES = [["normal","Normal","Las películas de siempre"],["fam","Infantil","Para jugar con niños"]];
 const audOf = su => su && su.theme === "fam" ? "fam" : "normal";
 function poolFor(su){
@@ -96,11 +97,11 @@ const USO = {buf:{}, err:[], t:0, nerr:0, salas:new Set(), off:(() => { try{ ret
 function cuenta(k){
   if(USO.off) return;
   USO.buf[k] = (USO.buf[k] || 0) + 1;
-  clearTimeout(USO.t); USO.t = setTimeout(usoEnvia, 5000);
+  if(!USO.t) USO.t = setTimeout(usoEnvia, 60000);
 }
 function cuentaErr(msg){ if(USO.off || USO.nerr >= 3) return; USO.nerr++; USO.err.push(String(msg || "Error").slice(0, 140)); cuenta("error"); }
 function usoEnvia(){
-  clearTimeout(USO.t);
+  clearTimeout(USO.t); USO.t = 0;
   if(!Object.keys(USO.buf).length) return;
   const body = JSON.stringify({e:USO.buf, x:USO.err}); USO.buf = {}; USO.err = [];
   try{ if(navigator.sendBeacon && navigator.sendBeacon("/api/uso", new Blob([body], {type:"application/json"}))) return; }catch(e){}
@@ -110,12 +111,16 @@ function usoEnvia(){
 const USO_FIN = {batalla:["campeona", "batalla.fin"], personajes:["campeón", "pj.fin"], creativo:["end", "creativo.fin"], cartelera:["end", "cartelera.fin"], mbc:["end", "mbc.fin"]};
 function usoEstado(k, de, a){
   const f = USO_FIN[k];
-  if(f){ if(a === f[0]) cuenta(f[1]); }
+  if(f){
+    if(a !== f[0]) return;
+    if(k === "batalla"){ const g = S.game; if(!g || g.noche || g.finContada) return; g.finContada = 1; }
+    cuenta(f[1]);
+  }
   else if(k === "reto" && de === "jugando" && (a === "terminado" || a === "votado")) cuenta("reto.fin");   // el comienzo lo cuenta retoState
 }
 window.addEventListener("pagehide", usoEnvia);
 document.addEventListener("visibilitychange", () => { if(document.hidden) usoEnvia(); });
-window.addEventListener("error", e => { if(e && e.message) cuentaErr(e.message + (e.filename ? " · " + String(e.filename).replace(location.origin, "") + ":" + e.lineno : "")); });
+window.addEventListener("error", e => { if(e && e.message && e.filename && String(e.filename).startsWith(location.origin)) cuentaErr(e.message + (e.filename ? " · " + String(e.filename).replace(location.origin, "") + ":" + e.lineno : "")); });
 window.addEventListener("unhandledrejection", e => { const r = e && e.reason; cuentaErr("Promesa: " + ((r && r.message) || r)); });
 window.addEventListener("appinstalled", () => cuenta("instalar"));
 document.addEventListener("click", e => {
@@ -149,11 +154,9 @@ const I = {
   trophy:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4.5a5 5 0 01-4 4.9V15h3.5v2h-9v-2H11v-2.6a5 5 0 01-4-4.9zM3.5 4.5H6v3a3.4 3.4 0 01-2.5-3.2zM18 4.5h2.5v-.2A3.4 3.4 0 0118 7.5zM8 18.5h8V21H8z"/></svg>',
   coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>',
   elder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M8 21v-6l-2-1 2-5h8l2 5-2 1v6"/></svg>',
-  vs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l3.5 9L10 5M20 6.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.3 0 3.2 6.3 1.8 6.3 5.2 0 1.5-1.4 2.5-3.3 2.5-1.4 0-2.6-.6-3.2-1.6"/><path d="M4 19h16" opacity=".5"/></svg>',
   dice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
   fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   phones:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="9" height="15" rx="2"/><rect x="12.5" y="3" width="9" height="15" rx="2"/><path d="M6 17h2M16 15h2"/></svg>',
-  podium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg>',
   eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   mark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>',
@@ -241,7 +244,6 @@ function fitTitle(t, boxW, boxH, maxFs){
   }
 }
 /* Carta vertical: 88 de ancho y 40 de alto. Tira apaisada del duelo: 58 de ancho y 26 de alto (en % del ancho). */
-const titleSize = t => fitTitle(t, 88, 40, 25);
 const titleSizeWide = t => fitTitle(t, 52, 24, 12);
 /* La carátula de cada película es su cinta VHS (modelo C de Diego), dentro de la caja .vhs de siempre:
    así no cambian los tamaños, la selección del duelo ni el brillo de plástico. */
@@ -326,14 +328,14 @@ setInterval(() => {
 /* ================= Fichas: de qué va y dato de videoclub ================= */
 /* Las fichas (casi 400 KB) no se bajan con la portada: se piden al salir de ella o, si te quedas en el inicio, un rato después.
    Si llegan con un duelo o el reto en pantalla, se vuelve a pintar para que salgan. */
-let FICHAS = {}, fichasSt = 0; // 0 sin pedir · 1 pidiendo · 2 listas
+let FICHAS = {}, fichasSt = 0, fichasOtra = 0; // 0 sin pedir · 1 pidiendo · 2 listas; fichasOtra: no reintentar antes
 function needFichas(){
-  if(fichasSt) return; fichasSt = 1;
+  if(fichasSt || Date.now() < fichasOtra) return; fichasSt = 1;
   fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => {
-    if(!d || typeof d !== "object"){ fichasSt = 0; return; }
+    if(!d || typeof d !== "object"){ fichasSt = 0; fichasOtra = Date.now() + 60000; return; }
     FICHAS = d; fichasSt = 2;
     if((S.view === "duel" && !S.busy) || S.view === "reto" || ((S.view === "vistas" || S.view === "compat") && !$("#layer").innerHTML) || (S.view === "videoclub" && VC.tab === "desc")) render(true);
-  }).catch(() => { fichasSt = 0; });
+  }).catch(() => { fichasSt = 0; fichasOtra = Date.now() + 60000; });
 }
 const fichaOf = id => { const x = FICHAS[id]; return x && typeof x.d === "string" ? x : null; };
 function fichaHTML(f){
@@ -426,22 +428,22 @@ async function flush(){
         res = await fetch("/api/torneo", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(doc)});
       }catch(e){ NET.offline = true; refreshStatus(); retryLater("torneo", flush); break; }
       NET.offline = false;
-      if(res.status === 429){ await sleep(6000); continue; }
+      if(res.status === 429){ retryLater("torneo", flush); break; }
       if(res.status >= 500){ retryLater("torneo", flush); break; } // el servidor falla (por ejemplo, mientras se publica): se queda pendiente y se reintenta
       retryOk("torneo");
       if(pending[id] === doc){ delete pending[id]; lsSet("mr.pending", pending); }
       if(res.ok){
         const r = await res.json().catch(() => null);
         if(r && r.last && doc.announce && !Object.keys(pending).length) announceMove(r.last);
-        refreshRankingSoon();
+        else refreshRankingSoon();
       }
     }
   }finally{ writing = false; }
 }
 window.addEventListener("online", () => flush());
 function announceMove(m){
-  if(S.view !== "duel" && S.view !== "champ") return;
-  const f = BY_ID[m.id]; if(!f) return;
+  const f = BY_ID[m.id];
+  if((S.view !== "duel" && S.view !== "champ") || !f){ refreshRankingSoon(); return; }
   // El puesto se calcula aquí, con el mismo orden que la clasificación que se ve (sin retiradas y con la puntuación ajustada)
   const posOf = () => rankData("global", "all").lists.elo.findIndex(x => x.id === m.id);
   const before = NET.data ? posOf() : -1;
@@ -455,7 +457,11 @@ function announceMove(m){
   });
 }
 
-async function fetchRanking(){
+let rankingEnCurso = null;
+function fetchRanking(){
+  return rankingEnCurso || (rankingEnCurso = fetchRankingYa().finally(() => { rankingEnCurso = null; }));
+}
+async function fetchRankingYa(){
   try{
     // Con tiempo máximo: durante un bloqueo de LaLiga la conexión se queda colgada hasta que el navegador se rinde
     const ac = typeof AbortController !== "undefined" ? new AbortController() : null, t = ac ? setTimeout(() => ac.abort(), 8000) : 0;
@@ -464,6 +470,7 @@ async function fetchRanking(){
     const d = await r.json();
     if(!d || !Array.isArray(d.films)) throw new Error("datos");
     NET.data = d; NET.state = "live"; NET.at = Date.now(); lsSet("mr.rk", d); bump();
+    if(NET.offline || Object.keys(pending).length){ NET.offline = false; flush(); }
   }catch(e){ NET.state = NET.data ? "stale" : "error"; }
   refreshStatus();
 }
@@ -502,7 +509,13 @@ function duelsToday(){
 }
 let refreshT = null;
 function refreshRankingSoon(){ clearTimeout(refreshT); refreshT = setTimeout(fetchRanking, 1200); }
-setInterval(() => { if(!document.hidden && (S.view === "home" || S.view === "ranking")) fetchRanking(); }, 60000);
+let ultimoToque = Date.now();
+["pointerdown", "keydown"].forEach(t => document.addEventListener(t, () => { ultimoToque = Date.now(); }, {passive:true, capture:true}));
+setInterval(() => {
+  if(document.hidden || (S.view !== "home" && S.view !== "ranking")) return;
+  if(Date.now() - ultimoToque > 300000 && Date.now() - (NET.at || 0) < 300000) return;
+  fetchRanking();
+}, 60000);
 
 function validDoc(d){
   if(!d || typeof d !== "object") return null;
@@ -576,16 +589,16 @@ function rankData(scope, serie){
     const stats = {st:netStats(D.films), nd:+t.duels||0, nt:+t.done||0, last:+D.updated||0};
     const lists = buildLists(stats, serie);
     const base = D.day && Array.isArray(D.day.films) ? buildLists({st:netStats(D.day.films)}, serie) : null;
-    const champs = (Array.isArray(D.champs) ? D.champs : []).filter(c => Array.isArray(c) && BY_ID[c[0]]).map(c => ({champ:c[0], size:+c[1]||0, upd:+c[3]||0}));
-    out = {stats, lists, moves:movesOf(lists, base), champs, sinceLabel:"hoy"};
+    const champs = (Array.isArray(D.champs) ? D.champs : []).filter(c => Array.isArray(c) && BY_ID[c[0]] && !RETIRED.has(c[0])).map(c => ({champ:c[0], size:+c[1]||0, upd:+c[3]||0}));
+    out = {stats, lists, moves:movesOf(lists, base), champs};
   }else{
     const docs = LOCAL.map(validDoc).filter(Boolean);
     const stats = computeStats(docs);
     const lists = buildLists(stats, serie);
     let latest = null; for(const d of docs){ if(d.duels.length && (!latest || (d.upd||0) > (latest.upd||0))) latest = d; }
     const base = latest ? buildLists(computeStats(docs, latest.id), serie) : null;
-    const champs = docs.filter(d => d.done).sort((a,b) => (b.upd||0)-(a.upd||0));
-    out = {stats, lists, moves:movesOf(lists, base), champs, sinceLabel:"última partida"};
+    const champs = docs.filter(d => d.done && !RETIRED.has(d.champ)).sort((a,b) => (b.upd||0)-(a.upd||0));
+    out = {stats, lists, moves:movesOf(lists, base), champs};
   }
   if(rankCache.size > 30) rankCache.clear();
   rankCache.set(key, out);
@@ -708,7 +721,8 @@ const MAQUINAS = {
   },
   batalla: {
     es: "La Batalla de películas (S.game). Guardada en mr.current mientras dura.",
-    lee: () => { const g = S.game; if(!g) return "ninguna"; if(g.champion && !S.busy) return "campeona"; if(S.busy) return "eligiendo";
+    lee: () => { const g = S.game; if(!g) return "ninguna"; const elige = S.busy && S.view === "duel";
+      if(g.champion && !elige) return "campeona"; if(elige) return "eligiendo";
       if(S.view !== "duel") return "pausa"; return $("#layer .round-card") ? "cartel" : "duelo"; },
     estados: {ninguna:"No hay batalla empezada", cartel:"El cartel de la ronda está encima del duelo", duelo:"Dos películas en pantalla: se toca la que gana",
       eligiendo:"Se acaba de elegir (0,7 s antes del siguiente duelo)", campeona:"Ha terminado: la campeona", pausa:"Guardada, con otra pantalla delante (se puede continuar)"},
@@ -872,6 +886,7 @@ function render(soft){
   }catch(e){
     console.error(e);
     if(window.__mrErr) window.__mrErr("Pantalla " + S.view + ": " + ((e && e.message) || e));
+    cuentaErr("Pantalla " + S.view + ": " + ((e && e.message) || e));
     healOnce();
     $("#topbar").innerHTML = "";
     main.className = "";
@@ -904,13 +919,13 @@ function focusKey(){
   const a = document.activeElement;
   if(!a || a === document.body || $("#layer").innerHTML || !(a.closest && (a.closest("#view") || a.closest("#topbar")))) return null;
   if(a.id) return {id:a.id, end:typeof a.value === "string"};
-  if(a.dataset && a.dataset.act) return {act:a.dataset.act, v:a.dataset.v, i:a.dataset.i, side:a.dataset.side};
+  if(a.dataset && a.dataset.act) return {act:a.dataset.act, v:a.dataset.v, i:a.dataset.i, side:a.dataset.side, did:a.dataset.id};
   return null;
 }
 function focusBack(k){
   let el = null;
   if(k.id) el = document.getElementById(k.id);
-  else el = [...document.querySelectorAll(`[data-act="${CSS.escape(k.act)}"]`)].find(x => x.dataset.v === k.v && x.dataset.i === k.i && x.dataset.side === k.side) || null;
+  else el = [...document.querySelectorAll(`[data-act="${CSS.escape(k.act)}"]`)].find(x => x.dataset.v === k.v && x.dataset.i === k.i && x.dataset.side === k.side && x.dataset.id === k.did) || null;
   if(!el || el.disabled) return;
   try{ el.focus({preventScroll:true}); if(k.end && el.setSelectionRange && /^(text|search|)$/.test(el.type || "")){ const n = el.value.length; el.setSelectionRange(n, n); } }catch(e){}
 }
@@ -1141,7 +1156,7 @@ function startBattle(cfg){
   if(!cfg){ lsSet("mr.setup", Object.assign({}, su, {room:false})); }
   if(!cfg && su.room && SALA.role === "host" && SALA.code) g.sala = {code:SALA.code, key:SALA.key, mixed:!!su.mixed, vt:0};
   S.game = g; saveCurrent();
-  cuenta("batalla.inicio");
+  if(!g.noche) cuenta("batalla.inicio");
   go("duel");
 }
 function saveCurrent(){ if(S.game) lsSet("mr.current", S.game); }
@@ -1335,7 +1350,7 @@ function showRound(g){
       <span class="round-eyebrow">${start ? esc(battleName(g)) : "Siguiente ronda"}</span>
       <h2 class="round-name">${esc(roundName(n))}</h2>
       ${body}
-      <p class="hint">${g.sala ? "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una." : lsGet("mr.coached", false) ? "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura." : "Toca la película que prefieras: pasa a la siguiente ronda y la otra se elimina. Si jugáis varios, votad a mano alzada y tocad la ganadora."}</p>
+      <p class="hint">${g.sala ? (g.sala.mixed ? "Los que tienen móvil votan en él; los demás, a mano alzada, y tú sumas sus votos. Tú cierras cada votación. Gana la más votada y se ve quién ha votado a cada una." : "Cada uno vota desde su móvil, y tú también tocando una carta. No pasa al siguiente duelo hasta que votan todos. Gana la más votada y se ve quién ha votado a cada una.") : lsGet("mr.coached", false) ? "Votad a mano alzada y tocad la película que gane. La más votada pasa a la zona Óscar; la otra, a la basura." : "Toca la película que prefieras: pasa a la siguiente ronda y la otra se elimina. Si jugáis varios, votad a mano alzada y tocad la ganadora."}</p>
       <button class="btn primary" data-act="round-go">${n === 2 ? "¡Que empiece la final!" : "Empezar ronda"}</button>
     </div></div>`;
 }
@@ -1378,11 +1393,6 @@ function cssVars(cls, names){
   names.forEach(n => { out[n] = cs.getPropertyValue(n).trim(); }); el.remove(); return out;
 }
 function rrect(x, X, Y, W, H, r){ x.beginPath(); x.moveTo(X+r, Y); x.arcTo(X+W, Y, X+W, Y+H, r); x.arcTo(X+W, Y+H, X, Y+H, r); x.arcTo(X, Y+H, X, Y, r); x.arcTo(X, Y, X+W, Y, r); x.closePath(); }
-function wrapLines(x, text, maxW){
-  const words = text.split(/\s+/); const lines = []; let line = "";
-  for(const w of words){ const t = line ? line + " " + w : w; if(x.measureText(t).width <= maxW || !line) line = t; else { lines.push(line); line = w; } }
-  if(line) lines.push(line); return lines;
-}
 async function champImage(g){
   const f = BY_ID[g.champion];
   // las texturas del cartón de la cinta, como mucho 2,5 s (sin ellas, la cinta sale sin desgaste)
@@ -1435,7 +1445,7 @@ function shareData(k){
     return {text:`Mi mejor película en movieRetos: ${BY_ID[S.game.champion].t}. Ganó una batalla a votación. ¿Cuál sería la tuya?`, url:o};
   }
   if(k === "room" && SALA.state && SALA.state.champ && BY_ID[SALA.state.champ]) return {text:`Hemos votado la mejor película en movieRetos: ${BY_ID[SALA.state.champ].t}. ¿Cuál sería la tuya?`, url:o};
-  if(k === "ne" && S.ne) return {text:`Cartelera en movieRetos: adivina la película mientras el título se escribe letra a letra. ${podiumText(S.ne.players)}. ¿Me ganas?`, url:o};
+  if(k === "ne" && S.ne) return {text:`Cartelera en movieRetos: adivina la película mientras se enciende el cartel, letra a letra y en desorden. ${podiumText(S.ne.players)}. ¿Me ganas?`, url:o};
   if(k === "cr" && S.cr) return {text:`Creativo en movieRetos: mímica, dibujo, vocales… para que adivinen películas. ${podiumText(S.cr.players)}. ¿Me ganas?`, url:o};
   if(k === "vistas"){ const c = viCuenta(), lvl = viNivel(c.v, c.r); if(c.r) return {text:`He visto ${c.v} de ${c.r} películas en movieRetos${lvl ? ` («${lvl}»)` : ""}. ¿Y tú?`, url:o + "?vistas"}; }
   if(k === "compat" && S.cp){
@@ -1542,7 +1552,9 @@ VIEWS.champ = {
   mount(){
     const g = S.game;
     if(g && g.noche && !g.nfin){ g.nfin = 1; cuenta("noche.fin"); }
-    confetti(); sfx("win"); if(g && g.sala && SALA.role === "host") salaSend({t:"champ", id:g.champion});
+    if(!g || g.fx === g.champion) return;
+    g.fx = g.champion;
+    confetti(); sfx("win"); if(g.sala && SALA.role === "host") salaSend({t:"champ", id:g.champion});
   }
 };
 function confetti(){
@@ -1596,7 +1608,7 @@ VIEWS.ranking = {
       <div class="filters">${[["all","Todas"],["fam","Infantil"]].map(([k,n]) => `<button data-act="rk-serie" data-v="${k}" aria-pressed="${R.serie===k}">${n}</button>`).join("")}</div>
       ${rows}
       ${feed}
-      <p class="meta-line">${rd.stats.nd} duelos y ${rd.stats.nt} batallas completas${rd.stats.last ? " · última partida " + ago(rd.stats.last) : ""}</p>
+      <p class="meta-line">${nPl(rd.stats.nd, "duelo", "duelos")} y ${nPl(rd.stats.nt, "batalla completa", "batallas completas")}${rd.stats.last ? " · última partida " + ago(rd.stats.last) : ""}</p>
     </section>`;
   }
 };
@@ -1605,7 +1617,7 @@ function rivalsHTML(nem, vic){
     + (vic && BY_ID[vic.id] ? `<div class="rival"><span style="flex:1"><small>Su víctima favorita</small><b>${esc(BY_ID[vic.id].t)}</b></span><span class="hint">ganó ${vic.n} ${vic.n===1?"vez":"veces"}</span></div>` : "");
 }
 function openFilm(id){
-  const scope = curScope();
+  const scope = S.view === "ranking" ? curScope() : globalOk() ? "global" : curScope();
   const rd = rankData(scope, "all");
   const s = rd.stats.st.get(id); const f = BY_ID[id]; if(!f) return;
   const pos = rd.lists.elo.findIndex(x => x.id === id);
@@ -1613,7 +1625,7 @@ function openFilm(id){
   const nem = s && scope === "local" ? top(s.lost) : null, vic = s && scope === "local" ? top(s.beat) : null;
   if(s && scope === "global"){
     fetch("/api/film/" + id).then(r => r.ok ? r.json() : null).then(d => {
-      const box = $("#rivals"); if(!box || !d) return;
+      const box = $("#rivals"); if(!box || !d || box.dataset.id !== id) return;
       const fix = x => x && x.c > 0 ? {id:x.id, n:x.c} : null;
       box.innerHTML = rivalsHTML(fix(d.nemesis), fix(d.victim));
     }).catch(() => {});
@@ -1630,7 +1642,7 @@ function openFilm(id){
       <div class="stat"><b>${s.w}–${s.l}</b><span>Ganados–perdidos</span></div>
       <div class="stat"><b>${pct}%</b><span>Victorias</span></div>
       <div class="stat"><b>${s.finals}</b><span>Finales</span></div></div>
-      <div id="rivals">${rivalsHTML(nem, vic)}</div>`
+      <div id="rivals" data-id="${id}">${rivalsHTML(nem, vic)}</div>`
     : `<p class="lead">Esta película todavía no ha jugado ningún duelo.</p>`}
     <p class="hint">${esc(decName(f.y))} · ${f.o ? f.o + " Óscar" : "Sin Óscar"} · ${esc(SERIES[f.s])}, carta ${f.n}</p>`);
 }
@@ -1665,7 +1677,7 @@ function crStart(){
   const ro = crRosterFor(su), names = ro.names;
   // Con uno solo, nadie podría adivinar (la hoja «¿Quién la ha adivinado?» saldría vacía)
   if(names.length < 2){ toast("Hacen falta al menos dos jugadores"); return; }
-  S.cr = {hi:ro.hi, players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
+  S.cr = {gid:Math.random().toString(36).slice(2, 6), hi:ro.hi, players:names.map(n => ({n, c:0})), turn:0, deck:mixDeck(poolFor(su)), time:su.time, penalty:su.penalty, goal:su.goal == null ? 10 : su.goal, phase:"pass", film:null, face:null, star:false, vowel:null, end:0, last:"", tn:1, res:null,
     sala:su.room && SALA.role === "host" && SALA.code ? {code:SALA.code, key:SALA.key} : null};
   lsSet("mr.crsetup", su);
   cuenta("creativo.inicio");
@@ -1695,16 +1707,17 @@ function crSyncDrop(c){
 }
 const crLeft = c => Math.max(0, c.hand ? c.hand.left : c.drop ? c.drop.left : c.end - Date.now());
 const crMissing = su => { const act = (SALA.state && SALA.state.act) || [], r = crRosterFor(su); return r.names.map((n,i) => ({i, n})).filter(x => x.i !== r.hi && !act.includes(x.i)).map(x => x.n); };
+const crId = c => (c.gid ? c.gid + "." : "") + (c.tn || 0);
 function crPublic(c){
   const face = c.face != null ? FACES[c.face] : null, play = c.phase === "play";
-  return {id:String(c.tn || 0), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:(play || c.phase === "card") && face ? face.k : "", star:!!c.star, phase:c.phase,
+  return {id:crId(c), turn:c.turn, name:c.players[c.turn] ? c.players[c.turn].n : "", face:(play || c.phase === "card") && face ? face.k : "", star:!!c.star, phase:c.phase,
     left:play && c.time ? crLeft(c) : 0, hand:c.hand && c.players[c.hand.ri] ? {ri:c.hand.ri, n:c.players[c.hand.ri].n} : null, out:c.out || [], paused:!!c.hand || !!c.drop, draw:boardFace(c), neon:!!(play && face && face.k === "neon"), vowel:play || c.phase === "card" ? (c.vowel || "") : "", local:!!c.local,
     scores:c.players.map(p => p.c), res:c.res || null, goal:c.goal || 0, remote:crRemote(c), hi:c.hi == null ? -1 : c.hi};
 }
 /* Lo privado que solo ve quien representa */
 let crPrivLive = false;
 function crPrivMsg(c){
-  const face = c.face != null ? FACES[c.face] : null, id = String(c.tn || 0);
+  const face = c.face != null ? FACES[c.face] : null, id = crId(c);
   if(c.phase === "pass") return {k:"pass", id};
   if(c.phase === "card") return {k:"card", id, film:c.film, face:face ? face.k : "", star:!!c.star, vowel:c.vowel || "", swaps:Math.max(0, CR_SWAPS - (c.swaps || 0))};
   if(c.phase === "play") return {k:"play", id, film:c.film, face:face ? face.k : "", vowel:c.vowel || ""};
@@ -1718,7 +1731,7 @@ function crSendPriv(){
 /* Lo que pulsa en su móvil quien representa */
 function crAct(m){
   const c = S.cr; if(!c || !c.sala || S.view !== "cr" || !crRemote(c)) return;
-  if(String(m.id) !== String(c.tn || 0) || m.ri !== c.turn) return;
+  if(String(m.id) !== crId(c) || m.ri !== c.turn) return;
   const face = c.face != null ? FACES[c.face] : null;
   if(m.a === "reveal" && c.phase === "pass") A["cr-reveal"]();
   else if(m.a === "other" && c.phase === "card" && face) A["cr-other"]();
@@ -1746,7 +1759,7 @@ function crStrokeQueue(ev){
 }
 function crStrokeFlush(){
   strokeT = null; if(!strokeQ.length || !S.cr) return;
-  const id = String(S.cr.tn || 0);
+  const id = crId(S.cr);
   while(strokeQ.length) salaSend({t:"stroke", id, ev:strokeQ.splice(0, 120)});
 }
 // Una respuesta escrita en otro móvil
@@ -1924,10 +1937,10 @@ VIEWS.cr = {
     if(c.phase === "play" && c.time){ clearInterval(crTimer); crTick(); crTimer = setInterval(crTick, 250); }
     if(boardFace(c) && crRemote(c)){
       crBoard = createBoard($("#board"), {readonly:true, mode:FACES[c.face].k === "neon" ? "neon" : "draw"});
-      crBoard.id = String(c.tn || 0); SALA.board = crBoard;
-      if(SALA.strokeId === crBoard.id) SALA.strokeLog.forEach(ev => crBoard.apply(ev));
+      crBoard.id = crId(c); SALA.board = crBoard;
+      if(SALA.strokeId === crBoard.id) crBoard.replay(SALA.strokeLog);
     }else if(boardFace(c)){
-      const key = c.film + "|" + c.turn + "|" + c.end;
+      const key = crId(c) + "|" + c.film;
       const keep = crBoard && crBoard.key === key ? crBoard.strokes : [];
       crBoard = createBoard($("#board"), {mode:FACES[c.face].k === "neon" ? "neon" : "draw", strokes:keep, onEvent:c.sala ? crStrokeQueue : null});
       crBoard.key = key;
@@ -2053,8 +2066,8 @@ function createBoard(wrap, opts){
     rebuild(); request();
   };
   // Aplicar un evento (propio o llegado de otro móvil)
-  B.apply = ev => {
-    const t = now();
+  B.apply = (ev, t0) => {
+    const t = t0 == null ? now() : t0;
     if(ev.t === "s"){ const st = {id:ev.id, c:ev.c, w:ev.w, p:[[ev.x, ev.y, t]]}; B.strokes.push(st); B.byId[ev.id] = st; B.cur = st; }
     else if(ev.t === "p"){ const st = B.byId[ev.id]; if(st) for(const q of ev.p) st.p.push([q[0], q[1], t]); }
     else if(ev.t === "e"){ const st = B.byId[ev.id]; if(st && B.mode === "draw") paint(B.bx, st, st.p); if(B.cur === st) B.cur = null; }
@@ -2063,6 +2076,7 @@ function createBoard(wrap, opts){
     if(B.cur && B.cur.c === "erase" && ev.t === "p"){ const st = B.cur; paint(B.bx, st, st.p.slice(-ev.p.length - 1)); }
     request();
   };
+  B.replay = evs => { const t = B.mode === "neon" ? now() - NEON_FADE : null; evs.forEach(ev => B.apply(ev, t)); };
   const send = ev => { B.apply(ev); if(B.emit) B.emit(ev); };
   B.undo = () => { if(B.strokes.length) send({t:"u"}); };
   B.clear = () => { if(B.strokes.length) send({t:"x"}); };
@@ -2103,11 +2117,11 @@ VIEWS.nesetup = {
     const su = S.neSetup;
     return `<section class="setup">
       <div class="neon-stage" style="flex:none;min-height:120px"><div class="neon-text" style="font-size:44px"><span class="w"><span class="ch">C</span><span class="ch">A</span><span class="ch">R</span><span class="ch">T</span><span class="ch">E</span><span class="ch">L</span><span class="ch">E</span><span class="ch">R</span><span class="ch">A</span></span></div></div>
-      <p class="hint">El título de una película se va escribiendo solo, letra a letra. Quien lo sepa, que lo grite: gana tantos puntos como letras faltaban por escribir.</p>
+      <p class="hint">Las letras del título se van encendiendo solas, en desorden. Quien lo sepa, que lo grite: gana tantos puntos como letras quedaban apagadas.</p>
       <div><span class="field-label">Jugadores o equipos</span>${playersInputs(su.players, "ne", "ne")}</div>
       ${filterPicker(su, "ne")}
       <div><span class="field-label">Rondas</span><div class="chips">${[5,10,15,20].map(v => `<button class="chip" data-act="ne-rounds" data-v="${v}" aria-pressed="${su.rounds===v}">${v}</button>`).join("")}</div></div>
-      <div><span class="field-label">Velocidad del boli</span><div class="chips">${[[900,"Tranquila"],[650,"Normal"],[420,"Rápida"]].map(([v,n]) => `<button class="chip" data-act="ne-speed" data-v="${v}" aria-pressed="${su.speed===v}">${n}</button>`).join("")}</div></div>
+      <div><span class="field-label">Velocidad del cartel</span><div class="chips">${[[900,"Tranquila"],[650,"Normal"],[420,"Rápida"]].map(([v,n]) => `<button class="chip" data-act="ne-speed" data-v="${v}" aria-pressed="${su.speed===v}">${n}</button>`).join("")}</div></div>
       <div>
         <button class="link howto-link" data-act="sala-help">¿Cómo funciona lo de varios móviles?</button>
         <button class="switch-row" data-act="ne-room" aria-pressed="${!!su.room}"><span class="switch"></span><span><b>Ver el título en el móvil de cada uno</b><span>Los demás entran con un código y eligen su nombre. Ven en su móvil cómo se encienden las letras y escriben el título: el juego lo comprueba solo y da los puntos.</span></span></button>
@@ -2168,6 +2182,7 @@ function neGuess(m){
   const ne = S.ne; if(!ne || !ne.sala || S.view !== "ne" || (ne.phase !== "writing" && ne.phase !== "check")) return;
   const i = Number.isInteger(m.ri) ? m.ri : ne.players.findIndex(p => p.n.toLowerCase() === String(m.name || "").toLowerCase());
   const who = i >= 0 && ne.players[i] ? ne.players[i].n : (m.name || "Alguien");
+  if(ne.phase === "check"){ salaSend({t:"gres", pid:m.pid, r:"espera", g:m.g}); return; }
   const res = matchTitle(m.g, ne.film);
   crFeed(`${who}: ${m.g}`, res);
   if(res === "ok"){
@@ -2330,7 +2345,7 @@ function retoNextIn(){ const mins = retoLeftMins(); const h = Math.floor(mins/60
 const ptsWord = n => n + " " + (n === 1 ? "punto" : "puntos");
 
 /* Comprobar el título que escribe la persona: sin tildes, mayúsculas, artículos ni signos, y con margen para erratas */
-const ROMAN = {ii:"2", iii:"3", iv:"4", vi:"6", vii:"7", viii:"8", ix:"9"};
+const ROMAN = {i:"1", ii:"2", iii:"3", iv:"4", v:"5", vi:"6", vii:"7", viii:"8", ix:"9"};
 const ARTS = new Set(["el","la","los","las","lo","un","una","the"]);
 const FILLER = new Set(["parte","episodio","capitulo"]);
 function normTitle(t){
@@ -2361,10 +2376,14 @@ function closeEnough(g, t){
   return Math.abs(a.length - b.length) <= tol && lev(a, b) <= tol;
 }
 function splitTitle(t){ const m = /^(.*?)(?:\s*:\s*|\s+[-–—]\s+)(.+)$/.exec(t); return m ? [m[1], m[2]] : [t.split(/\s*\(/)[0], ""]; }
+let TITULOS = null;
 function matchTitle(guess, id){
   const f = BY_ID[id], g = normTitle(guess);
   if(!g) return "empty";
   const full = normTitle(f.t);
+  if(g === full) return "ok";
+  if(!TITULOS) TITULOS = new Set(FILMS.map(x => normTitle(x.t)));
+  if(TITULOS.has(g)) return "no";
   if(closeEnough(g, full)) return "ok";
   const [m, sub] = splitTitle(f.t), main = normTitle(m);
   // «Piratas del Caribe» vale por «Piratas del Caribe: La maldición…» si ninguna otra película empieza igual
@@ -2620,9 +2639,9 @@ VIEWS.reglas = {
       <p>Cada duelo cuenta, aunque la batalla se quede a medias. Hay tres tablas: <strong>las mejores</strong> (por duelos ganados y contra quién; con pocos duelos una película apenas se mueve), <strong>campeonas</strong> (batallas ganadas) y <strong>más votadas</strong> (duelos ganados).</p>
       <div><h2>Cartelera</h2></div>
       <ol>
-        <li>Pulsad «Encender el cartel»: el título de una película empieza a escribirse solo, letra a letra.</li>
-        <li>Quien lo sepa, lo grita. Se pulsa «¡La tengo!», lo dice en voz alta y se comprueba.</li>
-        <li>Si acierta, gana tantos puntos como letras faltaban por escribir. Si falla, la ronda se queda sin puntos.</li>
+        <li>Pulsad «Encender el cartel»: las letras del título de una película se encienden solas, una a una y en desorden. Desde el principio se ve cuántas palabras y letras tiene.</li>
+        <li>Quien lo sepa, lo grita. Se pulsa «¡La tengo!», lo dice en voz alta y se comprueba. Con varios móviles, cada uno lo puede escribir en el suyo.</li>
+        <li>Si acierta, gana tantos puntos como letras quedaban apagadas. Si falla, la ronda se queda sin puntos.</li>
       </ol>
       <div><h2>Reto del día</h2></div>
       <ol>
@@ -2639,9 +2658,9 @@ VIEWS.reglas = {
       </ol>
       <div><h2>Creativo</h2></div>
       <ol>
-        <li>En tu turno robas carta sin que nadie la vea y tiras el dado.</li>
-        <li>Haz que los demás adivinen la película como diga el dado. Quien la adivine se queda la carta.</li>
-        <li>Gana quien más cartas consiga.</li>
+        <li>En tu turno robas carta sin que nadie la vea y el dado se tira solo. Si no conoces la película, «No la conozco» te da otra (dos veces por turno).</li>
+        <li>Haz que los demás adivinen la película como diga el dado, antes de que se acabe el tiempo.</li>
+        <li>Suma un punto quien la adivina y, con tres jugadores o más, también quien la representa. Gana quien llega antes a los puntos acordados.</li>
       </ol>
       <div class="die-faces">${FACES.map(f => `<div>${f.ico}<span><b>${esc(f.n)}</b><span>${esc(f.r)}</span></span></div>`).join("")}</div>
       <h3>La carta</h3>
@@ -2686,7 +2705,7 @@ function salaConnect(){
     else if(m.t === "guess"){ if(S.ne && S.ne.sala && S.view === "ne") neGuess(m); else crGuess(m); }
     else if(m.t === "act") crAct(m);
     else if(m.t === "priv"){ SALA.priv = m.m || null; salaRefresh(); }
-    else if(m.t === "gres"){ SALA.gmsg = m.r === "casi" ? "Casi: escribe el título completo." : `No es «${m.g}». Prueba otra.`; const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg no"; } vibrate(30); }
+    else if(m.t === "gres"){ SALA.gmsg = m.r === "casi" ? "Casi: escribe el título completo." : m.r === "espera" ? "Alguien ha dicho «¡La tengo!». Espera a ver si acierta." : `No es «${m.g}». Prueba otra.`; const el = $("#guess-msg"); if(el){ el.textContent = SALA.gmsg; el.className = "guess-msg no"; } vibrate(30); }
     else if(m.t === "error" && m.e === "cogido"){ toast("Ese nombre ya lo tiene otro móvil. Elige el tuyo."); }
     else if(m.t === "error"){
       if(m.e === "ocupada" && SALA.role === "host"){ SALA.code = newCode(); [S.game, S.cr, S.ne, S.pjg, S.mbc].forEach(x => { if(x && x.sala) x.sala.code = SALA.code; }); return; }
@@ -2920,7 +2939,7 @@ function salaNewState(m){
   SALA.dlEnd = m.open && m.dl ? Date.now() + m.dl : 0;
   if(m.mode === "cr" && m.cr){
     if(!old || !old.cr || old.cr.id !== m.cr.id || old.cr.phase !== m.cr.phase){ SALA.gmsg = ""; SALA.crEnd = m.cr.left ? Date.now() + m.cr.left : 0; SALA.crFrozen = null; }
-    if(m.cr.paused) SALA.crFrozen = m.cr.left;
+    if(m.cr.paused && m.cr.left) SALA.crFrozen = m.cr.left;
     else if(SALA.crFrozen != null){ SALA.crFrozen = null; SALA.crEnd = m.cr.left ? Date.now() + m.cr.left : 0; }
   }
 }
@@ -2937,7 +2956,7 @@ function salaStrokes(m){
   if(SALA.strokeId !== m.id){ SALA.strokeId = m.id; SALA.strokeLog = []; }
   if(m.t === "strokes") SALA.strokeLog = (m.ev || []).slice(); else SALA.strokeLog.push(...(m.ev || []));
   const b = SALA.board;
-  if(b && b.cv.isConnected && b.id === m.id) (m.ev || []).forEach(ev => b.apply(ev));
+  if(b && b.cv.isConnected && b.id === m.id){ if(m.t === "strokes") b.replay(m.ev || []); else (m.ev || []).forEach(ev => b.apply(ev)); }
 }
 /* Cartelera en el móvil del jugador: el rótulo se va encendiendo y se escribe el título */
 function neSignHTML(sign, prev){
@@ -3182,7 +3201,7 @@ VIEWS.sala = {
     if(el && st && st.cr){
       const b = createBoard(el, {readonly:true, mode:st.cr.neon ? "neon" : "draw"});
       b.id = st.cr.id; SALA.board = b;
-      if(SALA.strokeId === st.cr.id) SALA.strokeLog.forEach(ev => b.apply(ev));
+      if(SALA.strokeId === st.cr.id) b.replay(SALA.strokeLog);
     }
     const pb = $("#perform-board");
     if(pb && st && st.cr && SALA.priv){
@@ -3361,7 +3380,7 @@ function pjVideoMount(){
       v.addEventListener("playing", () => requestAnimationFrame(mira), {once:true});
     }
     v.lastElementChild.addEventListener("error", () => { v.remove(); encender(); });
-    box.insertBefore(v, box.querySelector(".pjc-mr"));
+    box.insertBefore(v, box.querySelector(".pjc-amb") || box.querySelector(".pjc-mr"));   // debajo del ambiente y del brillo
     const p = v.play(); if(p && p.catch) p.catch(() => {});
     setTimeout(encender, 2500);   // si a los 2,5 s no se mueve, se enciende el retrato
   };
@@ -3488,7 +3507,7 @@ function vidaMount(){
       o.card = pic.closest(".pjc"); o.cat = id[1];
       o.amb = document.createElement("canvas"); o.amb.className = "pjc-amb"; o.amb.setAttribute("aria-hidden", "true"); o.ax = o.amb.getContext("2d");
       o.glare = document.createElement("span"); o.glare.className = "pjc-glare"; o.glare.setAttribute("aria-hidden", "true");
-      cv.after(o.amb, o.glare);
+      (pic.querySelector(".pjc-vid") || cv).after(o.amb, o.glare);   // encima del vídeo, si ya está
       const box = pic.closest(".pj-champ-card");
       box.addEventListener("pointerdown", vidaAim); box.addEventListener("pointermove", vidaAim);
       VIDA.parts = []; VIDA.cat = "";
@@ -3499,8 +3518,10 @@ function vidaMount(){
   if(VIDA.list.length && !VIDA.raf){ VIDA.t0 = VIDA.prev = VIDA.last = performance.now(); VIDA.n = VIDA.slow = 0; VIDA.raf = requestAnimationFrame(vidaFrame); }
 }
 function vidaFit(c, pic){
-  const r = pic.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.min(640, Math.max(2, Math.round(r.width * k))), h = Math.min(860, Math.max(2, Math.round(r.height * k)));
+  // El tamaño sin transformar (clientWidth): con la carta inclinada en 3D, getBoundingClientRect cambiaba en cada fotograma
+  // y el lienzo se volvía a crear 60 veces por segundo
+  const k = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.min(640, Math.max(2, Math.round(pic.clientWidth * k))), h = Math.min(860, Math.max(2, Math.round(pic.clientHeight * k)));
   if(c.width !== w || c.height !== h){ c.width = w; c.height = h; }
   return k;
 }
@@ -3656,7 +3677,7 @@ async function pjFlush(){
       const k = ks[0], it = PJQ[k];
       let res;
       try{ res = await fetch(it.url, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(it.body)}); }catch(e){ retryLater("pj", pjFlush); break; }
-      if(res.status === 429){ await sleep(6000); continue; }
+      if(res.status === 429){ retryLater("pj", pjFlush); break; }
       if(res.status >= 500){ retryLater("pj", pjFlush); break; }
       retryOk("pj");
       if(PJQ[k] === it){ delete PJQ[k]; lsSet("mr.pjq", PJQ); }
@@ -3981,6 +4002,7 @@ VIEWS.mbcsetup = {
   body(){
     if(!pjNeed()) return pjLoadingHTML();
     const su = S.mbcSetup, pool = mbcPool(su), drawn = pool.filter(p => p.img).length;
+    const rondas = Math.max(1, Math.min(su.rounds, Math.floor(pool.length / 3)));
     const cats = [["all", "Todas"]].concat(Object.entries(PJ_CATS).filter(([k]) => k !== "i"));
     return `<section class="setup">
       <p class="hint" style="font-size:15px">Salen tres personajes y decides a cuál matas, a cuál besas y con cuál te casas. Uno de cada, sin repetir.</p>
@@ -3988,7 +4010,7 @@ VIEWS.mbcsetup = {
         <span class="seg-mini seg-wide" role="group" aria-label="Con quién">${[["h", "Chicos"], ["m", "Chicas"], ["t", "Todos"]].map(([k, n]) => `<button data-act="mbc-who" data-v="${k}" aria-pressed="${su.who === k}">${n}</button>`).join("")}</span></div>
       <div><span class="field-label">Categoría</span>
         <div class="chips">${cats.map(([k, n]) => `<button class="chip" data-act="mbc-cat" data-v="${k}" aria-pressed="${su.cat === k}">${esc(n)}</button>`).join("")}</div>
-        <p class="hint" style="margin-top:8px">${pool.length} personajes${drawn ? `, ${drawn} con retrato` : ""}. Nunca salen personajes infantiles ni menores de edad.${su.who === "t" ? " Con «Todos» también salen monstruos y criaturas." : ""}</p></div>
+        <p class="hint" style="margin-top:8px">${nPl(pool.length, "personaje", "personajes")}${drawn ? `, ${drawn} con retrato` : ""}. Nunca salen personajes infantiles ni menores de edad.${su.who === "t" ? " Con «Todos» también salen monstruos y criaturas." : ""}</p></div>
       <div><span class="field-label">Rondas</span>
         <div class="chips">${[5, 10, 15].map(n => `<button class="chip" data-act="mbc-rounds" data-v="${n}" aria-pressed="${su.rounds === n}" ${n*3 > pool.length ? "disabled" : ""}>${n}</button>`).join("")}</div></div>
       <div><span class="field-label">¿Cómo jugáis?</span>
@@ -3997,7 +4019,7 @@ VIEWS.mbcsetup = {
           <button data-act="mbc-vote" data-v="phones" aria-pressed="${!!su.room}"><b>Cada uno con su móvil</b><span>Cada uno elige en secreto. Después se ve qué ha hecho cada cual.</span></button>
         </div>
         ${salaPanelHTML(!!su.room)}</div>
-      <button class="btn primary" data-act="mbc-start" ${pool.length >= 3 ? "" : "disabled"}>Empezar · ${su.rounds} rondas</button>
+      <button class="btn primary" data-act="mbc-start" ${pool.length >= 3 ? "" : "disabled"}>Empezar · ${nPl(rondas, "ronda", "rondas")}</button>
     </section>`;
   }
 };
@@ -4074,7 +4096,7 @@ VIEWS.mbc = {
     const last = m.r + 1 >= m.rounds;
     let main, foot;
     if(res || m.phase === "reveal"){
-      main = mbcResultHTML(m.trio, res, sent ? mbcVec(m.trio, m.pick) : null);
+      main = mbcResultHTML(m.trio, res, (m.sala ? sent : m.phase === "reveal") ? mbcVec(m.trio, m.pick) : null);   // sin sala también se ve lo que has elegido
       foot = `<button class="btn primary" data-act="mbc-next">${last ? "Ver el resumen" : "Siguiente ronda"}</button>`;
     }else{
       main = mbcPickHTML(m.trio, m.pick, "h", m.sala && sent);
@@ -4179,7 +4201,7 @@ const PJA = {
   "pj-res-next"(el){ clearInterval(resT); closeSheet(); pjPick(+el.dataset.side); },
   "pj-quit"(){
     const g = S.pjg; if(!g){ go("pj"); return; }
-    openSheet(`<h2>¿Salir de la batalla?</h2><p class="lead">Los ${g.duels.length} duelos jugados ya cuentan en la clasificación. Puedes continuarla más tarde desde Personajes.</p>
+    openSheet(`<h2>¿Salir de la batalla?</h2><p class="lead">${salirCuenta(g.duels.length)} Puedes continuarla más tarde desde Personajes.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir jugando</button><button class="btn primary" data-act="pj-leave">Salir</button></div>
       <button class="link" data-act="pj-abandon" style="display:block;margin:14px auto 0">Abandonar del todo</button>`);
   },
@@ -4989,7 +5011,7 @@ const A = {
   "bt-start"(){ startBattle(); },
   "bt-again"(){ go("btsetup"); },
   "bt-quit"(){
-    openSheet(`<h2>¿Salir de la batalla?</h2><p class="lead">Los ${S.game.duels.length} duelos jugados ya cuentan en la clasificación. Puedes continuarla más tarde desde el inicio.</p>
+    openSheet(`<h2>¿Salir de la batalla?</h2><p class="lead">${salirCuenta(S.game.duels.length)} Puedes continuarla más tarde desde el inicio.</p>
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir jugando</button><button class="btn primary" data-act="bt-leave">Salir</button></div>
       <button class="link" data-act="bt-abandon" style="display:block;margin:14px auto 0">Abandonar del todo</button>`);
   },
@@ -5148,7 +5170,7 @@ const A = {
     retoSend({day:r.day, kind:"duel", v:r.vote}); sfx("pick"); vibrate(15); render(true);
   },
   async "rt-share"(){
-    const r = retoState(); if(!r || !r.done) return;
+    const r = rtCur(); if(!r || !r.done) return;
     shareText = retoShareText(r);
     try{ if(navigator.share){ await navigator.share({text:shareText}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
     try{ await navigator.clipboard.writeText(shareText); toast("Resultado copiado: pégalo donde quieras"); }

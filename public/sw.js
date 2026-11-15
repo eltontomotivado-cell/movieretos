@@ -3,7 +3,7 @@
 // Sin conexión (o si la red tarda), sale lo guardado, y entonces todo lo de esa página sale de lo guardado (una sola versión).
 // Imágenes y fuentes: lo guardado al momento y se actualiza por detrás (los retratos, por versión: ?v=…).
 // Al cambiar archivos importantes, sube el número de versión.
-const CACHE = "movieretos-v113";
+const CACHE = "movieretos-v114";
 const FRESH = /\.(js|css|json|webmanifest)$/;
 const CORE = [
   "/",
@@ -105,12 +105,13 @@ self.addEventListener("fetch", event => {
       // Si la portada llegó de la red, su código también tiene que llegar de la red aunque tarde (hasta 15 s): con los
       // 3 s de siempre, un app.js lento salía de la copia antigua junto a la portada nueva
       const limit = how === "red" ? 15000 : 3000;
-      // Si el servidor responde con un error (5xx, por ejemplo si se agota el cupo gratuito), se usa lo guardado
+      // Si el servidor responde con un error (5xx, o 429 si se agota el cupo gratuito), se usa lo guardado. Lo que el
+      // servidor marca «no-store» (la página /uso) no se guarda.
       let got = null;
       const net = fetch(req).then(res => {
         got = res;
-        if (res.ok && !res.redirected && !CORE_SET.has(url.pathname)) cache.put(key, res.clone());
-        if (res.status >= 500) throw new Error("servidor");
+        if (res.ok && !res.redirected && !CORE_SET.has(url.pathname) && !/no-store/i.test(res.headers.get("cache-control") || "")) cache.put(key, res.clone());
+        if (res.status >= 500 || res.status === 429) throw new Error("servidor");
         return res;
       });
       try {

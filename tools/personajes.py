@@ -59,6 +59,7 @@ SIN_MBC = {
     "ph042": "Danny Zuko es alumno de instituto",
     "ph043": "Sandy es alumna de instituto",
     "pa146": "Katniss tiene 16 años",
+    "pt111": "la niña Medeiros de [REC] es una niña poseída",
 }
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}

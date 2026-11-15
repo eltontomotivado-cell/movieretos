@@ -39,10 +39,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WHO_RE = /^[a-z0-9]{8,24}$/;
 // El Reto del día cambia a medianoche de España, igual que en el móvil.
+// El formateador se crea una sola vez: crearlo es lo caro (unos 12 ms la primera vez) y antes se hacían tres por envío.
+let MADRID_FMT = null;
 function madridDay(offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 864e5);
   try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    MADRID_FMT ||= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    return MADRID_FMT.format(d);
   } catch {
     return new Date(d.getTime() + 3600e3).toISOString().slice(0, 10);
   }
@@ -126,6 +129,7 @@ async function route(request, env, ctx) {
       if (hit) return hit;
       const res = await stub.fetch("https://do/ranking");
       const out = new Response(res.body, res);
+      if (!res.ok) return out;   // un error no se guarda 15 s en el borde
       out.headers.set("cache-control", "public, max-age=15");
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
@@ -189,6 +193,7 @@ async function route(request, env, ctx) {
       if (hit) return hit;
       const res = await stub.fetch("https://do/pj");
       const out = new Response(res.body, res);
+      if (!res.ok) return out;   // un error no se guarda 15 s en el borde
       out.headers.set("cache-control", "public, max-age=15");
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
@@ -1090,7 +1095,7 @@ export class Sala extends DurableObject {
         return;
       }
       if (m.t === "gres" && typeof m.pid === "string") {
-        this.sendTo(a => a.role === "player" && a.pid === m.pid, { t: "gres", r: m.r === "casi" ? "casi" : "no", g: cleanGuess(m.g) });
+        this.sendTo(a => a.role === "player" && a.pid === m.pid, { t: "gres", r: m.r === "casi" || m.r === "espera" ? m.r : "no", g: cleanGuess(m.g) });
         return;
       }
       if (m.t === "cr" && m.cr && typeof m.cr === "object") {
