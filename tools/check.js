@@ -75,7 +75,7 @@ for (const [id, t] of Object.entries(REC)) {
   if (typeof t !== "string" || !t.trim()) fail(`RECOMENDADAS: ${id} sin frase`);
   else if (t.length > 130) warn(`RECOMENDADAS: la frase de ${id} es larga (${t.length} caracteres)`);
 }
-if (Object.keys(REC).length > 60) warn(`RECOMENDADAS: hay ${Object.keys(REC).length}; si son muchas, la estrella deja de significar algo`);
+if (Object.keys(REC).length > 90) warn(`RECOMENDADAS: hay ${Object.keys(REC).length}; si son muchas, la estrella deja de significar algo`);
 
 // «¿Te gustan las historias?»: cada libro con título, autor, formato y su frase; la película de «Si te gustó…», si la hay, existe y está en juego
 try {
@@ -117,7 +117,10 @@ try {
   const start = Date.parse(R.start + "T00:00:00Z"), today = Date.parse(day + "T00:00:00Z");
   const from = Math.max(0, Math.round((today - start) / 864e5));
   (R.neon || []).forEach((id, i) => { if (!ids.has(id)) fail(`reto.json: el día ${i} pide ${id}, que no existe`); else if (i >= from && retired.has(id)) warn(`reto.json: el día ${i} sale ${id}, que está retirada`); });
-  (R.duel || []).forEach((d, i) => { if (!Array.isArray(d) || !ids.has(d[0]) || !ids.has(d[1])) fail(`reto.json: el duelo del día ${i} no es válido`); });
+  (R.duel || []).forEach((d, i) => {
+    if (!Array.isArray(d) || !ids.has(d[0]) || !ids.has(d[1])) fail(`reto.json: el duelo del día ${i} no es válido`);
+    else if (i >= from && (retired.has(d[0]) || retired.has(d[1]))) warn(`reto.json: en el duelo del día ${i} sale una película retirada`);
+  });
   if ((R.neon || []).length - from < 30) warn(`reto.json: quedan menos de 30 días de retos (ejecuta node tools/reto.js)`);
 } catch (e) { fail("public/reto.json: " + e.message); }
 
@@ -202,11 +205,28 @@ try {
       const mp4 = path.join(ROOT, "public/pj/v", id + ".mp4");
       if (!fs.existsSync(mp4)) { fail(`pj/videos.json: falta public/pj/v/${id}.mp4 (la versión que leen todos los móviles)`); continue; }
       const kb = fs.statSync(mp4).size / 1024;
-      if (kb > 400) warn(`pj/v/${id}.mp4 pesa ${Math.round(kb)} KB: pásalo por tools/videos.py (unos 200 KB)`);
+      if (kb > 600) warn(`pj/v/${id}.mp4 pesa ${Math.round(kb)} KB: acorta el bucle con tools/videos.py --bucle (suelen quedar en 200–500 KB)`);
       if (!fs.existsSync(path.join(ROOT, "public/pj/v", id + ".av1.mp4"))) warn(`pj/v/${id}.av1.mp4 no está: los móviles bajarán la versión H.264, más pesada`);
     }
   }
 } catch (e) { fail("public/personajes.js no se puede cargar: " + e.message); }
+
+// 4b. La página /ranking lee PELICULAS y RETIRADAS de peliculas.js como JSON (parseFilms en src/ranking.js), sin ejecutar
+// código: una coma final o un comentario dentro de PELICULAS la dejarían vacía sin ningún error.
+{
+  const src = rd("public/peliculas.js"), a = src.indexOf("const PELICULAS = ");
+  const i = src.indexOf("[", a), j = src.indexOf("\n];", i);
+  try { if (a < 0 || i < 0 || j < 0 || JSON.parse(src.slice(i, j + 2)).length !== ids.size) throw new Error("no salen todas"); }
+  catch (e) { fail("peliculas.js: PELICULAS no se puede leer como JSON, y la página /ranking se quedaría vacía (" + e.message + ")"); }
+}
+
+// 4c. La CSP es la misma en public/_headers (archivos estáticos) y en src/worker.js (lo que pasa por el servidor)
+{
+  const h = (rd("public/_headers").match(/Content-Security-Policy:\s*(.+)/) || [])[1];
+  const w = (rd("src/worker.js").match(/const CSP = "([^"]+)"/) || [])[1];
+  if (!h || !w) fail("No encuentro la CSP en public/_headers o en src/worker.js");
+  else if (h.trim() !== w.trim()) fail("La CSP de public/_headers y la de src/worker.js (CSP) no son iguales: cambia las dos a la vez");
+}
 
 // 5. Service worker: lo que guarda al instalarse tiene que existir (si falta uno, no se instala nunca)
 // Máquinas de estado (ESTADOS.md): tablas coherentes, documento al día, fases del código en la tabla y protocolo completo
@@ -244,17 +264,23 @@ for (const q of core) {
   if (!fs.existsSync(path.join(ROOT, f))) fail(`sw.js: CORE pide ${u} y no existe`);
 }
 if (!/const CACHE = "movieretos-v\d+"/.test(sw)) fail("sw.js: no encuentro el número de CACHE");
+const coreUrls = new Set(core.map(q => q.slice(1, -1)));
+for (const m of rd("public/index.html").matchAll(/<(?:script[^>]*\ssrc|link[^>]*rel="stylesheet"[^>]*\shref)="(\/[^"]+)"/g))
+  if (!coreUrls.has(m[1])) fail(`index.html carga ${m[1]} y no está en CORE de sw.js: sin conexión, la web se abriría sin él`);
 
 // 6. Cada botón con data-act tiene su acción (los que se montan con variables no se pueden comprobar aquí)
-const handlers = new Set([...app.matchAll(/^\s{2}(?:async\s+)?"?([a-z][\w-]*)"?\s*\(/gm)].map(m => m[1]));
+const JS_KW = new Set(["if", "for", "while", "switch", "catch", "function", "return", "with"]);
+const handlers = new Set([...app.matchAll(/^\s{2}(?:async\s+)?"?([a-z][\w-]*)"?\s*\([^)]*\)\s*\{/gm)].map(m => m[1]).filter(n => !JS_KW.has(n)));
 const acts = new Set([...app.matchAll(/data-act="([a-z][\w-]*)"/g)].map(m => m[1]));
 for (const a of acts) if (!handlers.has(a)) fail(`app.js: el botón data-act="${a}" no tiene acción`);
 
 // 7. Aviso: si ha cambiado el código o los datos y no el número de CACHE (solo si hay historial de git)
 try {
-  const changed = execFileSync("git", ["diff", "--name-only", "HEAD~1", "HEAD"], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\n");
-  const big = changed.some(f => ["public/app.js", "public/style.css", "public/peliculas.js"].includes(f));
-  if (big && !changed.includes("public/sw.js")) warn("Has cambiado app.js, style.css o peliculas.js y no sw.js: ¿has subido el número de CACHE?");
+  const git = a => execFileSync("git", a, { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\n").filter(Boolean);
+  const changed = new Set([...git(["diff", "--name-only", "HEAD~1", "HEAD"]), ...git(["diff", "--name-only", "HEAD"])]);
+  const coreFiles = [...coreUrls].map(u => u === "/" ? "public/index.html" : "public" + u + (/\.[a-z0-9]+$/i.test(u) ? "" : ".html"));
+  const tocados = coreFiles.filter(f => changed.has(f));
+  if (tocados.length && !changed.has("public/sw.js")) warn(`Han cambiado archivos del modo sin conexión (${tocados.join(", ")}) y no sw.js: ¿has subido el número de CACHE?`);
 } catch (e) { /* sin historial (copia superficial): no se mira */ }
 
 for (const w of warns) console.log("⚠ " + w);

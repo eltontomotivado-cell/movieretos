@@ -18,7 +18,8 @@ El id sale del nombre del archivo (pt123_patrick-bateman.mp4, pt123.mp4…) o de
   4. Apunta el id y los segundos de la entrada en public/pj/videos.json ({"pt123": {"intro": 1.53}}), que lee la web.
      Si hay gesto, también el segundo en que empieza («golpe»). Si además es de Terror (id pt…), el gesto es un susto
      («susto»: true): la web solo lo enseña en las batallas de Terror, con su sonido, y en las demás salta al bucle.
-Necesita ffmpeg con libx264 (y libsvtav1 para la versión AV1; sin él, solo H.264). Después, sube CACHE en sw.js.
+Necesita ffmpeg con libx264 (y libsvtav1 para la versión AV1; sin él, solo H.264). No hace falta subir CACHE: los vídeos y
+videos.json no van en el paquete del modo sin conexión (CORE) y llegan solos de la red.
 """
 import json, os, re, statistics, subprocess, sys
 
@@ -178,7 +179,7 @@ def main():
     with open(LISTA, "w", encoding="utf-8") as fh:
         json.dump(dict(sorted(lista.items())), fh)
         fh.write("\n")
-    print(f"✓ public/pj/videos.json: {len(lista)} con vídeo. Sube el número de CACHE en public/sw.js.")
+    print(f"✓ public/pj/videos.json: {len(lista)} con vídeo.")
 
 
 if __name__ == "__main__":
