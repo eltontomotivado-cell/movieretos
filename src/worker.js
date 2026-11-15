@@ -6,6 +6,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { rankingPage } from "./ranking.js";
+import { peliPage } from "./pelicula.js";
 import { usoLimpia, usoSuma, usoPage } from "./uso.js";
 
 const FILM_RE = /^(az|am|ve|ro|in|nu|gr|es|im)(\d{3})$/; // series de la baraja + Infantil, Estrenos, Grandes, Cine español e Imprescindibles
@@ -39,10 +40,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WHO_RE = /^[a-z0-9]{8,24}$/;
 // El Reto del día cambia a medianoche de España, igual que en el móvil.
+// El formateador se crea una sola vez: crearlo es lo caro (unos 12 ms la primera vez) y antes se hacían tres por envío.
+let MADRID_FMT = null;
 function madridDay(offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 864e5);
   try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    MADRID_FMT ||= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    return MADRID_FMT.format(d);
   } catch {
     return new Date(d.getTime() + 3600e3).toISOString().slice(0, 10);
   }
@@ -100,6 +104,10 @@ async function route(request, env, ctx) {
     if (url.pathname === "/ranking" && (request.method === "GET" || request.method === "HEAD")) {
       return rankingPage(request, env, ctx, url, env.RANKING.get(env.RANKING.idFromName("global")), LOCAL.has(url.hostname));
     }
+    // Una página por película (src/pelicula.js): ficha, puesto, rivales y derbis
+    if (url.pathname.startsWith("/pelicula/") && (request.method === "GET" || request.method === "HEAD")) {
+      return peliPage(request, env, ctx, url, env.RANKING.get(env.RANKING.idFromName("global")), LOCAL.has(url.hostname));
+    }
     // Los recuentos de uso (src/uso.js), solo con la clave de Diego (aquí está su resumen, no la clave). Sin ella, como si
     // la página no existiera.
     if (url.pathname === "/uso" && request.method === "GET") {
@@ -126,6 +134,7 @@ async function route(request, env, ctx) {
       if (hit) return hit;
       const res = await stub.fetch("https://do/ranking");
       const out = new Response(res.body, res);
+      if (!res.ok) return out;   // un error no se guarda 15 s en el borde
       out.headers.set("cache-control", "public, max-age=15");
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
@@ -141,6 +150,17 @@ async function route(request, env, ctx) {
       const res = await stub.fetch("https://do/film?id=" + id);
       const out = new Response(res.body, res);
       if (res.ok) { out.headers.set("cache-control", "public, max-age=60"); ctx.waitUntil(cache.put(key, out.clone())); }
+      return out;
+    }
+    // Derbis: los pares de películas que más veces se han enfrentado (caché de 5 min en el borde)
+    if (request.method === "GET" && url.pathname === "/api/derbis") {
+      const cache = caches.default;
+      const key = new Request(url.origin + "/api/derbis", { method: "GET" }), local = LOCAL.has(url.hostname);   // en local, sin caché (pruebas)
+      const hit = local ? null : await cache.match(key);
+      if (hit) return hit;
+      const res = await stub.fetch("https://do/derbis");
+      const out = new Response(res.body, res);
+      if (res.ok && !local) { out.headers.set("cache-control", "public, max-age=300"); ctx.waitUntil(cache.put(key, out.clone())); }
       return out;
     }
     // Salas para votar cada uno con su móvil: /api/sala/ABCD/ws (WebSocket)
@@ -189,6 +209,7 @@ async function route(request, env, ctx) {
       if (hit) return hit;
       const res = await stub.fetch("https://do/pj");
       const out = new Response(res.body, res);
+      if (!res.ok) return out;   // un error no se guarda 15 s en el borde
       out.headers.set("cache-control", "public, max-age=15");
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
@@ -315,13 +336,19 @@ export class RankingStore extends DurableObject {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS torneos (id TEXT PRIMARY KEY, keyhash TEXT NOT NULL, at INTEGER, upd INTEGER,
         deck TEXT, size INTEGER, n INTEGER DEFAULT 0, champ TEXT, runner TEXT, done INTEGER DEFAULT 0);
-      CREATE INDEX IF NOT EXISTS torneos_done ON torneos(done, upd);
+      -- Índices pensados para gastar pocas filas por voto (cada índice que cambia es una fila escrita más): las últimas
+      -- campeonas, con un índice parcial que solo tiene los torneos terminados (antes cada voto movía torneos_done)
+      DROP INDEX IF EXISTS torneos_done;
+      CREATE INDEX IF NOT EXISTS torneos_hechos ON torneos(upd) WHERE done = 1;
       CREATE TABLE IF NOT EXISTS duelos (torneo TEXT NOT NULL, idx INTEGER NOT NULL, w TEXT NOT NULL, l TEXT NOT NULL,
         k REAL NOT NULL, PRIMARY KEY (torneo, idx));
       CREATE TABLE IF NOT EXISTS stats (id TEXT PRIMARY KEY, elo REAL, w INTEGER, l INTEGER, titles INTEGER, finals INTEGER);
       CREATE TABLE IF NOT EXISTS pairs (w TEXT NOT NULL, l TEXT NOT NULL, c INTEGER NOT NULL, PRIMARY KEY (w, l));
-      CREATE INDEX IF NOT EXISTS pairs_l ON pairs(l, c);
-      CREATE INDEX IF NOT EXISTS pairs_w ON pairs(w, c);
+      -- Pares: la clave (w, l) ya sirve para buscar por ganadora; para la perdedora basta un índice sin el recuento
+      -- (con «c» dentro, cada voto movía dos índices)
+      DROP INDEX IF EXISTS pairs_l;
+      DROP INDEX IF EXISTS pairs_w;
+      CREATE INDEX IF NOT EXISTS pairs_por_l ON pairs(l);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS reto (day TEXT NOT NULL, kind TEXT NOT NULL, val INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, val));
       CREATE TABLE IF NOT EXISTS reto_who (day TEXT NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, val INTEGER NOT NULL, PRIMARY KEY (day, kind, who));
@@ -343,8 +370,10 @@ export class RankingStore extends DurableObject {
     for (const r of this.sql.exec("SELECT id, elo, w, l, titles, finals FROM stats")) this.stats.set(r.id, { ...r });
     const m = {};
     for (const r of this.sql.exec("SELECT k, v FROM meta")) m[r.k] = r.v;
-    this.totals = { duels: +(m.duels || 0), done: +(m.done || 0), torneos: +(m.torneos || 0) };
-    this.updated = +(m.updated || 0);
+    // Los totales van en una sola fila («totales»); antes eran cuatro (duels, done, torneos, updated) y se escribían en cada voto
+    let t = null; try { t = m.totales ? JSON.parse(m.totales) : null; } catch {}
+    this.totals = t ? { duels: +t.duels || 0, done: +t.done || 0, torneos: +t.torneos || 0 } : { duels: +(m.duels || 0), done: +(m.done || 0), torneos: +(m.torneos || 0) };
+    this.updated = t ? +t.updated || 0 : +(m.updated || 0);
     this.snapDate = m.snapDate || "";
     this.snap = m.snap ? JSON.parse(m.snap) : [];
   }
@@ -359,10 +388,7 @@ export class RankingStore extends DurableObject {
       s.id, s.elo, s.w, s.l, s.titles, s.finals);
   }
   setMeta(k, v) { this.sql.exec("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v)); }
-  saveTotals() {
-    this.setMeta("duels", this.totals.duels); this.setMeta("done", this.totals.done);
-    this.setMeta("torneos", this.totals.torneos); this.setMeta("updated", this.updated);
-  }
+  saveTotals() { this.setMeta("totales", JSON.stringify({ ...this.totals, updated: this.updated })); }
   filmsArray(map) {
     const out = [];
     for (const s of map.values()) if (s.w + s.l > 0) out.push([s.id, Math.round(s.elo * 10) / 10, s.w, s.l, s.titles, s.finals]);
@@ -475,6 +501,7 @@ export class RankingStore extends DurableObject {
     if (url.pathname === "/uso") return this.getUso();
     if (url.pathname === "/ranking") return this.getRanking();
     if (url.pathname === "/film") return this.getFilm(url.searchParams.get("id"));
+    if (url.pathname === "/derbis") return json({ v: 1, derbis: this.topDerbis(40) });
     if (url.pathname === "/torneo") return this.postTorneo(request);
     if (url.pathname === "/reto" && request.method === "POST") return this.postReto(request);
     if (url.pathname === "/reto") return this.getReto(url.searchParams.get("day"));
@@ -502,9 +529,38 @@ export class RankingStore extends DurableObject {
   getFilm(id) {
     if (!isFilm(id)) return json({ error: "Película desconocida" }, 404);
     const s = this.stats.get(id) || null;
-    const nem = [...this.sql.exec("SELECT w AS id, c FROM pairs WHERE l = ? ORDER BY c DESC LIMIT 1", id)][0] || null;
-    const vic = [...this.sql.exec("SELECT l AS id, c FROM pairs WHERE w = ? ORDER BY c DESC LIMIT 1", id)][0] || null;
-    return json({ id, stats: s, nemesis: nem, victim: vic, pos: s ? this.eloPos(id) : -1 });
+    return json({ id, stats: s, ...this.filmPairs(id), pos: s ? this.eloPos(id) : -1 });
+  }
+  // Bestia negra (quien más veces le ha ganado), víctima favorita (a quien más ha ganado) y sus derbis (rivales con más
+  // duelos, sumando las dos direcciones: [rival, ganados, perdidos])
+  filmPairs(id) {
+    const won = [...this.sql.exec("SELECT l AS id, c FROM pairs WHERE w = ? AND c > 0", id)];
+    const lost = [...this.sql.exec("SELECT w AS id, c FROM pairs WHERE l = ? AND c > 0", id)];
+    const top = list => list.reduce((a, r) => (!a || r.c > a.c ? r : a), null);
+    const m = new Map();
+    for (const r of won) m.set(r.id, [r.id, r.c, 0]);
+    for (const r of lost) { const x = m.get(r.id) || [r.id, 0, 0]; x[2] = r.c; m.set(r.id, x); }
+    const derbis = [...m.values()].filter(x => x[1] + x[2] >= 2).sort((a, b) => (b[1] + b[2]) - (a[1] + a[2])).slice(0, 5);
+    const nem = top(lost), vic = top(won);
+    return { nemesis: nem ? { id: nem.id, c: nem.c } : null, victim: vic ? { id: vic.id, c: vic.c } : null, derbis };
+  }
+  /* Derbis de toda la web. Se calculan una vez por arranque (una lectura de la tabla de pares) y después se mantienen
+     en memoria con cada voto, sin escribir nada más. [a, b, victorias de a, victorias de b], con a < b */
+  derbiMap() {
+    if (this.derbi) return this.derbi;
+    this.derbi = new Map();
+    for (const r of this.sql.exec("SELECT w, l, c FROM pairs WHERE c > 0")) this.derbiAdd(r.w, r.l, r.c);
+    return this.derbi;
+  }
+  derbiAdd(w, l, n) {
+    if (!this.derbi) return;
+    const [a, b] = w < l ? [w, l] : [l, w], k = a + "|" + b;
+    const x = this.derbi.get(k) || [a, b, 0, 0];
+    x[w === a ? 2 : 3] += n;
+    if (x[2] + x[3] > 0) this.derbi.set(k, x); else this.derbi.delete(k);
+  }
+  topDerbis(n) {
+    return [...this.derbiMap().values()].filter(x => x[2] + x[3] >= 3).sort((p, q) => (q[2] + q[3]) - (p[2] + p[3]) || Math.min(q[2], q[3]) - Math.min(p[2], p[3])).slice(0, n);
   }
 
   retoData(day) {
@@ -686,6 +742,7 @@ export class RankingStore extends DurableObject {
       const W = this.s(d.w), L = this.s(d.l);
       W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
       this.sql.exec("UPDATE pairs SET c = c - 1 WHERE w = ? AND l = ?", d.w, d.l);
+      this.derbiAdd(d.w, d.l, -1);
       this.sql.exec("DELETE FROM duelos WHERE torneo = ? AND idx = ?", id, d.idx);
       this.totals.duels--;
     }
@@ -698,6 +755,7 @@ export class RankingStore extends DurableObject {
       W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
       this.sql.exec("INSERT INTO duelos (torneo, idx, w, l, k) VALUES (?,?,?,?,?)", id, i, w, l, k);
       this.sql.exec("INSERT INTO pairs (w, l, c) VALUES (?,?,1) ON CONFLICT(w, l) DO UPDATE SET c = c + 1", w, l);
+      this.derbiAdd(w, l, 1);
       this.totals.duels++;
     }
     // 3) ¿Torneo terminado?
@@ -1090,7 +1148,7 @@ export class Sala extends DurableObject {
         return;
       }
       if (m.t === "gres" && typeof m.pid === "string") {
-        this.sendTo(a => a.role === "player" && a.pid === m.pid, { t: "gres", r: m.r === "casi" ? "casi" : "no", g: cleanGuess(m.g) });
+        this.sendTo(a => a.role === "player" && a.pid === m.pid, { t: "gres", r: m.r === "casi" || m.r === "espera" ? m.r : "no", g: cleanGuess(m.g) });
         return;
       }
       if (m.t === "cr" && m.cr && typeof m.cr === "object") {

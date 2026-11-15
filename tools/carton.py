@@ -11,7 +11,7 @@ todo sale de ruido y trazos al azar, siempre con la misma semilla, así que el r
                   y manchas, con transparencia. Mide lo mismo que la cinta (300 × 495) a 400 × 660. Cada cinta coge uno
                   según su id y, a veces, volteado: así no hay dos iguales en una balda.
 
-Uso: python3 tools/carton.py   (necesita Pillow y numpy). Después, sube el número de CACHE en public/sw.js.
+Uso: python3 tools/carton.py   (necesita Pillow y numpy). Las texturas no van en CORE: el service worker las renueva solo.
 """
 import math, os, random
 import numpy as np

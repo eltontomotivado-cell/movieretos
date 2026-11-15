@@ -1142,8 +1142,9 @@ const RETIRADAS = [
   "ve115" // Star Wars I: La amenaza fantasma (1999)
 ];
 
-// Películas muy populares que no están en las series Azul y Rosa. Junto con esas dos series forman el «núcleo»:
-// el 60 % de las películas de cada batalla, del Reto del día y de los mazos de Cartelera y Creativo salen de aquí.
+// Películas muy populares que no están en las series Azul y Rosa. Junto con esas dos series forman el «núcleo» de
+// populares: en cada sorteo (batallas, Reto del día, mazos de Cartelera y Creativo) una popular sale el triple que
+// una que no lo es (CORE_PESO en app.js). Las elige Diego.
 const NUCLEO_EXTRA = [
   "gr009", // El Señor de los Anillos: La comunidad del anillo (2001)
   "am080", // El Señor de los Anillos: Las dos torres (2002)

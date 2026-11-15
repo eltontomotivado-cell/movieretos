@@ -8,15 +8,18 @@
 // estáticos (peliculas.js y fichas.json, leídos una vez por arranque). En el borde se guarda 1 hora: los buscadores y las
 // visitas no gastan consultas a la base de datos.
 
-const MIN_DUELOS = 3;   // con menos, una película todavía no sale en la lista (un 1–0 no dice nada)
+export const MIN_DUELOS = 3;   // con menos, una película todavía no sale en la lista (un 1–0 no dice nada)
 const TOP = 50, TOP_FAM = 10, DATO_HASTA = 10;
 const ADJ_K = 10;       // el mismo de app.js: el Elo se encoge hacia 1500 con pocos duelos
-const HORA = 3600;
+export const HORA = 3600;
 
-const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+/* La dirección de la página de cada película: /pelicula/az030-titanic. La misma regla en tools/sitemap.js y en app.js. */
+export const slug = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/g, "");
+export const peliPath = (id, t) => "/pelicula/" + id + (slug(t) ? "-" + slug(t) : "");
+export const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const pad3 = n => String(n).padStart(3, "0");
-const adjElo = s => { const n = s.w + s.l; return 1500 + (s.elo - 1500) * n / (n + ADJ_K); };
+export const adjElo = s => { const n = s.w + s.l; return 1500 + (s.elo - 1500) * n / (n + ADJ_K); };
 
 /* Lee PELICULAS y RETIRADAS de peliculas.js (son listas con forma de JSON; aquí no se puede ejecutar código) */
 export function parseFilms(src) {
@@ -25,11 +28,16 @@ export function parseFilms(src) {
   try {
     for (const r of JSON.parse(block("PELICULAS"))) {
       if (!Array.isArray(r) || typeof r[2] !== "string") continue;
-      by.set(r[0] + pad3(r[1]), { t: r[2], y: +r[3] || 0, d: String(r[4] || ""), fam: /(^|\+)fam(\+|$)/.test(String(r[6] || "")) });
+      by.set(r[0] + pad3(r[1]), { t: r[2], y: +r[3] || 0, d: String(r[4] || ""), o: +r[5] || 0, g: String(r[6] || "").split("+").filter(Boolean), fam: /(^|\+)fam(\+|$)/.test(String(r[6] || "")) });
     }
   } catch (e) {}
   for (const m of block("RETIRADAS").matchAll(/"([a-z]{2}\d{3})"/g)) retired.add(m[1]);
-  return { by, retired };
+  // Recomendadas ({id: frase}, con comentarios: se leen con una expresión) y descubrimientos (lista de ids)
+  const rec = new Map(), desc = new Set();
+  const a = src.indexOf("const RECOMENDADAS = {"), z = a < 0 ? -1 : src.indexOf("\n};", a);
+  if (a >= 0 && z > a) for (const m of src.slice(a, z).matchAll(/"([a-z]{2}\d{3})":\s*"((?:[^"\\]|\\.)*)"/g)) rec.set(m[1], m[2].replace(/\\"/g, '"'));
+  for (const m of block("DESCUBRIMIENTOS").matchAll(/"([a-z]{2}\d{3})"/g)) desc.add(m[1]);
+  return { by, retired, rec, desc };
 }
 
 /* De los datos del ranking (los de /api/ranking) a lo que enseña la página */
@@ -69,9 +77,9 @@ export function fecha(ms) {
   const d = new Date(ms + (verano ? 2 : 1) * 36e5);
   return `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}, a las ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
-const duelos = n => n === 1 ? "1 duelo" : num(n) + " duelos";
+export const duelos = n => n === 1 ? "1 duelo" : num(n) + " duelos";
 
-const CSS = `
+export const CSS = `
 :root{color-scheme:dark;--sala:#1a1324;--sala-2:#251d30;--sala-3:#322b3f;--linea:#453c52;--texto:#e8e2d7;--texto-2:#bdb7ca;--texto-3:#a19bab;--neon:#ff7a45;--neon-btn:#f26a2e;--tinta:#1b0f08;--osd:#a9e4c4;--oro:#f4b41a}
 *,*::before,*::after{box-sizing:border-box}
 html{background:var(--sala);-webkit-text-size-adjust:100%}
@@ -121,6 +129,8 @@ footer nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:10px}
 footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--texto-2);font-weight:600;text-underline-offset:3px}
 footer p{margin:0 0 8px;max-width:64ch}
 a:focus-visible{outline:3px solid var(--texto);outline-offset:3px;border-radius:6px}
+h3 a.fl{text-decoration:none}
+h3 a.fl:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 @media (min-width:700px){
   .wrap{padding-inline:24px}
   .f{grid-template-columns:4.4rem minmax(0,1fr);column-gap:18px;padding:20px 0}
@@ -130,10 +140,10 @@ a:focus-visible{outline:3px solid var(--texto);outline-offset:3px;border-radius:
 }
 `;
 
-const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+export const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
 
 function filmHTML(f) {
-  return `<li class="f"><span class="n" aria-hidden="true">${f.pos}</span><div><h3>${esc(f.t)}</h3>
+  return `<li class="f"><span class="n" aria-hidden="true">${f.pos}</span><div><h3><a class="fl" href="${peliPath(f.id, f.t)}">${esc(f.t)}</a></h3>
 <p class="m">${f.y ? f.y + " · " : ""}${esc(f.d)}</p>
 <p class="s"><span class="bar" aria-hidden="true"><i style="width:${f.pct}%"></i></span><span><b>${f.pct} %</b> de duelos ganados · ${f.w} de ${f.n}</span></p>${f.desc ? `
 <p class="d">${esc(f.desc)}</p>` : ""}${f.dato ? `
@@ -230,7 +240,7 @@ ${m.champs.length ? `<section aria-labelledby="camp">
 
 /* Películas y fichas, leídas de los archivos estáticos una vez por arranque del Worker */
 let DATA = null;
-async function loadData(env, origin) {
+export async function loadData(env, origin) {
   if (DATA) return DATA;
   const get = p => env.ASSETS.fetch(new Request(origin + p, { method: "GET" })).then(r => (r.ok ? r.text() : "")).catch(() => "");
   const [src, fichas] = await Promise.all([get("/peliculas.js"), get("/fichas.json")]);

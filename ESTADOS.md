@@ -61,6 +61,8 @@ En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del m
 | `compat` | ¿Sois compatibles? | cualquiera |
 | `videoclub` | El videoclub: la clasificación en directo, recomendadas, descubrimientos y géneros | cualquiera |
 | `historias` | ¿Te gustan las historias? Libros y audiolibros que recomienda Diego | cualquiera |
+| `rebobinar` | Rebobinar: tu año en movieRetos | cualquiera |
+| `pjalbum` | Álbum de cromos de Personajes | cualquiera |
 
 ## capa
 

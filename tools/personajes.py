@@ -2,7 +2,7 @@
 """Personajes (beta): del Excel de Diego a la web.
 
 Uso:
-  python3 tools/personajes.py MovieRetos_personajes_categorizados.xlsx [--dibujos "D:/MOVIERETOS/02 PERSONAJES/DIBUJOS"]
+  python3 tools/personajes.py MovieRetos_personajes_categorizados.xlsx [--dibujos "D:/MOVIERETOS/02 PERSONAJES/DIBUJOS"] [--forzar]
 
 - Lee la hoja «Personajes» del Excel (la lista maestra) y escribe public/personajes.js.
 - Con --dibujos, convierte cada PNG de esa carpeta que empiece por su ID (pa122_maximo.png)
@@ -12,7 +12,10 @@ Uso:
 - Los retratos de RETENIDOS (revisados y pendientes de rehacer) no se publican aunque estén en DIBUJOS.
 - Conserva el bloque de quién interpreta a cada personaje (PJ_ACTORES, al final de personajes.js, entre
   /* ACTORES-INICIO */ y /* ACTORES-FIN */): no está en el Excel, se edita a mano en personajes.js.
-Después: sube CACHE en public/sw.js.
+- Antes de escribir, compara con el personajes.js publicado: si desaparece algún id o cambian el nombre, la película
+  o el año de alguno, lo enseña y no escribe nada (--forzar para aceptarlo). Así no se pierden las altas y las
+  correcciones hechas a mano en personajes.js que aún no están en el Excel.
+personajes.js, pjnotas.js y los retratos no van en el paquete del modo sin conexión (CORE): no hace falta subir CACHE.
 """
 import hashlib, json, os, re, sys
 
@@ -56,6 +59,7 @@ SIN_MBC = {
     "ph042": "Danny Zuko es alumno de instituto",
     "ph043": "Sandy es alumna de instituto",
     "pa146": "Katniss tiene 16 años",
+    "pt111": "la niña Medeiros de [REC] es una niña poseída",
 }
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
@@ -87,7 +91,7 @@ def retrato(pid):
 
 
 def convert_images(folder):
-    from PIL import Image
+    from PIL import Image, ImageOps
     os.makedirs(OUT_IMG, exist_ok=True)
     n = 0
     for dirpath, dirnames, files in os.walk(folder):
@@ -100,14 +104,32 @@ def convert_images(folder):
                 print(f"  {pid}: retenido ({RETENIDOS[pid]}), no se publica")
                 continue
             im = Image.open(os.path.join(dirpath, f)).convert("RGB")
-            w, h = im.size
-            t = round(w * 4 / 3)
-            if h > t:
-                im = im.crop((0, 0, w, t))
-            im = im.resize((480, 640), Image.LANCZOS)
+            # A 3:4 sin deformar: si sobra alto, se recorta por abajo; si sobra ancho, por los lados
+            im = ImageOps.fit(im, (480, 640), Image.LANCZOS, centering=(0.5, 0))
             im.save(os.path.join(OUT_IMG, pid + ".webp"), "WEBP", quality=80, method=6)
             n += 1
     print(f"{n} dibujos convertidos a {OUT_IMG}")
+
+
+def cambios_seguros(out, forzar):
+    """Compara con el personajes.js actual: ids que desaparecen y nombre, película o año que cambian."""
+    if not os.path.exists(OUT_JS):
+        return True
+    prev = {}
+    for line in open(OUT_JS, encoding="utf-8"):
+        if line.startswith('["p'):
+            r = json.loads(line.rstrip().rstrip(","))
+            prev[r[0]] = r
+    nuevo = {r[0]: r for r in out}
+    fuera = sorted(set(prev) - set(nuevo))
+    cambian = [(pid, prev[pid][1:5], nuevo[pid][1:5]) for pid in sorted(set(prev) & set(nuevo)) if prev[pid][1:5] != nuevo[pid][1:5]]
+    if not fuera and not cambian:
+        return True
+    for pid in fuera:
+        print(f"  ✗ {pid} ({prev[pid][1]}) está en personajes.js y no en el Excel")
+    for pid, a, b in cambian:
+        print(f"  ✗ {pid}: {a} → {b}")
+    return forzar
 
 
 def main():
@@ -147,6 +169,8 @@ def main():
                     SEXO.get(str(g("Sexo") or ""), ""), 1 if str(g("Sale en Matar, besar o casar") or "") == "Sí" and pid not in SIN_MBC else 0,
                     img, 1 if str(g("Arranque") or "") == "Sí" else 0, NOTO.get(str(g("Notoriedad") or ""), 2)])
     out.sort(key=lambda x: x[0])
+    if not cambios_seguros(out, "--forzar" in args):
+        sys.exit("No se ha escrito nada. Pasa esas altas y correcciones al Excel, o repite con --forzar si de verdad sobran.")
     # El bloque de actores se escribe a mano en personajes.js: se copia tal cual
     actores = ACTORES_VACIO
     if os.path.exists(OUT_JS):

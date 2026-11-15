@@ -52,7 +52,7 @@ for (let i = 0; i < args.length; i += 2) {
     if (!Number.isInteger(n) || n < 1 || n > 128 || nums.has(n)) bad("número de carta no válido o ya usado en la colección");
     nums.add(n);
     if (typeof t !== "string" || !t.trim() || t !== t.trim()) bad("título vacío o con espacios sobrantes");
-    if (!Number.isInteger(y) || y < 1900 || y > 2026) bad("año no válido");
+    if (!Number.isInteger(y) || y < 1900 || y > new Date().getFullYear() + 1) bad("año no válido");
     if (typeof d !== "string" || !d.trim()) bad("sin dirección");
     if (!Number.isInteger(o) || o < 0 || o > 14) bad("número de Óscar no válido");
     const tags = typeof g === "string" ? g.split("+") : [];
@@ -85,3 +85,10 @@ const retired = (src.match(/\n\/\/ Películas retiradas[\s\S]*$/) || [""])[0];
 fs.writeFileSync(PEL, header + "const PELICULAS = [\n" + rows.map(r => JSON.stringify(r)).join(",\n") + "\n];\n" + retired);
 fs.writeFileSync(FIC, JSON.stringify(fichas));
 console.log(`Añadidas ${added} películas. Total: ${rows.length} cartas, ${Object.keys(fichas).length} fichas.`);
+// Cada película necesita su paleta de cinta VHS; si no, sale con colores inventados a partir del id
+try {
+  const pal = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "cintas-vhs/paletas.json"), "utf8")).peliculas || {};
+  const sin = rows.map(r => r[0] + String(r[1]).padStart(3, "0")).filter(id => !pal[id]);
+  if (sin.length) console.log(`⚠ Sin paleta de cinta VHS (${sin.length}): ${sin.join(", ")}. Ponla en cintas-vhs/paletas.json (o:"e" si es estimada) y ejecuta node tools/paletas.js.`);
+} catch (e) { console.log("⚠ No se ha podido leer cintas-vhs/paletas.json: " + e.message); }
+console.log("Después: node tools/reto.js, pregunta a Diego si alguna es popular (NUCLEO_EXTRA) y sube CACHE en public/sw.js.");

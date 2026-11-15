@@ -10,14 +10,15 @@
   let data = [], regs = [];
   const add = (k, v) => lines.push(k + ": " + v);
 
-  // ¿Responde el servidor? Cualquier respuesta vale (aunque sea un error del servidor): lo que importa es que llega
+  // ¿Responde bien el servidor? Si responde con un error (5xx, o 429 con el cupo gratuito agotado), tampoco se borra nada:
+  // la portada pasa por el servidor y, sin la copia, el móvil no la podría abrir hasta que vuelva
   async function serverOk(){
     try{
       const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
       const t = ac ? setTimeout(() => ac.abort(), 6000) : 0;
-      await fetch("/api/ranking?r=" + Date.now(), { cache: "no-store", signal: ac ? ac.signal : undefined });
+      const res = await fetch("/api/ranking?r=" + Date.now(), { cache: "no-store", signal: ac ? ac.signal : undefined });
       clearTimeout(t);
-      return true;
+      return res.ok ? true : res.status;
     }catch(e){ return false; }
   }
 
@@ -83,13 +84,14 @@
 
   async function run(){
     await diagnose();
-    const ok = await serverOk();
-    add("Servidor de movieRetos", ok ? "responde" : "no responde");
+    const r = await serverOk(), ok = r === true;
+    add("Servidor de movieRetos", ok ? "responde" : r ? "responde con un error (" + r + ")" : "no responde");
     if(ok){
       mark("p0", "ok", "Conexión con movieRetos: bien");
       await wipe();
     }else{
-      mark("p0", "ko", "No llegamos al servidor de movieRetos");
+      mark("p0", "ko", r ? "El servidor de movieRetos responde con un error" : "No llegamos al servidor de movieRetos");
+      if(r){ $("futbol").hidden = true; $("saturado").hidden = false; }
       mark("p2", "skip", "No se toca el modo sin conexión");
       mark("p3", "skip", "No se borra la copia: te deja jugar mientras tanto");
       $("bloqueo").hidden = false;

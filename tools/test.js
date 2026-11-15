@@ -42,7 +42,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + "/"); await wait(900);
     ok(await p.$(".btn.quick"), "no sale «Partida rápida»");
     ok(await p.$(".tile.pjs"), "no sale la tarjeta Personajes");
-    ok((await p.$$(".mine .mrow")).length === 3, "no salen los tres usos de «Tu videoclub»");
+    ok(await p.$(".mine .mrow.v") && await p.$(".mine .mrow.c") && await p.$(".mine .mrow.n"), "no salen los tres usos de «Tu videoclub»");
     ok(await p.$(".sharebar"), "no sale la barra de compartir");
     const d = await mk("ordenador", { viewport: { width: 1366, height: 768 } });
     await d.goto(BASE + "/"); await wait(900);
@@ -459,6 +459,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const pick = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick) { await pick.click(); await wait(950); }
     }
     ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp", "la batalla no llega al campeón");
+    // Álbum de cromos: el campeón (con retrato) se pega y la pantalla lo dice
+    ok(await p.$(".alb-aviso"), "el campeón no se pega en el álbum de cromos");
+    // (la partida guardada se borra al llegar al campeón: los cromos se cuentan en el álbum)
+    ok(await p.evaluate(() => { const n = Object.keys(JSON.parse(localStorage.getItem("mr.album") || "{}")).length; return n >= 1 && n <= 2; }), "el álbum no guarda el campeón (y, si tiene retrato, el finalista)");
+    // Deshacer el último duelo despega los cromos de esta batalla
+    await p.click('[data-act="pj-undo"]'); await wait(500);
+    ok(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("mr.album") || "{}")).length === 0), "deshacer el último duelo no despega los cromos");
+    const pick2 = await p.$('[data-act="pj-pick"][data-side="0"]'); if (pick2) { await pick2.click(); await wait(950); }
+    ok((await p.evaluate(() => document.body.dataset.view)) === "pjchamp" && await p.$(".alb-aviso"), "después de deshacer, la batalla no vuelve al campeón con sus cromos");
     ok(actor, "las cartas del duelo no dicen quién interpreta al personaje («Con …»)");
     // Cada retrato se pide con su versión: si se cambia o se retira uno, el móvil no sigue enseñando el de antes
     ok(await p.$$eval("img.pjc-img", e => e.every(x => /\/pj\/p[a-z]\d{3}\.webp\?v=[0-9a-f]{6}$/.test(x.getAttribute("src")))), "los retratos se piden sin su versión (?v=…)");
@@ -607,6 +616,66 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Es una Batalla de verdad: lleva su fondo y los siete duelos cuentan en la clasificación de este móvil
     ok(await p.evaluate(() => document.documentElement.dataset.mode) === "bt", "«esta noche» no lleva el fondo de la Batalla");
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem("mr.torneos")).some(d => d.duels.length === 7 && d.done)), "los siete duelos no cuentan en la clasificación de este móvil");
+  });
+
+  await step("Para enganchar: derbis, la página de cada película, Rebobinar, el álbum de cromos y el recargo", async () => {
+    const p = await mk("enganchar");
+    await p.goto(BASE + "/"); await wait(500);
+    // Derbis: el mismo par en tres batallas sale en /api/derbis, en la pestaña del videoclub y en la ficha
+    for (let t = 0; t < 3; t++) {
+      const st = await p.evaluate(async t => (await fetch("/api/torneo", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "tderbi" + t + Date.now().toString(36), key: "clave-de-prueba-derbi-" + t, at: Date.now(), deck: "all", size: 8, duels: ["az010>az011"] }) })).status, t);
+      ok(st === 200, "no se puede votar para el derbi: " + st);
+    }
+    const d = await (await fetch(BASE + "/api/derbis")).json();
+    ok(Array.isArray(d.derbis) && d.derbis.some(x => x[0] === "az010" && x[1] === "az011" && x[2] >= 3), "el derbi no sale en /api/derbis");
+    await p.goto(BASE + "/?videoclub"); await wait(600);
+    await p.click('[data-act="vc-tab"][data-v="derbis"]');
+    await p.waitForSelector(".dv", { timeout: 6000 });
+    ok(await p.$('.dv [data-id="az010"]') && await p.$('.dv [data-id="az011"]'), "el derbi no sale en la pestaña «Derbis» del videoclub");
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "los derbis se salen de ancho en el móvil");
+    // La página de la película: dirección con su título, sin scripts, con sus rivales y la vuelta al juego
+    const r0 = await fetch(BASE + "/pelicula/az010", { redirect: "manual" }), loc = r0.headers.get("location") || "";
+    ok(r0.status === 301 && /\/pelicula\/az010-[a-z0-9-]+$/.test(loc), "/pelicula/az010 no lleva a la dirección con su título");
+    const r1 = await fetch(new URL(loc, BASE).href), html = await r1.text();
+    ok(r1.status === 200 && /<h1>/.test(html) && html.includes(`<link rel="canonical" href="`) && html.includes("/?peli=az010"), "la página de la película no sale entera");
+    ok(!/<script(?![^>]*application\/ld\+json)/.test(html), "la página de la película lleva scripts");
+    const ld = JSON.parse((html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1] || "{}");
+    ok(ld["@type"] === "Movie" && ld.name, "los datos estructurados de la película no se leen");
+    ok(/Su víctima favorita|Sus rivales/.test(html), "la página no enseña sus rivales");
+    ok(r1.headers.get("content-security-policy"), "la página de la película sale sin las cabeceras de seguridad");
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public/peliculas.js"), "utf8");
+    const retirada = (src.slice(src.indexOf("const RETIRADAS")).match(/"([a-z]{2}\d{3})"/) || [])[1];
+    ok(retirada && (await fetch(BASE + "/pelicula/" + retirada, { redirect: "manual" })).status === 404, "una película retirada tiene página");
+    ok((await (await fetch(BASE + "/sitemap.xml")).text()).includes(new URL(loc, BASE).pathname), "la página de la película no está en el mapa del sitio");
+    await p.goto(new URL(loc, BASE).href); await wait(400);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "la página de la película se sale de ancho en el móvil");
+    await p.goto(BASE + "/?peli=az010");
+    await p.waitForSelector("#layer .film-share", { timeout: 6000 });
+    // Rebobinar, con una batalla de este año: la película del año y la imagen para compartir
+    await p.evaluate(() => localStorage.setItem("mr.torneos", JSON.stringify([{ id: "tlocalrebobina", v: 1, at: Date.now(), upd: Date.now(), deck: "all", size: 8,
+      duels: ["az010>az011", "az012>az013", "az014>az015", "az016>az017", "az010>az012", "az014>az016", "az010>az014"], champ: "az010", done: true }])));
+    await p.goto(BASE + "/?rebobinar"); await p.waitForSelector(".rb-c", { timeout: 6000 });
+    ok((await text(p, ".rb-c.oro")).includes("La elegiste 3 veces"), "Rebobinar no dice cuál es la película del año");
+    await p.click('[data-act="rb-img"]');
+    await p.waitForSelector('#layer img[src^="data:image/png"]', { timeout: 8000 });
+    ok(await p.$eval('#layer img[src^="data:image/png"]', i => i.naturalWidth === 1080 && i.naturalHeight === 1920), "la imagen de Rebobinar no es de 1080 × 1920");
+    // Recargo por retraso: anteayer y el día antes sí, ayer no (y hoy todavía no)
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+    const ago = n => new Date(Date.parse(today + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
+    await p.evaluate(h => { localStorage.setItem("mr.retohist", JSON.stringify(h)); localStorage.setItem("mr.vistas", JSON.stringify({ az010: "v", az011: "p" })); localStorage.setItem("mr.reto", "null"); },
+      { [ago(2)]: { n: 1, p: 5, w: 1, l: 2 }, [ago(3)]: { n: 1, p: 4, w: 1, l: 1 } });
+    await p.goto(BASE + "/"); await wait(800);
+    ok(await p.$(".reto-card .recargo") && /Recargo por retraso/.test(await text(p, ".reto-card")), "no sale el recargo por retraso en la tarjeta del Reto");
+    await p.goto(BASE + "/?vistas"); await wait(600);
+    ok(await p.$(".carne .carne-sello"), "el carné no lleva el sello de devolución tardía");
+    // El álbum: un cromo pegado (Máximo), su hueco lleno y los demás vacíos
+    await p.evaluate(() => localStorage.setItem("mr.album", JSON.stringify({ pa122: ["2026-11-15", 2] })));
+    await p.goto(BASE + "/?personajes"); await p.waitForSelector(".alb-entra", { timeout: 8000 });
+    ok((await text(p, ".alb-entra")).includes("Llevas 1"), "la portada de Personajes no dice cuántos cromos llevas");
+    await p.click(".alb-entra"); await p.waitForSelector(".alb-grid", { timeout: 6000 });
+    ok((await p.$$(".alb-s.on")).length === 1 && (await p.$$(".alb-s:not(.on)")).length > 10, "el álbum no enseña el cromo pegado y los huecos");
+    ok((await text(p, ".alb-s.on")).includes("×2"), "el álbum no cuenta los repetidos");
   });
 
   await browser.close();

@@ -899,7 +899,7 @@ const PERSONAJES = [
 ["pt108","Un Krite","Critter","Critters",1986,"m","x",1,0,0,1],
 ["pt109","Victor Crowley","","Hatchet",2006,"m","h",1,0,0,1],
 ["pt110","El Hombre Pálido","","El laberinto del fauno",2006,"m","x",1,0,0,3],
-["pt111","Tristana Medeiros","","[REC]",2007,"m","m",1,0,0,1],
+["pt111","Tristana Medeiros","","[REC]",2007,"m","m",0,0,0,1],
 ["pt112","Tomás","","El orfanato",2007,"m","h",0,0,0,1],
 ["pt113","El Extraño","","El extraño (The Wailing)",2016,"m","h",1,0,0,1],
 ["pt114","Santi","","El espinazo del diablo",2001,"m","h",0,0,0,1],
