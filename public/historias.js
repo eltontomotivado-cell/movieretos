@@ -26,10 +26,11 @@ const HISTORIAS = [
 
 /* Audible y Kindle Unlimited, con el programa de afiliados de Amazon (decisión de Diego, 23 nov 2026: «quiero ser sincero
    con los jugadores, no quiero anuncios; los afiliados son para seguir manteniendo la web gratis y poder seguir haciendo
-   juegos»). Mientras «tag» esté vacío no sale ningún enlace.
+   juegos»). Mientras «tag» esté vacío no sale ningún enlace. Con «tag», la sección sale en el inicio aunque todavía no
+   haya libros.
      tag    el identificador de afiliado de Diego, tal cual sale en Associates Central (acaba en «-21»)
      logos  (opcional) los logos oficiales que da Amazon a sus afiliados, sin tocarlos, guardados en public/marcas
             (por ejemplo "audible.png"). Sin logo sale el nombre escrito.
    Los enlaces los monta la web con el formato que da Amazon (Kindle: /kindle-dbs/hz/signup; Audible: /hz/audible/mlp/…
    con su actionCode). No se cambian sus parámetros ni pasan por otra dirección. */
-const AMAZON = {tag:"", logos:{audible:"", kindle:""}};
+const AMAZON = {tag:"dpmanyo-21", logos:{audible:"", kindle:""}};

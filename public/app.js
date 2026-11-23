@@ -5041,16 +5041,18 @@ VIEWS.historias = {
       <p class="lead">Libros y audiolibros que me han atrapado, para que las buenas historias no se pierdan.${AMZ ? "" : " No hay enlaces de compra: es solo para quien le apetezca leer."}</p>
       <p class="hist-firma">— Diego</p>
       ${subs}
-      ${lista ? `<ul class="hist-lista">${lista}</ul>` : `<p class="empty">Pronto, los primeros.</p>`}
+      ${lista ? `<ul class="hist-lista">${lista}</ul>` : `<p class="empty">Pronto, los primeros libros que me han atrapado.</p>`}
       <p class="hint">Si no quieres suscribirte, pregunta en tu biblioteca: con eBiblio se pueden pedir prestados libros y audiolibros gratis, también en el móvil.</p>
       ${AMZ ? `<p class="hint amz-frase">${AMZ_FRASE} <a href="/legal#afiliacion">Cómo funcionan estos enlaces</a></p>` : ""}
     </section>`;
   }
 };
 function historiasHTML(){
-  if(!HIST.length) return "";
+  // Sin libros, solo si hay Audible y Kindle (AMAZON.tag): entonces lo dice así, sin prometer libros que aún no hay
+  if(!HIST.length && !AMZ) return "";
+  const sub = HIST.length ? `Libros y audiolibros que me han atrapado${AMZ ? ". Con prueba gratis en Audible y Kindle" : ""}` : "Audiolibros y libros con prueba gratis en Audible y Kindle";
   return `<button class="hist-card" data-act="go" data-to="historias"><span class="hist-ico" aria-hidden="true">${I.book}</span>
-    <span class="multi-txt"><b>¿Te gustan las historias?</b><span>Libros y audiolibros que me han atrapado${AMZ ? ". Con prueba gratis en Audible y Kindle" : ""}</span></span>${I.chev}</button>`;
+    <span class="multi-txt"><b>¿Te gustan las historias?</b><span>${sub}</span></span>${I.chev}</button>`;
 }
 /* ================= Álbum de cromos de Personajes (noviembre de 2026) ================= */
 /* El campeón y el finalista de cada batalla de personajes se pegan en el álbum (mr.album: {id: [día de la primera vez,
@@ -5588,7 +5590,7 @@ function start(){
   else if(qs.has("compat")){ S.view = "compat"; history.replaceState(null, "", "/"); }
   else if(qs.has("vistas")){ S.view = "vistas"; history.replaceState(null, "", "/"); }
   else if(qs.has("videoclub")){ S.view = "videoclub"; cuenta("videoclub"); history.replaceState(null, "", "/"); }
-  else if(qs.has("historias") && HIST.length){ S.view = "historias"; cuenta("historias"); history.replaceState(null, "", "/"); }
+  else if(qs.has("historias") && (HIST.length || AMZ)){ S.view = "historias"; cuenta("historias"); history.replaceState(null, "", "/"); }
   else if(qs.has("rebobinar")){ S.view = "rebobinar"; history.replaceState(null, "", "/"); }
   else if(qs.has("peli")){ const id = qs.get("peli"); if(BY_ID[id] && !RETIRED.has(id)) S.abrePeli = id; history.replaceState(null, "", "/"); }   // desde /pelicula/…
   else if(location.hash === "#ranking") S.view = "ranking";

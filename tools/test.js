@@ -318,7 +318,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await step("¿Te gustan las historias?: sale solo si hay libros, con su portada real (gastada si es antiguo), sin enlaces, y «Si te gustó…» abre la película", async () => {
     const p = await mk("historias");
     await p.goto(BASE + "/"); await wait(600);
-    const hay = await p.evaluate(() => typeof HISTORIAS !== "undefined" && HISTORIAS.length);
+    const hay = await p.evaluate(() => typeof HISTORIAS !== "undefined" && (HISTORIAS.length || (typeof AMAZON !== "undefined" && AMAZON.tag)));
     ok(!!(await p.$(".hist-card")) === !!hay, "la tarjeta de los libros sale (o no sale) sin corresponder a la lista");
     // Con dos libros de prueba: uno antiguo con portada real (gastada) y uno nuevo sin portada (inventada y limpia)
     await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
