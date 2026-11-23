@@ -389,6 +389,28 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(conTag[0][0] === "https://www.amazon.es/hz/audible/mlp/mfpdp/B08K8MSQH2?actionCode=AMSTM1450129210001&tag=pruebas-21" && conTag[1][0] === "https://www.amazon.es/dp/B0TESTKD12?tag=pruebas-21" && conTag[2][0] === "https://www.amazon.es/dp/8491050205?tag=pruebas-21" && conTag.every(l => l[1] === "nofollow sponsored noopener"), "con el enlace elegido, los del libro no llevan el identificador y rel=\"nofollow sponsored\"");
   });
 
+  await step("Buscador: con erratas, por director, libros de la estantería, nunca las retiradas, y «Pídenosla» si no está", async () => {
+    const p = await mk("buscador");
+    await p.goto(BASE + "/"); await wait(700);
+    await p.click('.topbar [data-act="buscar"]'); await p.waitForSelector("#busca-q", { timeout: 4000 });
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.id === "busca-q"), "el buscador no se abre con el cursor en la caja");
+    const busca = async q => { await p.fill("#busca-q", q); await wait(150); return p.$$eval("#busca-res .busca-fila", e => e.map(x => x.dataset.id || "libro:" + x.dataset.i)); };
+    ok((await busca("titnic"))[0] === "az030", "«titnic» no encuentra Titanic");
+    const carretera = await busca("carretera");
+    ok(carretera.includes("ve016") && carretera.includes("ve036") && carretera.some(x => x.startsWith("libro:")), "«carretera» no saca las dos películas y el libro");
+    const ret = await p.evaluate(() => { const id = RETIRADAS[0]; const f = PELICULAS.find(x => x[0] + String(x[1]).padStart(3, "0") === id); return { id, t: f[2] }; });
+    ok(!(await busca(ret.t)).includes(ret.id), "el buscador enseña una película retirada");
+    ok(!(await busca("moby")).includes("ro042") && (await p.$('#busca-res .busca-fila[data-act="libros"]')), "«moby» no saca el libro o saca películas por una errata");
+    await busca("zzqqxx");
+    ok(await p.$eval("#busca-res .busca-nada a", a => a.href.startsWith("mailto:") && a.href.includes("zzqqxx")), "sin resultados no sale «Pídenosla» con el título escrito");
+    await busca("moby");
+    await p.click('#busca-res .busca-fila[data-act="libros"]'); await wait(700);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias" && !!document.querySelector(".hist.foco") && !document.querySelector("#layer .sheet")), "desde el buscador no se llega al libro destacado");
+    // La carretera (2009) está en el juego y su libro sale en la ficha como «El libro original»
+    await p.evaluate(() => window.movieRetos.ficha("ve016")); await wait(500);
+    ok((await text(p, "#layer .libro-de")).toLowerCase().includes("el libro original"), "la ficha de La carretera no lleva a su libro como «El libro original»");
+  });
+
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
     const h = await mk("bt-anfitrion"), a = await mk("bt-ana");
     // Lo que recibe el móvil de Ana: el identificador de cada móvil solo lo ve la pantalla principal

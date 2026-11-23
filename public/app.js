@@ -165,6 +165,7 @@ const I = {
   tv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="M8.5 3.2 12 7l3.5-3.8M8.5 22h7"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8.5 7.5h7"/></svg>',
   audio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg>',
+  lupa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
   lector:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h4.5M10.5 18.2h3"/></svg>'
 };
 const FACES = [
@@ -291,7 +292,7 @@ function tapeHTML(f){
 
 /* ¿Falta alguna película? Correo con el asunto y una plantilla; al lado, copiar la dirección (en el navegador de Instagram o TikTok el enlace al correo a veces no abre nada) */
 const MAIL = "hola@movieretos.com";
-const mailSuggest = () => `mailto:${MAIL}?subject=${encodeURIComponent("Sugerencia de película")}&body=${encodeURIComponent("Hola, echo de menos esta película en movieRetos:\n\nTítulo:\nAño:\n¿Por qué?:\n")}`;
+const mailSuggest = (t = "") => `mailto:${MAIL}?subject=${encodeURIComponent("Sugerencia de película")}&body=${encodeURIComponent("Hola, echo de menos esta película en movieRetos:\n\nTítulo: " + String(t).slice(0, 80) + "\nAño:\n¿Por qué?:\n")}`;
 const mailIdea = () => `mailto:${MAIL}?subject=${encodeURIComponent("Idea para movieRetos")}&body=${encodeURIComponent("Hola, Diego. Se me ha ocurrido esto para movieRetos:\n\n")}`;
 /* «Échame una mano» (23 nov 2026, pedido por Diego: que la gente entre a echarle una mano con la web y las ideas). Tres
    manos que no cuestan dinero: una idea, una película que falta y pasárselo a alguien. Nunca habla de los libros ni de los
@@ -995,6 +996,7 @@ const PJ_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 VIEWS.home = {
   top: () => `<span class="tb-logo"><img src="/logo/logo.svg" alt="movieRetos" width="1580" height="400"></span><span style="flex:1"></span>
     <button class="icon-btn nav" data-act="go" data-to="reglas" aria-label="Cómo se juega"><b class="q">?</b><span class="nav-l">Cómo se juega</span></button>
+    <button class="icon-btn nav" data-act="buscar" aria-label="Buscar una película">${I.lupa}<span class="nav-l">Buscar</span></button>
     <button class="icon-btn nav nav-rank" data-act="go" data-to="ranking" aria-label="Clasificación">${I.trophy}<span class="nav-l">Clasificación</span></button>
     <button class="icon-btn nav" data-act="share-open" aria-label="Compartir movieRetos">${SHI.more}<span class="nav-l">Compartir</span></button>${soundBtn()}`,
   body(){
@@ -4908,7 +4910,7 @@ function vcLlenaBalda(el){
   el.dataset.hecha = "1";
 }
 VIEWS.videoclub = {
-  top: () => topBack("El videoclub", "movieRetos"),
+  top: () => topBack("El videoclub", "movieRetos") + `<button class="icon-btn" data-act="buscar" aria-label="Buscar una película">${I.lupa}</button>`,
   body(){
     const t = VC.tab;
     const tabs = `<div class="tabs vc-tabs" role="tablist">${VC_TABS.map(([k, n]) => `<button role="tab" data-act="vc-tab" data-v="${k}" aria-selected="${t === k}">${n}</button>`).join("")}</div>`;
@@ -5076,6 +5078,80 @@ VIEWS.historias = {
     </section>`;
   }
 };
+/* ---------- Buscador (23 nov 2026): «¿Está mi película?» ----------
+   Busca entre las películas en juego (nunca las retiradas) por palabras del título, de la dirección o el año, y entre los
+   libros de la estantería por título y autor. Aguanta erratas pequeñas (lev) y palabras a medias. Nunca dice cuántas
+   películas hay. Si no encuentra la película, ofrece pedirla por correo con el título ya escrito. Sin dependencias: con
+   menos de mil títulos no hace falta una librería. Se abre con la lupa del inicio y del videoclub, o con «/». */
+const bNorm = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+let BUSCA_IDX = null;
+function buscaIdx(){
+  return BUSCA_IDX || (BUSCA_IDX = FILMS.filter(f => !RETIRED.has(f.id)).map(f => ({f, t: bNorm(f.t), w: bNorm(f.t + " " + f.d + " " + f.y).split(" ")})));
+}
+/* Cada palabra buscada tiene que estar: entera (4), al principio de una palabra (3) o con una errata (1). Si falta una, 0. */
+function buscaPuntos(toks, words){
+  let s = 0;
+  for(const k of toks){
+    let best = 0;
+    for(const w of words){
+      if(w === k){ best = 4; break; }
+      if(w.startsWith(k)) best = Math.max(best, 3);
+      else if(k.length >= 4 && Math.abs(w.length - k.length) <= 2 && lev(w, k) <= (k.length >= 7 ? 2 : 1)) best = Math.max(best, 1);
+    }
+    if(!best) return 0;
+    s += best;
+  }
+  return s;
+}
+function buscar(q){
+  const n = bNorm(q); if(!n) return {pelis: [], libros: []};
+  const toks = n.split(" ");
+  const pelis = [];
+  for(const x of buscaIdx()){
+    let s = buscaPuntos(toks, x.w); if(!s) continue;
+    if(x.t === n) s += 10; else if(x.t.startsWith(n)) s += 5;
+    if(isCore(x.f.id)) s += .5;
+    pelis.push({f: x.f, s});
+  }
+  const libros = HIST.map((b, i) => ({b, i, s: b && b.t ? buscaPuntos(toks, bNorm(b.t + " " + (b.a || "")).split(" ")) : 0})).filter(x => x.s).sort((a, b) => b.s - a.s);
+  /* Las de una errata solo si no hay ninguna que encaje bien («moby» no tiene que sacar «Tod y Toby» si está el libro) */
+  const bien = x => x.s >= 3 * toks.length;
+  const hayBien = pelis.some(bien) || libros.some(bien);
+  const ps = (hayBien ? pelis.filter(bien) : pelis).sort((a, b) => b.s - a.s || a.f.t.localeCompare(b.f.t, "es"));
+  return {pelis: ps.slice(0, 10).map(x => x.f), libros: (hayBien ? libros.filter(bien) : libros).slice(0, 4)};
+}
+const BUSCA_AYUDA = `<p class="hint">Escribe el título, aunque sea a medias o con alguna falta. También vale el director o el año.</p>`;
+function buscaPinta(q){
+  const box = $("#busca-res"); if(!box) return;
+  const n = bNorm(q);
+  if(!n){ box.innerHTML = BUSCA_AYUDA; return; }
+  const {pelis, libros} = buscar(q);
+  const peli = f => `<button class="busca-fila" data-act="film" data-id="${f.id}"><span class="busca-cov">${sleeveSVG(f)}</span><span class="busca-t"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span></span>${I.chev}</button>`;
+  const libro = ({b, i}) => `<button class="busca-fila" data-act="libros" data-from="busca" data-i="${i}"><span class="busca-ico" aria-hidden="true">${I.book}</span><span class="busca-t"><b>${esc(b.t)}</b><span>Libro · ${esc(b.a)}</span></span>${I.chev}</button>`;
+  box.innerHTML = pelis.map(peli).join("")
+    + (libros.length ? `<p class="busca-sec">En la estantería de Diego</p>` + libros.map(libro).join("") : "")
+    + (!pelis.length ? (n.length >= 3
+        ? `<div class="busca-nada"><p>Esa no la tenemos en el juego.</p><a class="pill-btn" href="${mailSuggest(q)}" data-cuenta="buscar.falta">${I.mail}<span>Pídenosla</span></a></div>`
+        : `<p class="hint">Sigue escribiendo…</p>`) : "");
+}
+function openBuscar(){
+  cuenta("buscar");
+  openSheet(`<h2>Busca una película</h2>
+    <input class="busca-in" id="busca-q" type="search" placeholder="Título, director o año" autocomplete="off" enterkeyhint="search" aria-label="Busca una película por su título, su director o su año">
+    <div id="busca-res" class="busca-res" aria-live="polite">${BUSCA_AYUDA}</div>
+    <button class="btn secondary" data-act="close-layer">Cerrar</button>`);
+  const inp = $("#busca-q"); if(!inp) return;
+  inp.focus();   // dentro del toque: así el móvil abre el teclado (y la hoja respeta el foco que ya tiene)
+  inp.addEventListener("input", () => buscaPinta(inp.value));
+  inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); const b = $("#busca-res .busca-fila"); if(b) b.click(); } });
+}
+/* «/» abre el buscador en el inicio y en el videoclub (en el ordenador) */
+document.addEventListener("keydown", e => {
+  if(e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(!["home", "videoclub"].includes(S.view) || $("#layer").firstElementChild) return;
+  if(e.target && e.target.closest && e.target.closest("input, textarea, [contenteditable]")) return;
+  e.preventDefault(); openBuscar();
+});
 /* La nota del dependiente (23 nov 2026, pedido por Diego: «que el acceso a los libros sea más claro, en una posición
    destacada, incluso cerca del título»): debajo de Partida rápida, como las tarjetas escritas a mano que dejaban en los
    videoclubs. Papel crema y torcida, para que no compita con el único botón naranja del inicio. Solo con libros. */
@@ -5089,10 +5165,11 @@ function notaDepHTML(){
    de los libros, no a Amazon. No sale en las retiradas ni en las de toda la familia. */
 function libroDeHTML(f){
   if(!HIST.length || RETIRED.has(f.id) || f.g.includes("fam")) return "";
-  const i = HIST.findIndex(b => b && b.p === f.id); if(i < 0) return "";
-  const b = HIST[i];
-  /* Si el libro es la novela de esa misma película (Hamnet, Cumbres borrascosas, «Odisea» de «La Odisea»), «El libro original» */
-  const base = t => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^(el|la|los|las|the)\s+/, "").replace(/[^a-z0-9]+/g, "");
+  /* Si el libro es la novela de esa misma película (Hamnet, Cumbres borrascosas, «Odisea» de «La Odisea»), «El libro
+     original»; si varios libros apuntan a la misma película, manda ese */
+  const base = t => bNorm(t).replace(/^(el|la|los|las|the)\s+/, "").replace(/ /g, "");
+  const suyos = HIST.map((b, i) => [b, i]).filter(([b]) => b && b.p === f.id); if(!suyos.length) return "";
+  const [b, i] = suyos.find(([b]) => base(b.t) === base(f.t)) || suyos[0];
   const k = base(b.t) === base(f.t) ? "El libro original" : "Si te gustó, lee";
   return `<button class="libro-de" data-act="libros" data-from="ficha" data-i="${i}"><span class="libro-de-ico" aria-hidden="true">${I.book}</span><span class="libro-de-t"><small>${k}</small><b>${esc(b.t)}</b><span>${esc(b.a)}</span></span>${I.chev}</button>`;
 }
@@ -5396,11 +5473,13 @@ const A = {
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
   libros(el){
-    cuenta("libros." + (el.dataset.from === "ficha" ? "ficha" : "nota"));
+    const from = ["ficha", "busca"].includes(el.dataset.from) ? el.dataset.from : "nota";
+    cuenta("libros." + from);
     S.histFoco = el.dataset.i != null ? +el.dataset.i : null;
-    if(el.dataset.from === "ficha") closeSheet();
+    if(from !== "nota") closeSheet();
     go("historias");
   },
+  buscar(){ openBuscar(); },
   "share-open"(){ openSheet(`<h2>Pásaselo a alguien</h2><p class="lead">Es gratis, sin registro y se juega desde el móvil. Manda el enlace por donde quieras.</p>${shareBarHTML("home", false)}<button class="btn secondary" data-act="close-layer" style="margin-top:14px">Cerrar</button>`); },
   async "sh-copy"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.clipboard.writeText(d.text + " " + d.url); toast("Enlace copiado: pégalo donde quieras"); }catch(e){ toast(d.url); } },
   "sh-app"(el){

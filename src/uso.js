@@ -26,6 +26,7 @@ export const USO_CLAVES = [
   ["amazon.libro", "Toques en «Escuchar en Audible» de un libro"], ["amazon.ebook", "Toques en «Leer en Kindle» de un libro"], ["amazon.papel", "Toques en «Leer en papel» de un libro"],
   ["amazon.sin", "Toques en Amazon sin el enlace de movieRetos"],
   ["libros.nota", "Entradas a los libros desde la nota del inicio"], ["libros.ficha", "Entradas a los libros desde la ficha de una película"],
+  ["libros.busca", "Entradas a los libros desde el buscador"], ["buscar", "Veces que se abre el buscador"], ["buscar.falta", "Películas pedidas desde el buscador (no estaban)"],
   ["ayuda.idea", "Toques en «Mándame una idea»"], ["ayuda.peli", "Toques en «Falta una película»"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
   ["compartir", "Toques en compartir"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
