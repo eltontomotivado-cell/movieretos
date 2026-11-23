@@ -338,6 +338,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(!(await p.$('.hist-sec a[href^="http"]')), "sin identificador de Amazon, la sección de libros lleva enlaces");
     await p.click(".hist-p"); await wait(500);
     ok(await p.$("#layer .detail-card"), "«Si te gustó…» no abre la película");
+    // Y al revés: la ficha de la película lleva a su libro, que sale destacado; y la nota del dependiente del inicio lleva a
+    // los libros. «Échame una mano» está en el inicio y no habla de los enlaces de Amazon.
+    ok(await p.$("#layer .libro-de"), "la ficha de la película no enseña su libro");
+    await p.click("#layer .libro-de"); await wait(700);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias" && !!document.querySelector("#libro-0.foco") && !document.querySelector("#layer .detail-card")), "desde la ficha no se llega al libro destacado");
+    await p.goto(BASE + "/"); await wait(700);
+    ok(await p.$("main .hero .nota-dep"), "con libros, el inicio no enseña la nota del dependiente junto al título");
+    const ayuda = await text(p, ".ayuda");
+    ok(/échame una mano/i.test(ayuda) &&(await p.$$(".ayuda-acts > *")).length === 3 && !/amazon|libro|enlace/i.test(ayuda), "«Échame una mano» no tiene sus tres manos o habla de los libros o los enlaces");
+    await p.click(".nota-dep"); await wait(600);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias"), "la nota del dependiente no lleva a los libros");
     // Audible y Kindle: con identificador, dos tarjetas con «Publicidad», la explicación sincera y la hoja de permiso la
     // primera vez; con el enlace lleva el identificador y sin él no; la elección se recuerda y se puede cambiar en /legal
     await p.context().route("https://www.amazon.es/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<p>amazon</p>" }));
@@ -348,7 +359,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Botones propios: icono genérico y el nombre escrito, sin imágenes (nada de logos de Amazon)
     const ctas = await p.$$eval(".amz-cta", e => e.map(a => [a.querySelector(".amz-ico svg") ? 1 : 0, a.querySelector("img") ? 1 : 0, a.textContent.trim()]));
     ok(ctas.every(c => c[0] === 1 && c[1] === 0) && ctas[0][2].includes("Probar gratis en Audible") && ctas[1][2].includes("Probar gratis Kindle Unlimited"), "los botones no llevan su icono genérico y su texto, o llevan una imagen");
-    ok((await text(p, ".hist-por")).includes("sin anuncios") && (await text(p, ".hist-subs + .amz-frase")).includes("En calidad de Afiliado de Amazon"), "falta la explicación sincera o la frase de Amazon junto a los botones");
+    // Junto a los enlaces se dice qué son (afiliado, comisión), nunca que usarlos ayuda a la web: Amazon no lo permite
+    const por = await text(p, ".hist-por");
+    ok(por.includes("comisión") && !/gratis|apoy|ayud|mantener/i.test(por) && (await text(p, ".hist-subs + .amz-frase")).includes("En calidad de Afiliado de Amazon"), "falta la explicación de los enlaces o la frase de Amazon, o se pide usarlos para ayudar a la web");
     // Hasta elegir, los enlaces van sin identificador (una pulsación larga no se salta la hoja)
     const libro = await p.$$eval(".amz-libro a", e => e.map(a => [a.href, a.rel]));
     ok(libro.length === 3 && libro[0][0] === "https://www.amazon.es/hz/audible/mlp/mfpdp/B08K8MSQH2" && libro[1][0] === "https://www.amazon.es/dp/B0TESTKD12" && libro[2][0] === "https://www.amazon.es/dp/8491050205" && libro.every(l => l[1].includes("nofollow")), "sin elegir, los enlaces del libro no van a Audible y a Kindle sin el identificador y con nofollow");
