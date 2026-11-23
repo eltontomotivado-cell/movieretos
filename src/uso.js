@@ -23,7 +23,7 @@ export const USO_CLAVES = [
   ["videoclub", "Visitas al videoclub (la clasificación en directo)"], ["historias", "Visitas a «¿Te gustan las historias?»"],
   ["derbis", "Visitas a los derbis del videoclub"], ["rebobinar", "Visitas a Rebobinar (el resumen del año)"], ["album", "Visitas al álbum de cromos"],
   ["amazon.audible", "Toques en «Probar gratis en Audible»"], ["amazon.kindle", "Toques en «Probar gratis Kindle Unlimited»"],
-  ["amazon.libro", "Toques en «Escuchar en Audible» de un libro"], ["amazon.ebook", "Toques en «Leer en Kindle» de un libro"],
+  ["amazon.libro", "Toques en «Escuchar en Audible» de un libro"], ["amazon.ebook", "Toques en «Leer en Kindle» de un libro"], ["amazon.papel", "Toques en «Leer en papel» de un libro"],
   ["amazon.sin", "Toques en Amazon sin el enlace de movieRetos"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
   ["compartir", "Toques en compartir"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
