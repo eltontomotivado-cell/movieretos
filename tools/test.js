@@ -318,7 +318,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await step("¿Te gustan las historias?: sale solo si hay libros, con su portada real (gastada si es antiguo), sin enlaces, y «Si te gustó…» abre la película", async () => {
     const p = await mk("historias");
     await p.goto(BASE + "/"); await wait(600);
-    const hay = await p.evaluate(() => typeof HISTORIAS !== "undefined" && HISTORIAS.length);
+    const hay = await p.evaluate(() => typeof HISTORIAS !== "undefined" && (HISTORIAS.length || (typeof AMAZON !== "undefined" && AMAZON.tag)));
     ok(!!(await p.$(".hist-card")) === !!hay, "la tarjeta de los libros sale (o no sale) sin corresponder a la lista");
     // Con dos libros de prueba: uno antiguo con portada real (gastada) y uno nuevo sin portada (inventada y limpia)
     await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
@@ -334,10 +334,46 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const [viejo, nuevo] = await p.$$eval(".hist .libro", e => e.map(x => { const i = x.querySelector("img.libro-img"); return { img: i ? i.naturalWidth : -1, uso: !!x.querySelector(".cvhs-uso"), luz: !!x.querySelector(".cvhs-luz") }; }));
     ok(viejo.img > 0 && viejo.uso, "el libro antiguo no sale con su portada real y el cartón gastado");
     ok(nuevo.img === -1 && !nuevo.uso && nuevo.luz, "el libro nuevo sin portada no sale con la inventada, limpia y con su luz");
-    ok((await text(p, ".hist-sec")).includes("ni afiliados"), "no se dice que no hay afiliados");
-    ok(!(await p.$('.hist-sec a[href^="http"]')), "la sección de libros lleva enlaces");
+    ok((await text(p, ".hist-sec")).includes("No hay enlaces de compra"), "sin identificador de Amazon, no se dice que no hay enlaces");
+    ok(!(await p.$('.hist-sec a[href^="http"]')), "sin identificador de Amazon, la sección de libros lleva enlaces");
     await p.click(".hist-p"); await wait(500);
     ok(await p.$("#layer .detail-card"), "«Si te gustó…» no abre la película");
+    // Audible y Kindle: con identificador, dos tarjetas con «Publicidad», la explicación sincera y la hoja de permiso la
+    // primera vez; con el enlace lleva el identificador y sin él no; la elección se recuerda y se puede cambiar en /legal
+    await p.context().route("https://www.amazon.es/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<p>amazon</p>" }));
+    await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
+      'const HISTORIAS = [{t:"Libro de prueba", a:"Autora", y:2015, f:"las dos", d:"Una frase de prueba.", au:"B08K8MSQH2", kd:"B0TESTKD12"}]; const AMAZON = {tag:"pruebas-21"};' }));
+    await p.goto(BASE + "/?historias"); await p.waitForSelector(".amz-t", { timeout: 6000 });
+    ok((await p.$$(".amz-t .amz-cta")).length === 2 && (await p.$$eval(".amz-tag", e => e.filter(x => x.textContent === "Publicidad · enlace de afiliado").length)) === 3, "no salen los dos botones y el libro con «Publicidad · enlace de afiliado»");
+    // Botones propios: icono genérico y el nombre escrito, sin imágenes (nada de logos de Amazon)
+    const ctas = await p.$$eval(".amz-cta", e => e.map(a => [a.querySelector(".amz-ico svg") ? 1 : 0, a.querySelector("img") ? 1 : 0, a.textContent.trim()]));
+    ok(ctas.every(c => c[0] === 1 && c[1] === 0) && ctas[0][2].includes("Probar gratis en Audible") && ctas[1][2].includes("Probar gratis Kindle Unlimited"), "los botones no llevan su icono genérico y su texto, o llevan una imagen");
+    ok((await text(p, ".hist-por")).includes("sin anuncios") && (await text(p, ".hist-subs + .amz-frase")).includes("En calidad de Afiliado de Amazon"), "falta la explicación sincera o la frase de Amazon junto a los botones");
+    // Hasta elegir, los enlaces van sin identificador (una pulsación larga no se salta la hoja)
+    const libro = await p.$$eval(".amz-libro a", e => e.map(a => [a.href, a.rel]));
+    ok(libro.length === 2 && libro[0][0] === "https://www.amazon.es/hz/audible/mlp/mfpdp/B08K8MSQH2" && libro[1][0] === "https://www.amazon.es/dp/B0TESTKD12" && libro.every(l => l[1].includes("nofollow")), "sin elegir, los enlaces del libro no van a Audible y a Kindle sin el identificador y con nofollow");
+    await p.click('.amz-t a[data-amz="kindle"]');
+    await p.waitForSelector("#layer .permiso-dos", { timeout: 4000 });
+    const [con, sin] = await p.$$eval("#layer .permiso-dos a", e => e.map(a => [a.href, a.rel]));
+    ok(con[0] === "https://www.amazon.es/kindle-dbs/hz/signup?tag=pruebas-21" && sin[0] === "https://www.amazon.es/kindle-dbs/hz/signup", "los dos botones de la hoja no llevan a Kindle con y sin el identificador");
+    ok(con[1].split(" ").includes("nofollow") && con[1].split(" ").includes("sponsored") && sin[1].split(" ").includes("noreferrer") && !sin[1].includes("sponsored"), "con el enlace no lleva rel=\"nofollow sponsored\", o sin él no lleva noreferrer");
+    const [ca, cb] = await p.$$eval("#layer .permiso-dos a", e => e.map(a => { const r = a.getBoundingClientRect(), s = getComputedStyle(a); return [Math.round(r.width), Math.round(r.height), s.backgroundColor, s.fontSize].join(); }));
+    ok(ca === cb, "los dos botones de la hoja no son iguales");
+    const pop = p.context().waitForEvent("page", { timeout: 5000 }).catch(() => null);
+    await p.click('#layer .permiso-dos a[data-permiso="0"]');
+    const tab = await pop; if (tab) await tab.close();
+    await wait(400);
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem("mr.permiso") || "null")?.a === false), "no se recuerda la elección «sin el enlace»");
+    ok(!(await p.$("#layer .permiso-dos")) && await p.$eval('.amz-t a[data-amz="audible"]', a => !a.href.includes("tag=")), "con «sin el enlace», la tarjeta de Audible sigue llevando el identificador");
+    await p.goto(BASE + "/legal#cookies"); await wait(400);
+    ok((await text(p, "#permiso-estado")).includes("sin el enlace"), "/legal no dice qué se eligió");
+    await p.click("#permiso-btn"); await wait(200);
+    ok(await p.evaluate(() => localStorage.getItem("mr.permiso") === null), "«Volver a preguntarme» no borra la elección");
+    // Con «con el enlace» elegido, los del libro llevan el identificador
+    await p.evaluate(() => localStorage.setItem("mr.permiso", JSON.stringify({ a: true, ts: Date.now() })));
+    await p.goto(BASE + "/?historias"); await p.waitForSelector(".amz-libro a", { timeout: 6000 });
+    const conTag = await p.$$eval(".amz-libro a", e => e.map(a => [a.href, a.rel]));
+    ok(conTag[0][0] === "https://www.amazon.es/hz/audible/mlp/mfpdp/B08K8MSQH2?actionCode=AMSTM1450129210001&tag=pruebas-21" && conTag[1][0] === "https://www.amazon.es/dp/B0TESTKD12?tag=pruebas-21" && conTag.every(l => l[1] === "nofollow sponsored noopener"), "con el enlace elegido, los del libro no llevan el identificador y rel=\"nofollow sponsored\"");
   });
 
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {

@@ -164,7 +164,8 @@ const I = {
   heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>',
   tv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="M8.5 3.2 12 7l3.5-3.8M8.5 22h7"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8.5 7.5h7"/></svg>',
-  audio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg>'
+  audio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg>',
+  lector:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h4.5M10.5 18.2h3"/></svg>'
 };
 const FACES = [
   {k:"teatro", n:"Teatro", r:"1, 2, 3… ¡acción! Haz mímica hasta que adivinen la película. Puedes recrear escenas, pero sin decir nombres propios.",
@@ -1066,7 +1067,7 @@ VIEWS.home = {
       </div>
       ${suggestHTML()}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/ranking">Ranking</a><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
-      <p class="foot-note">Gratis, sin registro, sin publicidad y sin cookies de seguimiento.</p>
+      <p class="foot-note">Gratis, sin registro y sin anuncios.${AMZ ? ` Se mantiene con enlaces de afiliado de Amazon: <a href="/legal#afiliacion">cómo funcionan</a>.` : ""}</p>
       <p class="foot-note">Proyecto independiente, sin relación con los estudios. Las películas y los personajes son de sus titulares. <a href="/legal#derechos">Más</a></p>
       <p class="rewind">Rebobine antes de devolver</p>
     </section>`;
@@ -4938,8 +4939,8 @@ function puertaHTML(){
 }
 
 /* ================= ¿Te gustan las historias? (noviembre de 2026) ================= */
-/* Libros y audiolibros que a Diego le han atrapado, en public/historias.js. Sin enlaces de compra ni afiliados: es solo
-   para quien le apetezca leer. Si la lista está vacía, la sección no sale en el inicio.
+/* Libros y audiolibros que a Diego le han atrapado, en public/historias.js. Si la lista está vacía, la sección no sale en
+   el inicio. Con AMAZON.tag, lleva Audible y Kindle Unlimited con enlaces de afiliado (ver «Audible y Kindle», abajo).
    Portada real (decisión de Diego, 12 nov 2026): `c` es su archivo en public/libros (300 × 450, lo prepara
    tools/portadas.py) y `l`, el color del lomo que da la herramienta. Sin `c`, una portada de bolsillo inventada.
    El cartón gastado (grano y desgaste), solo en los libros antiguos: anteriores a LIBRO_VIEJO, o con `g:true`
@@ -4965,28 +4966,100 @@ function libroHTML(b, w){
   return `<span class="cvhs-caja libro-caja${viejo ? "" : " nuevo"}" style="--w:${w}px;--lomo:${lomo}" data-t="${esc(b.t)}" aria-hidden="true"><span class="libro${real ? " libro-real" : ""}" style="--lb:${bg};--li:${ink}">
     ${cara}${carton}</span></span>`;
 }
+/* ---------- Audible y Kindle (afiliados de Amazon, 23 nov 2026) ----------
+   Diego: «quiero ser sincero con los jugadores: no quiero anuncios; los afiliados son para seguir manteniendo la web
+   gratis y poder seguir haciendo juegos». Solo aquí, en los libros: nunca durante una partida ni en nada infantil.
+   Mientras AMAZON.tag (historias.js) esté vacío no sale ningún enlace. Los enlaces van directos a amazon.es con el formato
+   que da Amazon (sin pasar por /go/ ni tocar sus parámetros) y llevan «Publicidad» al lado.
+   Botones propios, sin logos de Amazon (decisión de Diego: sus marcas no se meten en botones hechos por nosotros): icono
+   genérico (auriculares para Audible, un lector para Kindle), texto claro y colores que recuerdan a cada uno.
+   rel: con el enlace, «nofollow sponsored noopener» (sin noreferrer: Amazon ve que vienes de movieretos.com, solo el
+   dominio, la web dada de alta); sin él, «nofollow noopener noreferrer», para que no sepa de dónde vienes. Hasta que se
+   elige, el enlace va sin identificador: así, abierto con una pulsación larga sin pasar por la hoja, va sin él.
+   Permiso en el momento: la primera vez que alguien toca uno, una hoja explica en claro qué es y deja elegir, con dos
+   botones iguales, ir con el enlace de movieRetos o sin él (al mismo sitio, sin la cookie de afiliado de Amazon). La
+   elección se guarda 12 meses en mr.permiso y se cambia en /legal#cookies. Los clics se cuentan en /uso, sin datos. */
+const AMZ = typeof AMAZON !== "undefined" && AMAZON && typeof AMAZON.tag === "string" && /^[a-z0-9-]+-21$/.test(AMAZON.tag) ? AMAZON : null;
+const AMZ_AUDIBLE = "AMSTM1450129210001";   // el actionCode de los enlaces de Audible para afiliados
+const AMZ_NOMBRE = {audible:"Audible", kindle:"Kindle Unlimited", ebook:"Amazon"};
+const AMZ_FRASE = "En calidad de Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables.";
+function amzUrl(k, asin, con){
+  const t = con && AMZ ? AMZ.tag : "";
+  if(k === "kindle") return "https://www.amazon.es/kindle-dbs/hz/signup" + (t ? "?tag=" + t : "");
+  if(k === "ebook") return "https://www.amazon.es/dp/" + asin + (t ? "?tag=" + t : "");
+  const base = asin ? "https://www.amazon.es/hz/audible/mlp/mfpdp/" + asin : "https://www.amazon.es/hz/audible/mlp/mdp/discovery";
+  return base + (t ? `?actionCode=${AMZ_AUDIBLE}&tag=${t}` : "");
+}
+/* null: todavía no ha elegido · true: con el enlace de movieRetos · false: sin él */
+function permiso(){
+  const p = lsGet("mr.permiso", null);
+  return p && typeof p.a === "boolean" && Date.now() - (+p.ts || 0) < 365 * 864e5 ? p.a : null;
+}
+const amzRel = con => con ? "nofollow sponsored noopener" : "nofollow noopener noreferrer";
+const amzClave = (k, asin) => "amazon." + (asin ? (k === "ebook" ? "ebook" : "libro") : k);
+const amzLink = (k, asin, html, cls) => { const con = permiso() === true; return `<a class="${cls}" href="${amzUrl(k, asin, con)}" target="_blank" rel="${amzRel(con)}" data-amz="${k}"${asin ? ` data-asin="${asin}"` : ""}>${html}</a>`; };
+/* Botón grande de la suscripción: icono genérico, lo que hace en grande, una línea debajo y «Publicidad» al lado */
+function amzTile(k, titulo, txt){
+  return `<div class="amz-t">
+    ${amzLink(k, "", `<span class="amz-ico" aria-hidden="true">${k === "audible" ? I.audio : I.lector}</span><span class="amz-txt"><b>${titulo}</b><small>${txt}</small></span><span class="amz-go" aria-hidden="true">↗</span>`, "amz-cta c-" + k)}
+    <span class="amz-tag">Publicidad · enlace de afiliado</span></div>`;
+}
+function openPermiso(k, asin){
+  const ir = (con, txt) => `<a class="btn secondary" href="${amzUrl(k, asin, con)}" target="_blank" rel="${amzRel(con)}" data-permiso="${con ? 1 : 0}" data-k="${k}"${asin ? ` data-asin="${asin}"` : ""}>${txt}</a>`;
+  openSheet(`<h2>Antes de ir a ${AMZ_NOMBRE[k]}</h2>
+    <p class="lead">Este enlace es de afiliado de Amazon. Si te apuntas desde aquí, Amazon nos paga una pequeña cantidad y a ti no te cuesta nada. Con eso movieRetos sigue gratis, sin anuncios y con juegos nuevos.</p>
+    <p class="hint">Para saber que vienes de movieRetos, Amazon usa una cookie suya en su web. Si prefieres que no, ve sin el enlace: llegas al mismo sitio.</p>
+    <div class="permiso-dos">${ir(true, "Ir con el enlace de movieRetos")}${ir(false, "Ir sin el enlace")}</div>
+    <label class="permiso-rec"><input type="checkbox" id="permiso-rec" checked> Recordar mi elección durante 12 meses</label>
+    <p class="hint">La puedes cambiar cuando quieras en <a href="/legal#cookies">Aviso legal › Cookies</a>.</p>`);
+}
+/* Un enlace de Amazon: sin elección, primero la hoja; con elección, va directo (y se cuenta) */
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[data-amz], a[data-permiso]"); if(!a) return;
+  const k = a.dataset.amz || a.dataset.k, asin = a.dataset.asin || "";
+  if(a.dataset.amz){
+    if(permiso() === null){ e.preventDefault(); openPermiso(k, asin); return; }
+    cuenta(amzClave(k, asin)); if(permiso() === false) cuenta("amazon.sin");
+    return;
+  }
+  const con = a.dataset.permiso === "1", rec = $("#permiso-rec");
+  if(!rec || rec.checked) lsSet("mr.permiso", {a:con, ts:Date.now()});
+  cuenta(amzClave(k, asin)); if(!con) cuenta("amazon.sin");
+  setTimeout(() => { closeSheet(); if(S.view === "historias") render(); }, 0);
+}, true);
 VIEWS.historias = {
   top: () => topBack("Historias", "movieRetos"),
   body(){
-    const lista = HIST.map(b => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; return `<li class="hist">
+    const asin = x => AMZ && typeof x === "string" && /^[A-Z0-9]{10}$/.test(x) ? x : "";
+    const lista = HIST.map(b => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; const au = asin(b.au), kd = asin(b.kd); return `<li class="hist">
       ${libroHTML(b, 92)}
       <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
         <p class="hist-d">${esc(b.d)}</p>
+        ${au || kd ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}<span class="amz-tag">Publicidad · enlace de afiliado</span></span>` : ""}
         ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}</div></li>`; }).join("");
+    const subs = AMZ ? `<div class="hist-subs" aria-label="Audible y Kindle Unlimited">
+        ${amzTile("audible", "Probar gratis en Audible", "Audiolibros para escuchar donde quieras, también sin conexión.")}
+        ${amzTile("kindle", "Probar gratis Kindle Unlimited", "Miles de libros para leer en el móvil, la tablet o el Kindle.")}
+      </div>
+      <p class="hint amz-frase">${AMZ_FRASE} <a href="/legal#afiliacion">Cómo funcionan estos enlaces</a></p>
+      <div class="hist-por"><b>Por qué hay estos enlaces</b><p>Son enlaces de afiliado de Amazon: si te apuntas desde aquí, Amazon nos paga una pequeña cantidad y a ti no te cuesta nada. Con eso movieRetos sigue gratis, sin anuncios, y puedo hacer juegos nuevos. Los libros los elijo yo porque me gustan, no por los enlaces.</p></div>` : "";
     return `<section class="hist-sec">
       <h2 class="hist-h">¿Te gustan las historias?</h2>
-      <p class="lead">Libros y audiolibros que me han atrapado. No hay enlaces de compra ni afiliados: no gano nada con ellos. Es solo para quien le apetezca leer.</p>
+      <p class="lead">Libros y audiolibros que me han atrapado, para que las buenas historias no se pierdan.${AMZ ? "" : " No hay enlaces de compra: es solo para quien le apetezca leer."}</p>
       <p class="hist-firma">— Diego</p>
-      ${lista ? `<ul class="hist-lista">${lista}</ul>` : `<p class="empty">Pronto, los primeros.</p>`}
-      <p class="hint">Si no quieres comprarlo, pregunta en tu biblioteca: se pueden pedir prestados gratis.</p>
+      ${subs}
+      ${lista ? `<ul class="hist-lista">${lista}</ul>` : `<p class="empty">Pronto, los primeros libros que me han atrapado.</p>`}
+      <p class="hint">Si no quieres suscribirte, pregunta en tu biblioteca: con eBiblio se pueden pedir prestados libros y audiolibros gratis, también en el móvil.</p>
     </section>`;
   }
 };
 function historiasHTML(){
-  if(!HIST.length) return "";
+  // Sin libros, solo si hay Audible y Kindle (AMAZON.tag): entonces lo dice así, sin prometer libros que aún no hay
+  if(!HIST.length && !AMZ) return "";
+  const sub = HIST.length ? `Libros y audiolibros que me han atrapado${AMZ ? ". Con prueba gratis en Audible y Kindle" : ""}` : "Audiolibros y libros con prueba gratis en Audible y Kindle";
   return `<button class="hist-card" data-act="go" data-to="historias"><span class="hist-ico" aria-hidden="true">${I.book}</span>
-    <span class="multi-txt"><b>¿Te gustan las historias?</b><span>Libros y audiolibros que me han atrapado</span></span>${I.chev}</button>`;
+    <span class="multi-txt"><b>¿Te gustan las historias?</b><span>${sub}</span></span>${I.chev}</button>`;
 }
 /* ================= Álbum de cromos de Personajes (noviembre de 2026) ================= */
 /* El campeón y el finalista de cada batalla de personajes se pegan en el álbum (mr.album: {id: [día de la primera vez,
@@ -5524,7 +5597,7 @@ function start(){
   else if(qs.has("compat")){ S.view = "compat"; history.replaceState(null, "", "/"); }
   else if(qs.has("vistas")){ S.view = "vistas"; history.replaceState(null, "", "/"); }
   else if(qs.has("videoclub")){ S.view = "videoclub"; cuenta("videoclub"); history.replaceState(null, "", "/"); }
-  else if(qs.has("historias") && HIST.length){ S.view = "historias"; cuenta("historias"); history.replaceState(null, "", "/"); }
+  else if(qs.has("historias") && (HIST.length || AMZ)){ S.view = "historias"; cuenta("historias"); history.replaceState(null, "", "/"); }
   else if(qs.has("rebobinar")){ S.view = "rebobinar"; history.replaceState(null, "", "/"); }
   else if(qs.has("peli")){ const id = qs.get("peli"); if(BY_ID[id] && !RETIRED.has(id)) S.abrePeli = id; history.replaceState(null, "", "/"); }   // desde /pelicula/…
   else if(location.hash === "#ranking") S.view = "ranking";
