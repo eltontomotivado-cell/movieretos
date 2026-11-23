@@ -1,0 +1,4143 @@
+[
+ {
+  "id": "in031",
+  "t": "101 dálmatas",
+  "y": 1961,
+  "d": "Clyde Geronimi, Hamilton Luske, Wolfgang Reitherman",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Ciento un dálmatas",
+    "autores": [
+     "Dodie Smith"
+    ],
+    "anio": "1956",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q8563"
+   }
+  ]
+ },
+ {
+  "id": "ro094",
+  "t": "127 horas",
+  "y": 2010,
+  "d": "Danny Boyle",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Entre la espada y la pared",
+    "autores": [
+     "Aron Ralston"
+    ],
+    "anio": "2004",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q932888"
+   }
+  ]
+ },
+ {
+  "id": "am077",
+  "t": "2001: Una odisea del espacio",
+  "y": 1968,
+  "d": "Stanley Kubrick",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El centinela",
+    "autores": [
+     "Arthur C. Clarke"
+    ],
+    "anio": "1951",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2688051"
+   },
+   {
+    "titulo": "Encuentro en la aurora",
+    "autores": [
+     "Arthur C. Clarke"
+    ],
+    "anio": "1953",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5375577"
+   }
+  ]
+ },
+ {
+  "id": "az050",
+  "t": "300",
+  "y": 2006,
+  "d": "Zack Snyder",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "300",
+    "autores": [
+     "Frank Miller"
+    ],
+    "anio": "1998",
+    "tipos": [
+     "novela gráfica",
+     "serie limitada"
+    ],
+    "wd": "Q29233"
+   }
+  ]
+ },
+ {
+  "id": "am054",
+  "t": "Alguien voló sobre el nido del cuco",
+  "y": 1975,
+  "d": "Miloš Forman",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "One Flew Over the Cuckoo's Nest",
+    "autores": [
+     "Ken Kesey"
+    ],
+    "anio": "1962",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q857313"
+   }
+  ]
+ },
+ {
+  "id": "ro031",
+  "t": "Algunos hombres buenos",
+  "y": 1992,
+  "d": "Rob Reiner",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "A Few Good Men",
+    "autores": [
+     "Aaron Sorkin"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2595865"
+   }
+  ]
+ },
+ {
+  "id": "in065",
+  "t": "Alicia en el país de las maravillas",
+  "y": 1951,
+  "d": "Clyde Geronimi, Wilfred Jackson, Hamilton Luske",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Alicia en el país de las maravillas",
+    "autores": [
+     "Lewis Carroll"
+    ],
+    "anio": "1865",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q92640"
+   },
+   {
+    "titulo": "A través del espejo y lo que Alicia encontró allí",
+    "autores": [
+     "Lewis Carroll"
+    ],
+    "anio": "1871",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q220331"
+   }
+  ]
+ },
+ {
+  "id": "az090",
+  "t": "Apolo 13",
+  "y": 1995,
+  "d": "Ron Howard",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Lost Moon",
+    "autores": [
+     "James A. Lovell",
+     "Jeffrey Kluger"
+    ],
+    "anio": "1994",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q6684149"
+   }
+  ]
+ },
+ {
+  "id": "ve080",
+  "t": "Atrápame si puedes",
+  "y": 2002,
+  "d": "Steven Spielberg",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Catch Me If You Can",
+    "autores": [
+     "Frank Abagnale Jr."
+    ],
+    "anio": "1980",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q12857422"
+   }
+  ]
+ },
+ {
+  "id": "in015",
+  "t": "Babe, el cerdito valiente",
+  "y": 1995,
+  "d": "Chris Noonan",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "The Sheep-Pig",
+    "autores": [
+     "Dick King-Smith"
+    ],
+    "anio": "1983",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2877798"
+   }
+  ]
+ },
+ {
+  "id": "gr049",
+  "t": "Bailando con lobos",
+  "y": 1990,
+  "d": "Kevin Costner",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Dances with Wolves",
+    "autores": [
+     "Michael Blake"
+    ],
+    "anio": "1986",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q17017426"
+   }
+  ]
+ },
+ {
+  "id": "am008",
+  "t": "Big Fish",
+  "y": 2003,
+  "d": "Tim Burton",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Big Fish: A Novel of Mythic Proportions",
+    "autores": [
+     "Daniel Wallace"
+    ],
+    "anio": "1998",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2902217"
+   }
+  ]
+ },
+ {
+  "id": "ro122",
+  "t": "Blade Runner",
+  "y": 1982,
+  "d": "Ridley Scott",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "¿Sueñan los androides con ovejas eléctricas?",
+    "autores": [
+     "Philip K. Dick"
+    ],
+    "anio": "1968",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q605249"
+   }
+  ]
+ },
+ {
+  "id": "ro105",
+  "t": "Brokeback Mountain",
+  "y": 2005,
+  "d": "Ang Lee",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Brokeback Mountain",
+    "autores": [
+     "Annie Proulx"
+    ],
+    "anio": "1997",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2699263"
+   }
+  ]
+ },
+ {
+  "id": "az114",
+  "t": "Cadena perpetua",
+  "y": 1994,
+  "d": "Frank Darabont",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Rita Hayworth y la redención de Shawshank",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1982",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q968314"
+   }
+  ]
+ },
+ {
+  "id": "gr110",
+  "t": "Carrie",
+  "y": 1976,
+  "d": "Brian De Palma",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Carrie",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1974",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q623394"
+   }
+  ]
+ },
+ {
+  "id": "ro093",
+  "t": "Casablanca",
+  "y": 1942,
+  "d": "Michael Curtiz",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Everybody Comes to Rick's",
+    "autores": [
+     "Murray Burnett"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q11990209"
+   }
+  ]
+ },
+ {
+  "id": "az058",
+  "t": "Casino Royale",
+  "y": 2006,
+  "d": "Martin Campbell",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Casino Royale",
+    "autores": [
+     "Ian Fleming"
+    ],
+    "anio": "1953",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1047711"
+   }
+  ]
+ },
+ {
+  "id": "ro045",
+  "t": "Charlie y la fábrica de chocolate",
+  "y": 2005,
+  "d": "Tim Burton",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Charlie y la fábrica de chocolate",
+    "autores": [
+     "Roald Dahl"
+    ],
+    "anio": "1964",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q466605"
+   }
+  ]
+ },
+ {
+  "id": "am084",
+  "t": "Cincuenta sombras de Grey",
+  "y": 2015,
+  "d": "Sam Taylor-Johnson",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Cincuenta sombras de Grey",
+    "autores": [
+     "E. L. James"
+    ],
+    "anio": "2011",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q557867"
+   }
+  ]
+ },
+ {
+  "id": "ro115",
+  "t": "Cold Mountain",
+  "y": 2003,
+  "d": "Anthony Minghella",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Cold Mountain",
+    "autores": [
+     "Charles Frazier"
+    ],
+    "anio": "1997",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2499287"
+   }
+  ]
+ },
+ {
+  "id": "ro062",
+  "t": "Como Dios",
+  "y": 2003,
+  "d": "Tom Shadyac",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Almighty Me",
+    "autores": [
+     "Robert Bausch"
+    ],
+    "anio": "1991",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q114839022"
+   }
+  ]
+ },
+ {
+  "id": "az020",
+  "t": "Crepúsculo",
+  "y": 2008,
+  "d": "Catherine Hardwicke",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Crepúsculo",
+    "autores": [
+     "Stephenie Meyer"
+    ],
+    "anio": "2005",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q189378"
+   }
+  ]
+ },
+ {
+  "id": "ve050",
+  "t": "Crueles intenciones",
+  "y": 1999,
+  "d": "Roger Kumble",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Las amistades peligrosas",
+    "autores": [
+     "Pierre Choderlos de Laclos"
+    ],
+    "anio": "1782",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q862050"
+   }
+  ]
+ },
+ {
+  "id": "ve005",
+  "t": "Cuando éramos soldados",
+  "y": 2002,
+  "d": "Randall Wallace",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "We Were Soldiers Once… And Young",
+    "autores": [
+     "Hal Moore",
+     "Joseph L. Galloway"
+    ],
+    "anio": "1992",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2376852"
+   }
+  ]
+ },
+ {
+  "id": "in005",
+  "t": "Cómo entrenar a tu dragón",
+  "y": 2010,
+  "d": "Chris Sanders, Dean DeBlois",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "How to Train Your Dragon",
+    "autores": [
+     "Cressida Cowell"
+    ],
+    "anio": "2003",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q21043193"
+   }
+  ]
+ },
+ {
+  "id": "ro104",
+  "t": "Desafío total",
+  "y": 1990,
+  "d": "Paul Verhoeven",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Podemos recordarlo por usted al por mayor",
+    "autores": [
+     "Philip K. Dick"
+    ],
+    "anio": "1966",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1811390"
+   }
+  ]
+ },
+ {
+  "id": "gr008",
+  "t": "Desayuno con diamantes",
+  "y": 1961,
+  "d": "Blake Edwards",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Breakfast at Tiffany's",
+    "autores": [
+     "Truman Capote"
+    ],
+    "anio": "1958",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q849930"
+   }
+  ]
+ },
+ {
+  "id": "gr082",
+  "t": "Doce hombres sin piedad",
+  "y": 1957,
+  "d": "Sidney Lumet",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Twelve Angry Men",
+    "autores": [
+     "Reginald Rose"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q13709586"
+   }
+  ]
+ },
+ {
+  "id": "am098",
+  "t": "Donnie Brasco",
+  "y": 1997,
+  "d": "Mike Newell",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Donnie Brasco: My Undercover Life in the Mafia",
+    "autores": [
+     "Joseph D. Pistone"
+    ],
+    "anio": "1988",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5296635"
+   }
+  ]
+ },
+ {
+  "id": "am029",
+  "t": "Drive",
+  "y": 2011,
+  "d": "Nicolas Winding Refn",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Drive",
+    "autores": [
+     "James Sallis"
+    ],
+    "anio": "2005",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q16630058"
+   }
+  ]
+ },
+ {
+  "id": "am057",
+  "t": "Drácula de Bram Stoker",
+  "y": 1992,
+  "d": "Francis Ford Coppola",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Drácula",
+    "autores": [
+     "Bram Stoker"
+    ],
+    "anio": "1897",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q41542"
+   }
+  ]
+ },
+ {
+  "id": "am093",
+  "t": "El Grinch",
+  "y": 2000,
+  "d": "Ron Howard",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "¡Cómo el Grinch robó la Navidad!",
+    "autores": [
+     "Dr. Seuss"
+    ],
+    "anio": "1957",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q446612"
+   }
+  ]
+ },
+ {
+  "id": "es117",
+  "t": "El bosque animado",
+  "y": 1987,
+  "d": "José Luis Cuerda",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El bosque animado",
+    "autores": [
+     "Wenceslao Fernández Flórez"
+    ],
+    "anio": "1943",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q20502987"
+   }
+  ]
+ },
+ {
+  "id": "gr045",
+  "t": "El caso Bourne",
+  "y": 2002,
+  "d": "Doug Liman",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Bourne Identity",
+    "autores": [
+     "Robert Ludlum"
+    ],
+    "anio": "1980",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q592078"
+   }
+  ]
+ },
+ {
+  "id": "ve049",
+  "t": "El coleccionista de huesos",
+  "y": 1999,
+  "d": "Phillip Noyce",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El coleccionista de huesos",
+    "autores": [
+     "Jeffery Deaver"
+    ],
+    "anio": "1997",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2518676"
+   }
+  ]
+ },
+ {
+  "id": "am067",
+  "t": "El color del dinero",
+  "y": 1986,
+  "d": "Martin Scorsese",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El color del dinero",
+    "autores": [
+     "Walter Tevis"
+    ],
+    "anio": "1984",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q19867685"
+   }
+  ]
+ },
+ {
+  "id": "az069",
+  "t": "El curioso caso de Benjamin Button",
+  "y": 2008,
+  "d": "David Fincher",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El curioso caso de Benjamin Button",
+    "autores": [
+     "F. Scott Fitzgerald"
+    ],
+    "anio": "1922",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2574830"
+   }
+  ]
+ },
+ {
+  "id": "ro016",
+  "t": "El código Da Vinci",
+  "y": 2006,
+  "d": "Ron Howard",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El código Da Vinci",
+    "autores": [
+     "Dan Brown"
+    ],
+    "anio": "2003",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q81689"
+   }
+  ]
+ },
+ {
+  "id": "gr003",
+  "t": "El diablo viste de Prada",
+  "y": 2006,
+  "d": "David Frankel",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The devil wears Prada",
+    "autores": [
+     "Lauren Weisberger"
+    ],
+    "anio": "2003",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2037865"
+   }
+  ]
+ },
+ {
+  "id": "ve081",
+  "t": "El diario de Bridget Jones",
+  "y": 2001,
+  "d": "Sharon Maguire",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Bridget Jones's Diary",
+    "autores": [
+     "Helen Fielding"
+    ],
+    "anio": "1996",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2387225"
+   }
+  ]
+ },
+ {
+  "id": "gr007",
+  "t": "El exorcista",
+  "y": 1973,
+  "d": "William Friedkin",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El exorcista",
+    "autores": [
+     "William Peter Blatty"
+    ],
+    "anio": "1971",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1193210"
+   }
+  ]
+ },
+ {
+  "id": "ve068",
+  "t": "El gigante de hierro",
+  "y": 1999,
+  "d": "Brad Bird",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El gigante de hierro",
+    "autores": [
+     "Ted Hughes"
+    ],
+    "anio": "1968",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q3820039"
+   }
+  ]
+ },
+ {
+  "id": "gr107",
+  "t": "El graduado",
+  "y": 1967,
+  "d": "Mike Nichols",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Graduate",
+    "autores": [
+     "Charles Webb"
+    ],
+    "anio": "1963",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q6725109"
+   }
+  ]
+ },
+ {
+  "id": "gr125",
+  "t": "El gran Gatsby",
+  "y": 2013,
+  "d": "Baz Luhrmann",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El gran Gatsby",
+    "autores": [
+     "F. Scott Fitzgerald"
+    ],
+    "anio": "1925",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q214371"
+   }
+  ]
+ },
+ {
+  "id": "ve120",
+  "t": "El hombre de la máscara de hierro",
+  "y": 1998,
+  "d": "Randall Wallace",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El vizconde de Bragelonne",
+    "autores": [
+     "Alejandro Dumas"
+    ],
+    "anio": "1847",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q769001"
+   }
+  ]
+ },
+ {
+  "id": "gr073",
+  "t": "El hundimiento",
+  "y": 2004,
+  "d": "Oliver Hirschbiegel",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Memorias: Hitler y el Tercer Reich vistos desde dentro",
+    "autores": [
+     "Albert Speer"
+    ],
+    "anio": "1969",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q1354668"
+   },
+   {
+    "titulo": "Inside Hitler's Bunker",
+    "autores": [
+     "Joachim Fest"
+    ],
+    "anio": "2002",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q6037603"
+   },
+   {
+    "titulo": "Hasta la hora final",
+    "autores": [
+     "Melissa Müller",
+     "Traudl Junge"
+    ],
+    "anio": "2002",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7897680"
+   }
+  ]
+ },
+ {
+  "id": "ve128",
+  "t": "El lado bueno de las cosas",
+  "y": 2012,
+  "d": "David O. Russell",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Silver Linings Playbook",
+    "autores": [
+     "Matthew Quick"
+    ],
+    "anio": "2008",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q3018953"
+   }
+  ]
+ },
+ {
+  "id": "ro073",
+  "t": "El libro de la selva",
+  "y": 1967,
+  "d": "Wolfgang Reitherman",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El libro de la selva",
+    "autores": [],
+    "anio": "1894",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q189509"
+   }
+  ]
+ },
+ {
+  "id": "az103",
+  "t": "El lobo de Wall Street",
+  "y": 2013,
+  "d": "Martin Scorsese",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El lobo de Wall Street",
+    "autores": [
+     "Jordan Belfort"
+    ],
+    "anio": "2007",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q19902843"
+   }
+  ]
+ },
+ {
+  "id": "gr128",
+  "t": "El niño con el pijama de rayas",
+  "y": 2008,
+  "d": "Mark Herman",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El niño con el pijama de rayas",
+    "autores": [
+     "John Boyne"
+    ],
+    "anio": "2006",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q322156"
+   }
+  ]
+ },
+ {
+  "id": "am066",
+  "t": "El paciente inglés",
+  "y": 1996,
+  "d": "Anthony Minghella",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El paciente inglés",
+    "autores": [
+     "Michael Ondaatje"
+    ],
+    "anio": "1992",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1292533"
+   }
+  ]
+ },
+ {
+  "id": "az039",
+  "t": "El padrino",
+  "y": 1972,
+  "d": "Francis Ford Coppola",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El padrino",
+    "autores": [
+     "Mario Puzo"
+    ],
+    "anio": "1969",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q243556"
+   }
+  ]
+ },
+ {
+  "id": "az125",
+  "t": "El pianista",
+  "y": 2002,
+  "d": "Roman Polanski",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El pianista del gueto de Varsovia",
+    "autores": [
+     "Władysław Szpilman"
+    ],
+    "anio": "1946",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2641481"
+   },
+   {
+    "titulo": "Śmierć Miasta",
+    "autores": [
+     "Władysław Szpilman"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q10396623"
+   }
+  ]
+ },
+ {
+  "id": "gr118",
+  "t": "El planeta de los simios",
+  "y": 1968,
+  "d": "Franklin J. Schaffner",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El planeta de los simios",
+    "autores": [
+     "Pierre Boulle"
+    ],
+    "anio": "1963",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2418926"
+   }
+  ]
+ },
+ {
+  "id": "az119",
+  "t": "El planeta de los simios",
+  "y": 2001,
+  "d": "Tim Burton",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El planeta de los simios",
+    "autores": [
+     "Pierre Boulle"
+    ],
+    "anio": "1963",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2418926"
+   }
+  ]
+ },
+ {
+  "id": "in094",
+  "t": "El planeta del tesoro",
+  "y": 2002,
+  "d": "John Musker, Ron Clements",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La isla del tesoro",
+    "autores": [
+     "Robert Louis Stevenson"
+    ],
+    "anio": "1883",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q185118"
+   }
+  ]
+ },
+ {
+  "id": "gr043",
+  "t": "El puente sobre el río Kwai",
+  "y": 1957,
+  "d": "David Lean",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El puente sobre el río Kwai",
+    "autores": [
+     "Pierre Boulle"
+    ],
+    "anio": "1952",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1211785"
+   }
+  ]
+ },
+ {
+  "id": "az032",
+  "t": "El renacido",
+  "y": 2015,
+  "d": "Alejandro González Iñárritu",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El renacido (novela)",
+    "autores": [
+     "Michael Punke"
+    ],
+    "anio": "2002",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q18286924"
+   }
+  ]
+ },
+ {
+  "id": "az120",
+  "t": "El resplandor",
+  "y": 1980,
+  "d": "Stanley Kubrick",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El resplandor",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1977",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q470937"
+   }
+  ]
+ },
+ {
+  "id": "am004",
+  "t": "Enredados",
+  "y": 2010,
+  "d": "Nathan Greno, Byron Howard",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Rapunzel",
+    "autores": [
+     "Hermanos Grimm",
+     "Jacob Grimm",
+     "Wilhelm Grimm"
+    ],
+    "anio": "1812",
+    "tipos": [
+     "cuento de hadas"
+    ],
+    "wd": "Q273585"
+   }
+  ]
+ },
+ {
+  "id": "ro101",
+  "t": "Entrevista con el vampiro",
+  "y": 1994,
+  "d": "Neil Jordan",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Entrevista con el vampiro",
+    "autores": [
+     "Anne Rice"
+    ],
+    "anio": "1976",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q176470"
+   }
+  ]
+ },
+ {
+  "id": "gr050",
+  "t": "Espartaco",
+  "y": 1960,
+  "d": "Stanley Kubrick",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Espartaco",
+    "autores": [
+     "Howard Fast"
+    ],
+    "anio": "1951",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q1452613"
+   }
+  ]
+ },
+ {
+  "id": "ro075",
+  "t": "Frozen",
+  "y": 2013,
+  "d": "Chris Buck, Jennifer Lee",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La reina de las nieves",
+    "autores": [
+     "Hans Christian Andersen"
+    ],
+    "anio": "1844",
+    "tipos": [
+     "cuento de hadas literario",
+     "obra literaria"
+    ],
+    "wd": "Q11880"
+   }
+  ]
+ },
+ {
+  "id": "az003",
+  "t": "Harry Potter y la piedra filosofal",
+  "y": 2001,
+  "d": "Chris Columbus",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Harry Potter y la piedra filosofal",
+    "autores": [
+     "J. K. Rowling"
+    ],
+    "anio": "1997",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q43361"
+   }
+  ]
+ },
+ {
+  "id": "im015",
+  "t": "Historias del Kronen",
+  "y": 1995,
+  "d": "Montxo Armendáriz",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Historias del Kronen",
+    "autores": [
+     "José Ángel Mañas"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5900591"
+   }
+  ]
+ },
+ {
+  "id": "ve029",
+  "t": "Instinto",
+  "y": 1999,
+  "d": "Jon Turteltaub",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Ishmael",
+    "autores": [
+     "Daniel Quinn"
+    ],
+    "anio": "1991",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q206503"
+   }
+  ]
+ },
+ {
+  "id": "ro029",
+  "t": "Invictus",
+  "y": 2009,
+  "d": "Clint Eastwood",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Playing the Enemy: Nelson Mandela and the Game that Made a Nation",
+    "autores": [
+     "John Carlin"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q21519570"
+   }
+  ]
+ },
+ {
+  "id": "am003",
+  "t": "It",
+  "y": 2017,
+  "d": "Andy Muschietti",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "It",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1986",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q602288"
+   }
+  ]
+ },
+ {
+  "id": "nu126",
+  "t": "La Odisea",
+  "y": 2026,
+  "d": "Christopher Nolan",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Odisea",
+    "autores": [
+     "Homero"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q35160"
+   }
+  ]
+ },
+ {
+  "id": "nu118",
+  "t": "La asistenta",
+  "y": 2025,
+  "d": "Paul Feig",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Housemaid",
+    "autores": [
+     "Freida McFadden"
+    ],
+    "anio": "2022",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q121304605"
+   }
+  ]
+ },
+ {
+  "id": "in007",
+  "t": "La bella durmiente",
+  "y": 1959,
+  "d": "Clyde Geronimi",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La bella durmiente",
+    "autores": [
+     "Charles Perrault"
+    ],
+    "anio": "1696",
+    "tipos": [
+     "cuento de hadas",
+     "obra literaria"
+    ],
+    "wd": "Q27134782"
+   }
+  ]
+ },
+ {
+  "id": "az040",
+  "t": "La bella y la bestia",
+  "y": 1991,
+  "d": "Gary Trousdale, Kirk Wise",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La Bella y la Bestia",
+    "autores": [
+     "Gabrielle-Suzanne Barbot de Villeneuve"
+    ],
+    "anio": "",
+    "tipos": [
+     "cuento de hadas",
+     "cuento popular",
+     "tale type"
+    ],
+    "wd": "Q495442"
+   },
+   {
+    "titulo": "La Belle et la Bête",
+    "autores": [
+     "Jeanne-Marie Leprince de Beaumont"
+    ],
+    "anio": "1806",
+    "tipos": [
+     "obra derivada",
+     "obra literaria"
+    ],
+    "wd": "Q60193373"
+   }
+  ]
+ },
+ {
+  "id": "nu128",
+  "t": "La bola negra",
+  "y": 2026,
+  "d": "Javier Calvo, Javier Ambrossi",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La piedra oscura",
+    "autores": [
+     "Alberto Conejero"
+    ],
+    "anio": "2013",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q127256726"
+   }
+  ]
+ },
+ {
+  "id": "ve016",
+  "t": "La carretera",
+  "y": 2009,
+  "d": "John Hillcoat",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La carretera",
+    "autores": [
+     "Cormac McCarthy"
+    ],
+    "anio": "2006",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1140295"
+   }
+  ]
+ },
+ {
+  "id": "ve056",
+  "t": "La casa del reloj en la pared",
+  "y": 2018,
+  "d": "Eli Roth",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The House with a Clock in Its Walls",
+    "autores": [
+     "John Bellairs"
+    ],
+    "anio": "1973",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q4165588"
+   }
+  ]
+ },
+ {
+  "id": "az127",
+  "t": "La chaqueta metálica",
+  "y": 1987,
+  "d": "Stanley Kubrick",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Un chaleco de acero",
+    "autores": [
+     "Gustav Hasford"
+    ],
+    "anio": "1979",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q3873258"
+   }
+  ]
+ },
+ {
+  "id": "am125",
+  "t": "La delgada línea roja",
+  "y": 1998,
+  "d": "Terrence Malick",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Thin Red Line",
+    "autores": [
+     "James Jones"
+    ],
+    "anio": "1962",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q4348077"
+   }
+  ]
+ },
+ {
+  "id": "gr071",
+  "t": "La gran evasión",
+  "y": 1963,
+  "d": "John Sturges",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Great Escape",
+    "autores": [
+     "Paul Brickhill"
+    ],
+    "anio": "1950",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7737743"
+   }
+  ]
+ },
+ {
+  "id": "am096",
+  "t": "La guerra de los mundos",
+  "y": 2005,
+  "d": "Steven Spielberg",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La guerra de los mundos",
+    "autores": [
+     "H. G. Wells"
+    ],
+    "anio": "1897",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q213019"
+   }
+  ]
+ },
+ {
+  "id": "az005",
+  "t": "La historia interminable",
+  "y": 1984,
+  "d": "Wolfgang Petersen",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La historia interminable",
+    "autores": [
+     "Michael Ende"
+    ],
+    "anio": "1979",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q463108"
+   }
+  ]
+ },
+ {
+  "id": "az056",
+  "t": "La jungla de cristal",
+  "y": 1988,
+  "d": "John McTiernan",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Nothing Lasts Forever",
+    "autores": [
+     "Roderick Thorp"
+    ],
+    "anio": "1979",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7062779"
+   }
+  ]
+ },
+ {
+  "id": "ro033",
+  "t": "La leyenda del Zorro",
+  "y": 2005,
+  "d": "Martin Campbell",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Zorro stories",
+    "autores": [
+     "Johnston McCulley"
+    ],
+    "anio": "",
+    "tipos": [
+     "grupo de obras literarias"
+    ],
+    "wd": "Q116453683"
+   }
+  ]
+ },
+ {
+  "id": "az042",
+  "t": "La lista de Schindler",
+  "y": 1993,
+  "d": "Steven Spielberg",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El arca de Schindler",
+    "autores": [
+     "Thomas Keneally"
+    ],
+    "anio": "1982",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1975638"
+   }
+  ]
+ },
+ {
+  "id": "az064",
+  "t": "La milla verde",
+  "y": 1999,
+  "d": "Frank Darabont",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La Milla Verde",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1996",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q466288"
+   }
+  ]
+ },
+ {
+  "id": "gr108",
+  "t": "La máscara del Zorro",
+  "y": 1998,
+  "d": "Martin Campbell",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Zorro stories",
+    "autores": [
+     "Johnston McCulley"
+    ],
+    "anio": "",
+    "tipos": [
+     "grupo de obras literarias"
+    ],
+    "wd": "Q116453683"
+   }
+  ]
+ },
+ {
+  "id": "ve012",
+  "t": "La princesa prometida",
+  "y": 1987,
+  "d": "Rob Reiner",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La princesa prometida",
+    "autores": [
+     "William Goldman"
+    ],
+    "anio": "1973",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1935913"
+   }
+  ]
+ },
+ {
+  "id": "am027",
+  "t": "La red social",
+  "y": 2010,
+  "d": "David Fincher",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Accidental Billionaires",
+    "autores": [
+     "Ben Mezrich"
+    ],
+    "anio": "2009",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2977762"
+   }
+  ]
+ },
+ {
+  "id": "gr047",
+  "t": "La semilla del diablo",
+  "y": 1968,
+  "d": "Roman Polanski",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Rosemary's Baby",
+    "autores": [
+     "Ira Levin"
+    ],
+    "anio": "1967",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1194339"
+   }
+  ]
+ },
+ {
+  "id": "az080",
+  "t": "La sirenita",
+  "y": 1989,
+  "d": "John Musker, Ron Clements",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La sirenita",
+    "autores": [
+     "Hans Christian Andersen"
+    ],
+    "anio": "1837",
+    "tipos": [
+     "cuento de hadas",
+     "obra literaria"
+    ],
+    "wd": "Q11859"
+   }
+  ]
+ },
+ {
+  "id": "nu055",
+  "t": "La sociedad de la nieve",
+  "y": 2023,
+  "d": "J. A. Bayona",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La sociedad de la nieve",
+    "autores": [
+     "Pablo Vierci"
+    ],
+    "anio": "2008",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q124248150"
+   }
+  ]
+ },
+ {
+  "id": "az107",
+  "t": "La tormenta perfecta",
+  "y": 2000,
+  "d": "Wolfgang Petersen",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Perfect Storm",
+    "autores": [
+     "Sebastian Junger"
+    ],
+    "anio": "1997",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q7481191"
+   }
+  ]
+ },
+ {
+  "id": "gr076",
+  "t": "La vida de Pi",
+  "y": 2012,
+  "d": "Ang Lee",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La vida de Pi",
+    "autores": [
+     "Yann Martel"
+    ],
+    "anio": "2001",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q374204"
+   }
+  ]
+ },
+ {
+  "id": "az018",
+  "t": "Leyendas de pasión",
+  "y": 1994,
+  "d": "Edward Zwick",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Legends of The Fall",
+    "autores": [
+     "Jim Harrison"
+    ],
+    "anio": "1978",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q114870671"
+   }
+  ]
+ },
+ {
+  "id": "ro096",
+  "t": "Lo que el viento se llevó",
+  "y": 1939,
+  "d": "Victor Fleming, George Cukor, Sam Wood",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Lo que el viento se llevó",
+    "autores": [
+     "Margaret Mitchell"
+    ],
+    "anio": "1936",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2870"
+   }
+  ]
+ },
+ {
+  "id": "ro084",
+  "t": "Los intocables de Eliot Ness",
+  "y": 1987,
+  "d": "Brian De Palma",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Untouchables",
+    "autores": [
+     "Eliot Ness",
+     "Oscar Fraley"
+    ],
+    "anio": "1957",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q3641719"
+   }
+  ]
+ },
+ {
+  "id": "ro126",
+  "t": "Los juegos del hambre",
+  "y": 2012,
+  "d": "Gary Ross",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los juegos del hambre",
+    "autores": [
+     "Suzanne Collins"
+    ],
+    "anio": "2008",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q11678"
+   }
+  ]
+ },
+ {
+  "id": "gr070",
+  "t": "Los miserables",
+  "y": 2012,
+  "d": "Tom Hooper",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los miserables",
+    "autores": [
+     "Victor Hugo"
+    ],
+    "anio": "1862",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q180736"
+   }
+  ]
+ },
+ {
+  "id": "az065",
+  "t": "Los puentes de Madison",
+  "y": 1995,
+  "d": "Clint Eastwood",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los puentes de Madison (novela)",
+    "autores": [
+     "Robert James Waller"
+    ],
+    "anio": "1992",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q284395"
+   }
+  ]
+ },
+ {
+  "id": "gr038",
+  "t": "Los pájaros",
+  "y": 1963,
+  "d": "Alfred Hitchcock",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los pájaros",
+    "autores": [
+     "Daphne du Maurier"
+    ],
+    "anio": "1952",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7718091"
+   }
+  ]
+ },
+ {
+  "id": "ro039",
+  "t": "Marte",
+  "y": 2015,
+  "d": "Ridley Scott",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El marciano",
+    "autores": [
+     "Andy Weir"
+    ],
+    "anio": "2011",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q17111624"
+   }
+  ]
+ },
+ {
+  "id": "ve021",
+  "t": "Master and Commander",
+  "y": 2003,
+  "d": "Peter Weir",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Capitán de mar y guerra",
+    "autores": [
+     "Patrick O'Brian"
+    ],
+    "anio": "1969",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q923416"
+   }
+  ]
+ },
+ {
+  "id": "gr040",
+  "t": "Memorias de África",
+  "y": 1985,
+  "d": "Sydney Pollack",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Memorias de África",
+    "autores": [
+     "Karen Blixen"
+    ],
+    "anio": "1937",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1756234"
+   }
+  ]
+ },
+ {
+  "id": "gr054",
+  "t": "Misery",
+  "y": 1990,
+  "d": "Rob Reiner",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Miseria",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1987",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q596874"
+   }
+  ]
+ },
+ {
+  "id": "gr059",
+  "t": "My Fair Lady",
+  "y": 1964,
+  "d": "George Cukor",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Pigmalión",
+    "autores": [
+     "George Bernard Shaw"
+    ],
+    "anio": "1913",
+    "tipos": [
+     "obra dramática"
+    ],
+    "wd": "Q637200"
+   }
+  ]
+ },
+ {
+  "id": "am126",
+  "t": "No es país para viejos",
+  "y": 2007,
+  "d": "Joel y Ethan Coen",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "No es país para viejos",
+    "autores": [
+     "Cormac McCarthy"
+    ],
+    "anio": "2005",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q611689"
+   }
+  ]
+ },
+ {
+  "id": "ve079",
+  "t": "Nueve semanas y media",
+  "y": 1986,
+  "d": "Adrian Lyne",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Nine and a Half Weeks",
+    "autores": [
+     "Ingeborg Day"
+    ],
+    "anio": "1978",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q16001220"
+   }
+  ]
+ },
+ {
+  "id": "gr052",
+  "t": "Orgullo y prejuicio",
+  "y": 2005,
+  "d": "Joe Wright",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Orgullo y prejuicio",
+    "autores": [
+     "Jane Austen"
+    ],
+    "anio": "1813",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q170583"
+   }
+  ]
+ },
+ {
+  "id": "in085",
+  "t": "Polar Express",
+  "y": 2004,
+  "d": "Robert Zemeckis",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El Expreso Polar",
+    "autores": [
+     "Chris Van Allsburg"
+    ],
+    "anio": "1985",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1316325"
+   }
+  ]
+ },
+ {
+  "id": "nu121",
+  "t": "Proyecto Salvación",
+  "y": 2026,
+  "d": "Phil Lord, Christopher Miller",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Proyecto Hail Mary",
+    "autores": [
+     "Andy Weir"
+    ],
+    "anio": "2021",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q106852836"
+   }
+  ]
+ },
+ {
+  "id": "am018",
+  "t": "Psicosis",
+  "y": 1960,
+  "d": "Alfred Hitchcock",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Psycho",
+    "autores": [
+     "Robert Bloch"
+    ],
+    "anio": "1959",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1275361"
+   }
+  ]
+ },
+ {
+  "id": "in023",
+  "t": "Robot salvaje",
+  "y": 2024,
+  "d": "Chris Sanders",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "The Wild Robot",
+    "autores": [
+     "Peter Brown"
+    ],
+    "anio": "2016",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q130723969"
+   }
+  ]
+ },
+ {
+  "id": "am100",
+  "t": "Siete años en el Tíbet",
+  "y": 1997,
+  "d": "Jean-Jacques Annaud",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Siete años en el Tíbet",
+    "autores": [
+     "Heinrich Harrer"
+    ],
+    "anio": "1952",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q1149325"
+   }
+  ]
+ },
+ {
+  "id": "am002",
+  "t": "Sin límites",
+  "y": 2011,
+  "d": "Neil Burger",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Dark Fields",
+    "autores": [
+     "Alan Glynn"
+    ],
+    "anio": "2001",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2079142"
+   }
+  ]
+ },
+ {
+  "id": "az008",
+  "t": "Soy leyenda",
+  "y": 2007,
+  "d": "Francis Lawrence",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Soy leyenda",
+    "autores": [
+     "Richard Matheson"
+    ],
+    "anio": "1954",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q734493"
+   }
+  ]
+ },
+ {
+  "id": "az124",
+  "t": "Tarzán",
+  "y": 1999,
+  "d": "Kevin Lima, Chris Buck",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Tarzán de los monos",
+    "autores": [
+     "Edgar Rice Burroughs"
+    ],
+    "anio": "1912",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q655296"
+   }
+  ]
+ },
+ {
+  "id": "az112",
+  "t": "The Ring",
+  "y": 2002,
+  "d": "Gore Verbinski",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Ringu",
+    "autores": [
+     "Kōji Suzuki"
+    ],
+    "anio": "1991",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1344207"
+   }
+  ]
+ },
+ {
+  "id": "az006",
+  "t": "Tiburón",
+  "y": 1975,
+  "d": "Steven Spielberg",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Tiburón",
+    "autores": [
+     "Peter Benchley"
+    ],
+    "anio": "1974",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1322449"
+   }
+  ]
+ },
+ {
+  "id": "gr078",
+  "t": "Tomates verdes fritos",
+  "y": 1991,
+  "d": "Jon Avnet",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Tomates verdes fritos (novela)",
+    "autores": [
+     "Fannie Flagg"
+    ],
+    "anio": "1987",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q427663"
+   }
+  ]
+ },
+ {
+  "id": "ro053",
+  "t": "Troya",
+  "y": 2004,
+  "d": "Wolfgang Petersen",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Ilíada",
+    "autores": [
+     "Homero"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria",
+     "poesía oral"
+    ],
+    "wd": "Q8275"
+   }
+  ]
+ },
+ {
+  "id": "nu098",
+  "t": "Una batalla tras otra",
+  "y": 2025,
+  "d": "Paul Thomas Anderson",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Vineland",
+    "autores": [
+     "Thomas Pynchon"
+    ],
+    "anio": "1990",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2738674"
+   }
+  ]
+ },
+ {
+  "id": "az075",
+  "t": "Una mente maravillosa",
+  "y": 2001,
+  "d": "Ron Howard",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Una mente maravillosa",
+    "autores": [
+     "Sylvia Nasar"
+    ],
+    "anio": "1998",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q1767499"
+   }
+  ]
+ },
+ {
+  "id": "ro061",
+  "t": "Una pareja de tres",
+  "y": 2008,
+  "d": "David Frankel",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Marley & Me",
+    "autores": [
+     "John Grogan"
+    ],
+    "anio": "2005",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2541400"
+   }
+  ]
+ },
+ {
+  "id": "am113",
+  "t": "Uno de los nuestros",
+  "y": 1990,
+  "d": "Martin Scorsese",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Wiseguy",
+    "autores": [
+     "Nicholas Pileggi"
+    ],
+    "anio": "1986",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q2543777"
+   }
+  ]
+ },
+ {
+  "id": "az024",
+  "t": "Viaje al centro de la Tierra",
+  "y": 2008,
+  "d": "Eric Brevig",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Viaje al centro de la Tierra",
+    "autores": [
+     "Julio Verne"
+    ],
+    "anio": "1864",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q219457"
+   }
+  ]
+ },
+ {
+  "id": "nu081",
+  "t": "Wicked",
+  "y": 2024,
+  "d": "Jon M. Chu",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El maravilloso mago de Oz",
+    "autores": [
+     "Lyman Frank Baum"
+    ],
+    "anio": "1900",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q130295"
+   },
+   {
+    "titulo": "Wicked: Memorias de una bruja mala",
+    "autores": [
+     "Gregory Maguire"
+    ],
+    "anio": "1995",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1735754"
+   }
+  ]
+ },
+ {
+  "id": "nu066",
+  "t": "Wonka",
+  "y": 2023,
+  "d": "Paul King",
+  "pop": true,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Charlie y la fábrica de chocolate",
+    "autores": [
+     "Roald Dahl"
+    ],
+    "anio": "1964",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q466605"
+   }
+  ]
+ },
+ {
+  "id": "ro083",
+  "t": "Yo, robot",
+  "y": 2004,
+  "d": "Alex Proyas",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Yo, Robot",
+    "autores": [
+     "Isaac Asimov"
+    ],
+    "anio": "1950",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q393018"
+   },
+   {
+    "titulo": "Las bóvedas de acero",
+    "autores": [
+     "Isaac Asimov"
+    ],
+    "anio": "1954",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q482085"
+   }
+  ]
+ },
+ {
+  "id": "ro070",
+  "t": "¿Conoces a Joe Black?",
+  "y": 1998,
+  "d": "Martin Brest",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La Morte in Vacanza",
+    "autores": [
+     "Alberto Casella"
+    ],
+    "anio": "1924",
+    "tipos": [
+     "obra dramática"
+    ],
+    "wd": "Q3823262"
+   },
+   {
+    "titulo": "Death Takes a Holiday",
+    "autores": [
+     "Walter Ferris"
+    ],
+    "anio": "1930",
+    "tipos": [
+     "obra dramática"
+    ],
+    "wd": "Q137660170"
+   }
+  ]
+ },
+ {
+  "id": "ro018",
+  "t": "¿Quién engañó a Roger Rabbit?",
+  "y": 1988,
+  "d": "Robert Zemeckis",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Who Censored Roger Rabbit?",
+    "autores": [
+     "Gary K. Wolf"
+    ],
+    "anio": "1981",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7997187"
+   }
+  ]
+ },
+ {
+  "id": "ro015",
+  "t": "Ángeles y demonios",
+  "y": 2009,
+  "d": "Ron Howard",
+  "pop": true,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Ángeles y demonios",
+    "autores": [
+     "Dan Brown"
+    ],
+    "anio": "2000",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q182502"
+   }
+  ]
+ },
+ {
+  "id": "ve033",
+  "t": "Alicia en el país de las maravillas",
+  "y": 2010,
+  "d": "Tim Burton",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Alicia en el país de las maravillas",
+    "autores": [
+     "Lewis Carroll"
+    ],
+    "anio": "1865",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q92640"
+   },
+   {
+    "titulo": "A través del espejo y lo que Alicia encontró allí",
+    "autores": [
+     "Lewis Carroll"
+    ],
+    "anio": "1871",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q220331"
+   }
+  ]
+ },
+ {
+  "id": "gr023",
+  "t": "Bajo la misma estrella",
+  "y": 2014,
+  "d": "Josh Boone",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Bajo la misma estrella",
+    "autores": [
+     "John Green"
+    ],
+    "anio": "2012",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q658375"
+   }
+  ]
+ },
+ {
+  "id": "es080",
+  "t": "Blancanieves",
+  "y": 2012,
+  "d": "Pablo Berger",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Blancanieves",
+    "autores": [
+     "Hermanos Grimm"
+    ],
+    "anio": "1812",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q11831"
+   }
+  ]
+ },
+ {
+  "id": "am094",
+  "t": "Call Me by Your Name",
+  "y": 2017,
+  "d": "Luca Guadagnino",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Llámame por tu nombre",
+    "autores": [
+     "André Aciman"
+    ],
+    "anio": "2007",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q3667415"
+   }
+  ]
+ },
+ {
+  "id": "es091",
+  "t": "Carmen",
+  "y": 1983,
+  "d": "Carlos Saura",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Carmen",
+    "autores": [
+     "Prosper Mérimée"
+    ],
+    "anio": "1847",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q674832"
+   }
+  ]
+ },
+ {
+  "id": "es002",
+  "t": "Celda 211",
+  "y": 2009,
+  "d": "Daniel Monzón",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Celda 211",
+    "autores": [
+     "Francisco Pérez Gandul"
+    ],
+    "anio": "2003",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q16490547"
+   }
+  ]
+ },
+ {
+  "id": "in042",
+  "t": "Cenicienta",
+  "y": 1950,
+  "d": "Clyde Geronimi, Wilfred Jackson, Hamilton Luske",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Cenicienta",
+    "autores": [
+     "Charles Perrault"
+    ],
+    "anio": "1697",
+    "tipos": [
+     "cuento de hadas",
+     "obra literaria"
+    ],
+    "wd": "Q2944224"
+   }
+  ]
+ },
+ {
+  "id": "in050",
+  "t": "Chitty Chitty Bang Bang",
+  "y": 1968,
+  "d": "Ken Hughes",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Chitty Chitty Bang Bang",
+    "autores": [
+     "Ian Fleming"
+    ],
+    "anio": "1964",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1940145"
+   }
+  ]
+ },
+ {
+  "id": "gr057",
+  "t": "Cuenta conmigo",
+  "y": 1986,
+  "d": "Rob Reiner",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El cuerpo",
+    "autores": [
+     "Stephen King"
+    ],
+    "anio": "1982",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1214391"
+   }
+  ]
+ },
+ {
+  "id": "nu074",
+  "t": "Culpa mía",
+  "y": 2023,
+  "d": "Domingo González",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Culpa mía",
+    "autores": [
+     "Mercedes Ron"
+    ],
+    "anio": "2017",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q119352871"
+   }
+  ]
+ },
+ {
+  "id": "nu084",
+  "t": "Cónclave",
+  "y": 2024,
+  "d": "Edward Berger",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Cónclave",
+    "autores": [
+     "Robert Harris"
+    ],
+    "anio": "2016",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q56301616"
+   }
+  ]
+ },
+ {
+  "id": "ve058",
+  "t": "Donde viven los monstruos",
+  "y": 2009,
+  "d": "Spike Jonze",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Donde viven los monstruos",
+    "autores": [
+     "Maurice Sendak"
+    ],
+    "anio": "1963",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q13912"
+   }
+  ]
+ },
+ {
+  "id": "in120",
+  "t": "El gato con botas",
+  "y": 2011,
+  "d": "Chris Miller",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Puss in Boots",
+    "autores": [
+     "Charles Perrault"
+    ],
+    "anio": "1695",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q120669834"
+   }
+  ]
+ },
+ {
+  "id": "gr113",
+  "t": "El hombre tranquilo",
+  "y": 1952,
+  "d": "John Ford",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Green Rushes",
+    "autores": [
+     "Maurice Walsh"
+    ],
+    "anio": "1933",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q21469090"
+   }
+  ]
+ },
+ {
+  "id": "am036",
+  "t": "El irlandés",
+  "y": 2019,
+  "d": "Martin Scorsese",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "I Heard You Paint Houses",
+    "autores": [
+     "Charles Brandt"
+    ],
+    "anio": "2004",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q67923105"
+   }
+  ]
+ },
+ {
+  "id": "in046",
+  "t": "El jorobado de Notre Dame",
+  "y": 1996,
+  "d": "Gary Trousdale, Kirk Wise",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Nuestra Señora de París",
+    "autores": [
+     "Victor Hugo"
+    ],
+    "anio": "1831",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q191380"
+   }
+  ]
+ },
+ {
+  "id": "gr041",
+  "t": "El jovencito Frankenstein",
+  "y": 1974,
+  "d": "Mel Brooks",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Frankenstein o El moderno Prometeo",
+    "autores": [
+     "Mary Shelley"
+    ],
+    "anio": "1818",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q150827"
+   }
+  ]
+ },
+ {
+  "id": "nu067",
+  "t": "El maestro que prometió el mar",
+  "y": 2023,
+  "d": "Patricia Font",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Desenterrando el silencio. Antoni Benaiges el maestro que prometió el mar",
+    "autores": [
+     "Francesc Escribano"
+    ],
+    "anio": "2013",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q114014762"
+   }
+  ]
+ },
+ {
+  "id": "am071",
+  "t": "El mago de Oz",
+  "y": 1939,
+  "d": "Victor Fleming",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El maravilloso mago de Oz",
+    "autores": [
+     "Lyman Frank Baum"
+    ],
+    "anio": "1900",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q130295"
+   }
+  ]
+ },
+ {
+  "id": "gr095",
+  "t": "El nombre de la rosa",
+  "y": 1986,
+  "d": "Jean-Jacques Annaud",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "El nombre de la rosa",
+    "autores": [
+     "Umberto Eco"
+    ],
+    "anio": "1980",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q172850"
+   }
+  ]
+ },
+ {
+  "id": "nu022",
+  "t": "El poder del perro",
+  "y": 2021,
+  "d": "Jane Campion",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Power of the Dog",
+    "autores": [
+     "Thomas Savage"
+    ],
+    "anio": "1967",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q108587556"
+   }
+  ]
+ },
+ {
+  "id": "in012",
+  "t": "El príncipe de Egipto",
+  "y": 1998,
+  "d": "Brenda Chapman, Steve Hickner, Simon Wells",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Éxodo",
+    "autores": [
+     "http://www.wikidata.org/.well-known/genid/456ad0bf4ab0e34f005746cc1f58c51e"
+    ],
+    "anio": "",
+    "tipos": [
+     "libro de la Biblia",
+     "obra literaria"
+    ],
+    "wd": "Q9190"
+   }
+  ]
+ },
+ {
+  "id": "gr111",
+  "t": "El submarino",
+  "y": 1981,
+  "d": "Wolfgang Petersen",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Submarino",
+    "autores": [
+     "Lothar-Günther Buchheim"
+    ],
+    "anio": "1973",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1167344"
+   }
+  ]
+ },
+ {
+  "id": "ve026",
+  "t": "El último emperador",
+  "y": 1987,
+  "d": "Bernardo Bertolucci",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The First Half of My Life",
+    "autores": [
+     "Puyi"
+    ],
+    "anio": "1960",
+    "tipos": [
+     "obra escrita",
+     "obra literaria"
+    ],
+    "wd": "Q10296972"
+   }
+  ]
+ },
+ {
+  "id": "nu113",
+  "t": "Frankenstein",
+  "y": 2025,
+  "d": "Guillermo del Toro",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Frankenstein o El moderno Prometeo",
+    "autores": [
+     "Mary Shelley"
+    ],
+    "anio": "1818",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q150827"
+   }
+  ]
+ },
+ {
+  "id": "gr061",
+  "t": "Fuga de Alcatraz",
+  "y": 1979,
+  "d": "Don Siegel",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Escape from Alcatraz",
+    "autores": [
+     "J. Campbell Bruce"
+    ],
+    "anio": "1963",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q3754045"
+   }
+  ]
+ },
+ {
+  "id": "gr035",
+  "t": "Kramer contra Kramer",
+  "y": 1979,
+  "d": "Robert Benton",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Kramer vs. Kramer",
+    "autores": [
+     "Avery Corman"
+    ],
+    "anio": "1977",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q127425840"
+   }
+  ]
+ },
+ {
+  "id": "es127",
+  "t": "La cena",
+  "y": 2025,
+  "d": "Manuel Gómez Pereira",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La cena de los generales",
+    "autores": [
+     "José Luis Alonso de Santos"
+    ],
+    "anio": "2008",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5966113"
+   }
+  ]
+ },
+ {
+  "id": "nu090",
+  "t": "La habitación de al lado",
+  "y": 2024,
+  "d": "Pedro Almodóvar",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Cuál es tu tormento",
+    "autores": [
+     "Sigrid Nunez"
+    ],
+    "anio": "2020",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q105320057"
+   }
+  ]
+ },
+ {
+  "id": "in060",
+  "t": "La invención de Hugo",
+  "y": 2011,
+  "d": "Martin Scorsese",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La invención de Hugo Cabret",
+    "autores": [
+     "Brian Selznick"
+    ],
+    "anio": "2007",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q140036"
+   }
+  ]
+ },
+ {
+  "id": "es108",
+  "t": "La piel que habito",
+  "y": 2011,
+  "d": "Pedro Almodóvar",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Tarantula",
+    "autores": [
+     "Thierry Jonquet"
+    ],
+    "anio": "1984",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q4120049"
+   }
+  ]
+ },
+ {
+  "id": "am116",
+  "t": "La playa",
+  "y": 2000,
+  "d": "Danny Boyle",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "The Beach",
+    "autores": [
+     "Alex Garland"
+    ],
+    "anio": "1996",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1197181"
+   }
+  ]
+ },
+ {
+  "id": "nu065",
+  "t": "La zona de interés",
+  "y": 2023,
+  "d": "Jonathan Glazer",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "La zona de interés",
+    "autores": [
+     "Martin Amis"
+    ],
+    "anio": "2014",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q18162860"
+   }
+  ]
+ },
+ {
+  "id": "es031",
+  "t": "Las bicicletas son para el verano",
+  "y": 1984,
+  "d": "Jaime Chávarri",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Las bicicletas son para el verano",
+    "autores": [
+     "Fernando Fernán Gómez"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5970928"
+   }
+  ]
+ },
+ {
+  "id": "im012",
+  "t": "Las brujas",
+  "y": 1990,
+  "d": "Nicolas Roeg",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Las brujas",
+    "autores": [
+     "Roald Dahl"
+    ],
+    "anio": "6777",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1422745"
+   }
+  ]
+ },
+ {
+  "id": "ve095",
+  "t": "Lawrence de Arabia",
+  "y": 1962,
+  "d": "David Lean",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los siete pilares de la sabiduría",
+    "autores": [
+     "Thomas Edward Lawrence"
+    ],
+    "anio": "1922",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q24323"
+   }
+  ]
+ },
+ {
+  "id": "in090",
+  "t": "Lluvia de albóndigas",
+  "y": 2009,
+  "d": "Phil Lord, Christopher Miller",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Cloudy with a Chance of Meatballs",
+    "autores": [
+     "Judi Barrett"
+    ],
+    "anio": "1978",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q775328"
+   }
+  ]
+ },
+ {
+  "id": "nu042",
+  "t": "Los renglones torcidos de Dios",
+  "y": 2022,
+  "d": "Oriol Paulo",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los renglones torcidos de Dios",
+    "autores": [
+     "Torcuato Luca de Tena Brunet"
+    ],
+    "anio": "1979",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5981151"
+   }
+  ]
+ },
+ {
+  "id": "es006",
+  "t": "Los santos inocentes",
+  "y": 1984,
+  "d": "Mario Camus",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Los santos inocentes",
+    "autores": [
+     "Miguel Delibes"
+    ],
+    "anio": "1981",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1218618"
+   }
+  ]
+ },
+ {
+  "id": "in061",
+  "t": "Merlín el encantador",
+  "y": 1963,
+  "d": "Wolfgang Reitherman",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La espada en la piedra",
+    "autores": [
+     "T. H. White"
+    ],
+    "anio": "1938",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q3205402"
+   }
+  ]
+ },
+ {
+  "id": "am107",
+  "t": "Noche en el museo",
+  "y": 2006,
+  "d": "Shawn Levy",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "The Night at the Museum",
+    "autores": [
+     "Milan Trenc"
+    ],
+    "anio": "1993",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7754132"
+   }
+  ]
+ },
+ {
+  "id": "nu096",
+  "t": "Nosferatu",
+  "y": 2024,
+  "d": "Robert Eggers",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Drácula",
+    "autores": [
+     "Bram Stoker"
+    ],
+    "anio": "1897",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q41542"
+   }
+  ]
+ },
+ {
+  "id": "in106",
+  "t": "Oliver y su pandilla",
+  "y": 1988,
+  "d": "George Scribner",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Oliver Twist",
+    "autores": [
+     "Charles Dickens"
+    ],
+    "anio": "1839",
+    "tipos": [
+     "novela por entregas",
+     "obra literaria"
+    ],
+    "wd": "Q164974"
+   }
+  ]
+ },
+ {
+  "id": "es121",
+  "t": "Pa negre",
+  "y": 2010,
+  "d": "Agustí Villaronga",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Pan negro",
+    "autores": [
+     "Emili Teixidor"
+    ],
+    "anio": "2003",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q12397047"
+   },
+   {
+    "titulo": "Retrato de un asesino de pájaros",
+    "autores": [
+     "Emili Teixidor"
+    ],
+    "anio": "1988",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q85960414"
+   }
+  ]
+ },
+ {
+  "id": "am079",
+  "t": "Papillon",
+  "y": 1973,
+  "d": "Franklin J. Schaffner",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Papillon",
+    "autores": [
+     "Henri Charrière"
+    ],
+    "anio": "1969",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q937861"
+   }
+  ]
+ },
+ {
+  "id": "am109",
+  "t": "Pesadilla antes de Navidad",
+  "y": 1993,
+  "d": "Henry Selick",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "The Nightmare Before Christmas",
+    "autores": [
+     "Tim Burton"
+    ],
+    "anio": "1982",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q136673038"
+   }
+  ]
+ },
+ {
+  "id": "in022",
+  "t": "Pinocho",
+  "y": 1940,
+  "d": "Ben Sharpsteen, Hamilton Luske",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "La llave de oro o las aventuras de Buratino",
+    "autores": [
+     "Alekséi Nikoláyevich Tolstói"
+    ],
+    "anio": "1936",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q1972808"
+   },
+   {
+    "titulo": "Las aventuras de Pinocho",
+    "autores": [
+     "Carlo Collodi"
+    ],
+    "anio": "1883",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q8065468"
+   }
+  ]
+ },
+ {
+  "id": "nu057",
+  "t": "Pobres criaturas",
+  "y": 2023,
+  "d": "Yorgos Lanthimos",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "¡Pobres Criaturas!",
+    "autores": [
+     "Alasdair Gray"
+    ],
+    "anio": "1992",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q7228828"
+   }
+  ]
+ },
+ {
+  "id": "nu095",
+  "t": "Romper el círculo",
+  "y": 2024,
+  "d": "Justin Baldoni",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Romper el círculo (novela)",
+    "autores": [
+     "Colleen Hoover"
+    ],
+    "anio": "2016",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q94292018"
+   }
+  ]
+ },
+ {
+  "id": "nu036",
+  "t": "Sin novedad en el frente",
+  "y": 2022,
+  "d": "Edward Berger",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Sin novedad en el frente",
+    "autores": [
+     "Erich Maria Remarque"
+    ],
+    "anio": "1928",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q207332"
+   }
+  ]
+ },
+ {
+  "id": "nu019",
+  "t": "Sin tiempo para morir",
+  "y": 2021,
+  "d": "Cary Joji Fukunaga",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Sólo se vive dos veces",
+    "autores": [
+     "Ian Fleming"
+    ],
+    "anio": "1964",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q1262456"
+   }
+  ]
+ },
+ {
+  "id": "in069",
+  "t": "Stuart Little",
+  "y": 1999,
+  "d": "Rob Minkoff",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Stuart Little",
+    "autores": [
+     "E. B. White"
+    ],
+    "anio": "1945",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q5241443"
+   }
+  ]
+ },
+ {
+  "id": "am053",
+  "t": "The Imitation Game",
+  "y": 2014,
+  "d": "Morten Tyldum",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Alan Turing: The Enigma",
+    "autores": [
+     "Andrew Hodges"
+    ],
+    "anio": "1983",
+    "tipos": [
+     "obra escrita"
+    ],
+    "wd": "Q34308373"
+   }
+  ]
+ },
+ {
+  "id": "in075",
+  "t": "Tiana y el sapo",
+  "y": 2009,
+  "d": "John Musker, Ron Clements",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El príncipe rana",
+    "autores": [
+     "Hermanos Grimm",
+     "Jacob Grimm",
+     "Wilhelm Grimm"
+    ],
+    "anio": "1812",
+    "tipos": [
+     "cuento de hadas",
+     "obra literaria"
+    ],
+    "wd": "Q11850"
+   }
+  ]
+ },
+ {
+  "id": "in081",
+  "t": "Tod y Toby",
+  "y": 1981,
+  "d": "Ted Berman, Richard Rich, Art Stevens",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "El zorro y el sabueso",
+    "autores": [
+     "Daniel P. Mannix"
+    ],
+    "anio": "1967",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q918060"
+   }
+  ]
+ },
+ {
+  "id": "es015",
+  "t": "Tres metros sobre el cielo",
+  "y": 2010,
+  "d": "Fernando González Molina",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Tres metros sobre el cielo",
+    "autores": [
+     "Federico Moccia"
+    ],
+    "anio": "1992",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q2253999"
+   }
+  ]
+ },
+ {
+  "id": "es025",
+  "t": "Un monstruo viene a verme",
+  "y": 2016,
+  "d": "J. A. Bayona",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "Un monstruo viene a verme",
+    "autores": [
+     "Patrick Ness"
+    ],
+    "anio": "2011",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q4658340"
+   }
+  ]
+ },
+ {
+  "id": "in028",
+  "t": "Un mundo de fantasía",
+  "y": 1971,
+  "d": "Mel Stuart",
+  "pop": false,
+  "fam": true,
+  "obras": [
+   {
+    "titulo": "Charlie y la fábrica de chocolate",
+    "autores": [
+     "Roald Dahl"
+    ],
+    "anio": "1964",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q466605"
+   }
+  ]
+ },
+ {
+  "id": "es055",
+  "t": "¡Ay, Carmela!",
+  "y": 1990,
+  "d": "Carlos Saura",
+  "pop": false,
+  "fam": false,
+  "obras": [
+   {
+    "titulo": "¡Ay, Carmela!",
+    "autores": [
+     "José Sanchis Sinisterra"
+    ],
+    "anio": "",
+    "tipos": [
+     "obra literaria"
+    ],
+    "wd": "Q4830736"
+   }
+  ]
+ }
+]
