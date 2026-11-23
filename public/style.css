@@ -1564,6 +1564,8 @@ body[data-view="compat"] .duel-bar{width:100%;max-width:560px;margin-inline:auto
 .amz-libro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .amz-mini{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--amz-bg);color:var(--amz-tx);border:1.5px solid var(--amz-bd);font-weight:800;font-size:14px;text-decoration:none}
 .amz-mini svg{width:18px;height:18px;flex:none}
+/* En papel: color de página, con letra de tinta (16:1) */
+.c-papel{--amz-bg:#e8e2d7;--amz-tx:#1b0f08;--amz-bd:#e8e2d7}
 .amz-frase a{color:var(--neon);font-weight:700}
 /* La hoja «Antes de ir a…»: dos botones iguales en tamaño, color y letra */
 .permiso-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}

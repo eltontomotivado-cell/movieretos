@@ -4981,12 +4981,12 @@ function libroHTML(b, w){
    elección se guarda 12 meses en mr.permiso y se cambia en /legal#cookies. Los clics se cuentan en /uso, sin datos. */
 const AMZ = typeof AMAZON !== "undefined" && AMAZON && typeof AMAZON.tag === "string" && /^[a-z0-9-]+-21$/.test(AMAZON.tag) ? AMAZON : null;
 const AMZ_AUDIBLE = "AMSTM1450129210001";   // el actionCode de los enlaces de Audible para afiliados
-const AMZ_NOMBRE = {audible:"Audible", kindle:"Kindle Unlimited", ebook:"Amazon"};
+const AMZ_NOMBRE = {audible:"Audible", kindle:"Kindle Unlimited", ebook:"Amazon", papel:"Amazon"};
 const AMZ_FRASE = "En calidad de Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables.";
 function amzUrl(k, asin, con){
   const t = con && AMZ ? AMZ.tag : "";
   if(k === "kindle") return "https://www.amazon.es/kindle-dbs/hz/signup" + (t ? "?tag=" + t : "");
-  if(k === "ebook") return "https://www.amazon.es/dp/" + asin + (t ? "?tag=" + t : "");
+  if(k === "ebook" || k === "papel") return "https://www.amazon.es/dp/" + asin + (t ? "?tag=" + t : "");
   const base = asin ? "https://www.amazon.es/hz/audible/mlp/mfpdp/" + asin : "https://www.amazon.es/hz/audible/mlp/mdp/discovery";
   return base + (t ? `?actionCode=${AMZ_AUDIBLE}&tag=${t}` : "");
 }
@@ -4996,7 +4996,7 @@ function permiso(){
   return p && typeof p.a === "boolean" && Date.now() - (+p.ts || 0) < 365 * 864e5 ? p.a : null;
 }
 const amzRel = con => con ? "nofollow sponsored noopener" : "nofollow noopener noreferrer";
-const amzClave = (k, asin) => "amazon." + (asin ? (k === "ebook" ? "ebook" : "libro") : k);
+const amzClave = (k, asin) => "amazon." + (asin ? (k === "ebook" || k === "papel" ? k : "libro") : k);
 const amzLink = (k, asin, html, cls) => { const con = permiso() === true; return `<a class="${cls}" href="${amzUrl(k, asin, con)}" target="_blank" rel="${amzRel(con)}" data-amz="${k}"${asin ? ` data-asin="${asin}"` : ""}>${html}</a>`; };
 /* Botón grande de la suscripción: icono genérico, lo que hace en grande, una línea debajo y «Publicidad» al lado */
 function amzTile(k, titulo, txt){
@@ -5031,12 +5031,12 @@ VIEWS.historias = {
   top: () => topBack("Historias", "movieRetos"),
   body(){
     const asin = x => AMZ && typeof x === "string" && /^[A-Z0-9]{10}$/.test(x) ? x : "";
-    const lista = HIST.map(b => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; const au = asin(b.au), kd = asin(b.kd); return `<li class="hist">
+    const lista = HIST.map(b => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; const au = asin(b.au), kd = asin(b.kd), pa = asin(b.pa); return `<li class="hist">
       ${libroHTML(b, 92)}
       <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
         <p class="hist-d">${esc(b.d)}</p>
-        ${au || kd ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}<span class="amz-tag">Publicidad · enlace de afiliado</span></span>` : ""}
+        ${au || kd || pa ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}${pa ? amzLink("papel", pa, `${I.book}<span>Leer en papel</span>`, "amz-mini c-papel") : ""}<span class="amz-tag">Publicidad · enlace de afiliado</span></span>` : ""}
         ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}</div></li>`; }).join("");
     const subs = AMZ ? `<div class="hist-subs" aria-label="Audible y Kindle Unlimited">
         ${amzTile("audible", "Probar gratis en Audible", "Audiolibros para escuchar donde quieras, también sin conexión.")}

@@ -19,11 +19,23 @@
         amazon.es (Audible audiolibros). Sale «Escuchar en Audible». Nunca un enlace escrito a mano: lo monta la web.
      kd (opcional) el ASIN de su libro electrónico (Kindle), en «Detalles del producto» de su página en amazon.es. Sale
         «Leer en Kindle». También lo monta la web.
+     pa (opcional) el ASIN de la edición en papel: en los libros es su ISBN-10 (10 cifras; la última puede ser X).
+        Sale «Leer en papel». Para los libros sin Kindle, o si Diego enlaza la edición en papel.
 
    Ejemplo: {t:"El nombre del viento", a:"Patrick Rothfuss", y:2007, f:"las dos", d:"…", c:"el-nombre-del-viento", l:"#2a1d14"}
 
    Si la lista está vacía, la sección no sale en el inicio. tools/check.js comprueba cada entrada. */
 const HISTORIAS = [
+  {t:"La constelación del Perro", a:"Peter Heller", y:2012, f:"libro", d:"Un piloto, su perro y una avioneta vieja en un mundo casi vacío. Parece otra novela del fin del mundo y es justo lo contrario: va de seguir queriendo cosas. En 2026 la llevó al cine Ridley Scott.", p:"az008", kd:"B0H2YYSJRS"},
+  {t:"Moby Dick", a:"Herman Melville", y:1851, f:"libro", d:"Un capitán con una pierna de marfil y una sola idea: dar caza a la ballena blanca que se la arrancó. Tiene capítulos enteros sobre ballenas que puedes saltarte sin culpa, pero cuando habla Ahab no la sueltas.", p:"ro042", pa:"8491050205"},
+  {t:"Un chico y su perro en el fin del mundo", a:"C. A. Fletcher", y:2019, f:"libro", d:"Gris vive en una isla casi vacía con su familia y sus perros. Cuando un desconocido le roba uno, cruza lo que queda del mundo para recuperarlo. Y guarda una sorpresa que no ves venir.", p:"ve044", pa:"8445008315"},
+  {t:"Dungeon Crawler Carl", a:"Matt Dinniman", y:2020, f:"audiolibro", d:"Se acaba el mundo y lo que queda es un concurso de televisión alienígena dentro de una mazmorra. Carl entra en calzoncillos y con la gata de su ex. Es salvaje, es absurdo y engancha como una serie.", p:"am050", au:"B0FG34FT1G"},
+  {t:"Butcher's Crossing", a:"John Williams", y:1960, f:"libro", d:"Un chico de Harvard deja la ciudad para buscar el Oeste de los libros y acaba en una cacería de búfalos en lo alto de Colorado. Seca, bella y sin piedad. Del autor de Stoner.", p:"gr049", kd:"B00F9HP0KE"},
+  {t:"Un paseo por el bosque", a:"Bill Bryson", y:1998, f:"audiolibro", d:"Bill Bryson decide recorrer los Apalaches a pie sin haber caminado nunca en serio, y se lleva a su amigo Katz, que está aún peor. Te ríes a carcajadas y aprendes más del bosque que en cualquier documental.", p:"gr057", au:"B09HXDQBGY"},
+  {t:"Una noche con Sabrina Love", a:"Pedro Mairal", y:1998, f:"libro", d:"Daniel tiene diecisiete años, vive en un pueblo de Entre Ríos y gana un sorteo para pasar una noche con la diva de la tele que ve a escondidas cada madrugada. El viaje a Buenos Aires le cambia la vida. Tierna y muy divertida.", p:"gr067", kd:"B08LQNFSX8"},
+  {t:"¡Salva al gato!", a:"Blake Snyder", y:2005, f:"audiolibro", d:"Si te gustan los guiones, este es el libro: cómo se construye una película que funciona, con humor y sin rodeos. Después ya no las ves igual. Fíjate en Aladdin cuando reparte su pan.", p:"az079", au:"B0DPJGPZLV"},
+  {t:"Amanecer Rojo", a:"Pierce Brown", y:2014, f:"audiolibro", d:"En Marte mandan los dorados, y Darrow es un rojo que trabaja bajo tierra. Para cambiarlo todo tendrá que hacerse pasar por uno de ellos. Empieza fuerte y no deja de acelerar.", p:"ro126", au:"B08B1VNJQV"},
+  {t:"Tango satánico", a:"László Krasznahorkai", y:1985, f:"libro", d:"Un pueblo perdido de Hungría, lluvia sin fin y la noticia de que vuelve alguien a quien todos daban por muerto. Hipnótica y oscura. Su autor ganó el Nobel en 2025 y Béla Tarr la convirtió en una película de siete horas.", pa:"8416748675"},
 ];
 
 /* Audible y Kindle Unlimited, con el programa de afiliados de Amazon (decisión de Diego, 23 nov 2026: «quiero ser sincero
