@@ -1539,20 +1539,31 @@ body[data-view="compat"] .duel-bar{width:100%;max-width:560px;margin-inline:auto
 /* ---------- Audible y Kindle en «¿Te gustan las historias?» (afiliados de Amazon) ----------
    Sin anuncios ni banners: dos tarjetas sobrias, la explicación sincera de Diego y «Publicidad» al lado de cada enlace.
    Los botones van con borde (no son la acción principal de la página: lo son los libros). */
-.hist-subs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media (max-width:340px){ .hist-subs{grid-template-columns:1fr} }
-.amz-t{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--sala-2);border:1px solid var(--linea);min-width:0}
-.amz-marca{display:flex;align-items:center;min-height:30px}
-.amz-marca b{font:800 19px/1.05 var(--f-ui);letter-spacing:-.01em;color:var(--texto)}
-.amz-marca img{display:block;height:28px;width:auto;max-width:100%}
-.amz-t p{margin:0;font-size:14px;line-height:1.4;color:var(--texto-2)}
-.amz-btn{margin-top:auto}
+/* Audible y Kindle: botones propios (sin logos de Amazon), con icono genérico y un color que recuerda a cada uno.
+   Audible, naranja con letra oscura (8,5:1); Kindle, azul marino con letra blanca (13,6:1) y el azul claro en el borde
+   y el icono, para que se despegue del fondo oscuro. */
+.c-audible{--amz-bg:#f7991c;--amz-tx:#1b0f08;--amz-tx2:#3d2408;--amz-ico-bg:#1b0f08;--amz-ico:#f7991c;--amz-bd:#f7991c}
+.c-kindle{--amz-bg:#232f3e;--amz-tx:#fff;--amz-tx2:#d3deea;--amz-ico-bg:#1a98ff;--amz-ico:#0f1b2a;--amz-bd:#1a98ff}
+.hist-subs{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:700px){ .hist-subs{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.amz-t{display:flex;flex-direction:column;gap:5px;min-width:0}
+.amz-cta{display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 14px;border-radius:14px;background:var(--amz-bg);color:var(--amz-tx);border:1.5px solid var(--amz-bd);text-decoration:none;box-shadow:0 6px 18px #0006;transition:transform .12s,filter .12s}
+.amz-cta:hover{filter:brightness(1.06)}
+.amz-cta:active{transform:translateY(1px)}
+.amz-cta:focus-visible,.amz-mini:focus-visible{outline:3px solid var(--texto);outline-offset:3px}
+.amz-ico{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:var(--amz-ico-bg);color:var(--amz-ico)}
+.amz-ico svg{width:24px;height:24px}
+.amz-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.amz-txt b{font:800 17px/1.15 var(--f-ui);letter-spacing:-.005em}
+.amz-txt small{font-size:14px;line-height:1.35;color:var(--amz-tx2)}
+.amz-go{margin-left:auto;flex:none;font-size:20px;font-weight:800;line-height:1}
 .amz-tag{font-size:13px;color:var(--texto-3)}
 .hist-por{padding:12px 14px;border-radius:12px;background:#f4b41a12;border:1px solid #f4b41a55}
 .hist-por b{display:block;margin-bottom:4px;font:400 18px/1 var(--f-osd);letter-spacing:.08em;text-transform:uppercase;color:var(--oro)}
 .hist-por p{margin:0;font-size:15px;line-height:1.5;color:var(--texto-2);text-wrap:pretty}
 .amz-libro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.amz-libro .pill-btn{text-decoration:none;color:var(--texto)}
+.amz-mini{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--amz-bg);color:var(--amz-tx);border:1.5px solid var(--amz-bd);font-weight:800;font-size:14px;text-decoration:none}
+.amz-mini svg{width:18px;height:18px;flex:none}
 .amz-frase a{color:var(--neon);font-weight:700}
 /* La hoja «Antes de ir a…»: dos botones iguales en tamaño, color y letra */
 .permiso-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}

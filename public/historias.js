@@ -16,7 +16,9 @@
      g  (opcional) true para el cartón gastado, false para que salga limpio. Si no está, va gastado el libro
         anterior al año 2000 (LIBRO_VIEJO en app.js) y limpio el resto.
      au (opcional) el ASIN de su audiolibro en Audible: 10 letras y números, en «Detalles del producto» de su página en
-        amazon.es (Audible audiolibros). Sale «Escúchalo en Audible». Nunca un enlace escrito a mano: lo monta la web.
+        amazon.es (Audible audiolibros). Sale «Escuchar en Audible». Nunca un enlace escrito a mano: lo monta la web.
+     kd (opcional) el ASIN de su libro electrónico (Kindle), en «Detalles del producto» de su página en amazon.es. Sale
+        «Leer en Kindle». También lo monta la web.
 
    Ejemplo: {t:"El nombre del viento", a:"Patrick Rothfuss", y:2007, f:"las dos", d:"…", c:"el-nombre-del-viento", l:"#2a1d14"}
 
@@ -29,8 +31,8 @@ const HISTORIAS = [
    juegos»). Mientras «tag» esté vacío no sale ningún enlace. Con «tag», la sección sale en el inicio aunque todavía no
    haya libros.
      tag    el identificador de afiliado de Diego, tal cual sale en Associates Central (acaba en «-21»)
-     logos  (opcional) los logos oficiales que da Amazon a sus afiliados, sin tocarlos, guardados en public/marcas
-            (por ejemplo "audible.png"). Sin logo sale el nombre escrito.
+   Sin logos de Amazon (decisión de Diego): los botones son nuestros, con un icono genérico, texto claro y colores que
+   recuerdan a Audible y a Kindle. Sus marcas no se meten en botones hechos por nosotros.
    Los enlaces los monta la web con el formato que da Amazon (Kindle: /kindle-dbs/hz/signup; Audible: /hz/audible/mlp/…
    con su actionCode). No se cambian sus parámetros ni pasan por otra dirección. */
-const AMAZON = {tag:"dpmanyo-21", logos:{audible:"", kindle:""}};
+const AMAZON = {tag:"dpmanyo-21"};

@@ -91,6 +91,7 @@ try {
     if (typeof b.d === "string" && b.d.length > 260) warn(`${q}: la frase es larga (${b.d.length} caracteres)`);
     if (/https?:\/\//i.test(JSON.stringify(b))) fail(`${q}: sin enlaces escritos a mano (los de Audible los monta la web con «au»)`);
     if (b.au != null && (typeof b.au !== "string" || !/^[A-Z0-9]{10}$/.test(b.au))) fail(`${q}: «au» es el ASIN del audiolibro en Audible: 10 letras y números, como "B08K8MSQH2"`);
+    if (b.kd != null && (typeof b.kd !== "string" || !/^[A-Z0-9]{10}$/.test(b.kd))) fail(`${q}: «kd» es el ASIN del libro electrónico (Kindle): 10 letras y números, como "B00K7ED54M"`);
     if (b.y != null && !Number.isInteger(b.y)) fail(`${q}: «y» es el año, un número sin comillas`);
     if (b.g != null && typeof b.g !== "boolean") fail(`${q}: «g» es true (cartón gastado) o false (limpio)`);
     if (b.l != null && !/^#[0-9a-f]{6}$/i.test(b.l)) fail(`${q}: «l» es el color del lomo, como "#2a1d14"`);
@@ -98,16 +99,12 @@ try {
     else if (typeof b.c !== "string" || !/^[a-z0-9-]+$/.test(b.c)) fail(`${q}: «c» es el nombre de la portada, en minúsculas y con guiones`);
     else if (!fs.existsSync(path.join(ROOT, "public/libros", b.c + ".webp"))) fail(`${q}: falta la portada public/libros/${b.c}.webp (la prepara tools/portadas.py)`);
   });
-  // Audible y Kindle (afiliados de Amazon): el identificador, los logos y, si están encendidos, la página legal completa
+  // Audible y Kindle (afiliados de Amazon): el identificador, sin logos y, si están encendidos, la página legal completa
   const A = ctxH.A;
   if (A) {
     if (typeof A.tag !== "string" || (A.tag && !/^[a-z0-9-]+-21$/.test(A.tag))) fail("historias.js: AMAZON.tag es el identificador de afiliado de Amazon, tal cual (acaba en «-21»), o \"\" para no enseñar enlaces");
-    for (const k of ["audible", "kindle"]) {
-      const l = A.logos && A.logos[k];
-      if (!l) continue;
-      if (!/^[a-z0-9-]+\.(png|svg|webp)$/.test(l)) fail(`historias.js: AMAZON.logos.${k} es el nombre de un archivo de public/marcas (png, svg o webp)`);
-      else if (!fs.existsSync(path.join(ROOT, "public/marcas", l))) fail(`historias.js: falta el logo public/marcas/${l}`);
-    }
+    const otras = Object.keys(A).filter(k => k !== "tag");
+    if (otras.length) fail(`historias.js: AMAZON solo lleva «tag» (sobra ${otras.join(", ")}). Sin logos de Amazon: los botones son nuestros (decisión de Diego)`);
     if (A.tag) {
       const legal = rd("public/legal.html");
       if (!legal.includes('id="afiliacion"') || !legal.includes("En calidad de Afiliado de Amazon")) fail("legal.html: con enlaces de Amazon hace falta el apartado «Publicidad y afiliación» con la frase de Amazon");
