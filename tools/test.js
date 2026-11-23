@@ -334,10 +334,35 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const [viejo, nuevo] = await p.$$eval(".hist .libro", e => e.map(x => { const i = x.querySelector("img.libro-img"); return { img: i ? i.naturalWidth : -1, uso: !!x.querySelector(".cvhs-uso"), luz: !!x.querySelector(".cvhs-luz") }; }));
     ok(viejo.img > 0 && viejo.uso, "el libro antiguo no sale con su portada real y el cartón gastado");
     ok(nuevo.img === -1 && !nuevo.uso && nuevo.luz, "el libro nuevo sin portada no sale con la inventada, limpia y con su luz");
-    ok((await text(p, ".hist-sec")).includes("ni afiliados"), "no se dice que no hay afiliados");
-    ok(!(await p.$('.hist-sec a[href^="http"]')), "la sección de libros lleva enlaces");
+    ok((await text(p, ".hist-sec")).includes("No hay enlaces de compra"), "sin identificador de Amazon, no se dice que no hay enlaces");
+    ok(!(await p.$('.hist-sec a[href^="http"]')), "sin identificador de Amazon, la sección de libros lleva enlaces");
     await p.click(".hist-p"); await wait(500);
     ok(await p.$("#layer .detail-card"), "«Si te gustó…» no abre la película");
+    // Audible y Kindle: con identificador, dos tarjetas con «Publicidad», la explicación sincera y la hoja de permiso la
+    // primera vez; con el enlace lleva el identificador y sin él no; la elección se recuerda y se puede cambiar en /legal
+    await p.context().route("https://www.amazon.es/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<p>amazon</p>" }));
+    await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
+      'const HISTORIAS = [{t:"Libro de prueba", a:"Autora", y:2015, f:"audiolibro", d:"Una frase de prueba.", au:"B08K8MSQH2"}]; const AMAZON = {tag:"pruebas-21", logos:{audible:"", kindle:""}};' }));
+    await p.goto(BASE + "/?historias"); await p.waitForSelector(".amz-t", { timeout: 6000 });
+    ok((await p.$$(".amz-t")).length === 2 && (await p.$$(".amz-tag")).length === 3, "no salen las dos tarjetas y el libro con «Publicidad»");
+    ok((await text(p, ".hist-por")).includes("sin anuncios") && (await text(p, ".amz-frase")).includes("En calidad de Afiliado de Amazon"), "falta la explicación sincera o la frase de Amazon");
+    ok(await p.$eval('.amz-libro a', a => a.href.includes("/mfpdp/B08K8MSQH2") && a.href.includes("tag=pruebas-21") && a.rel.includes("sponsored")), "el audiolibro no enlaza a Audible con el identificador y rel=sponsored");
+    await p.click('.amz-t a[data-amz="kindle"]');
+    await p.waitForSelector("#layer .permiso-dos", { timeout: 4000 });
+    const [con, sin] = await p.$$eval("#layer .permiso-dos a", e => e.map(a => a.href));
+    ok(con === "https://www.amazon.es/kindle-dbs/hz/signup?tag=pruebas-21" && sin === "https://www.amazon.es/kindle-dbs/hz/signup", "los dos botones de la hoja no llevan a Kindle con y sin el identificador");
+    const [ca, cb] = await p.$$eval("#layer .permiso-dos a", e => e.map(a => { const r = a.getBoundingClientRect(), s = getComputedStyle(a); return [Math.round(r.width), Math.round(r.height), s.backgroundColor, s.fontSize].join(); }));
+    ok(ca === cb, "los dos botones de la hoja no son iguales");
+    const pop = p.context().waitForEvent("page", { timeout: 5000 }).catch(() => null);
+    await p.click('#layer .permiso-dos a[data-permiso="0"]');
+    const tab = await pop; if (tab) await tab.close();
+    await wait(400);
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem("mr.permiso") || "null")?.a === false), "no se recuerda la elección «sin el enlace»");
+    ok(!(await p.$("#layer .permiso-dos")) && await p.$eval('.amz-t a[data-amz="audible"]', a => !a.href.includes("tag=")), "con «sin el enlace», la tarjeta de Audible sigue llevando el identificador");
+    await p.goto(BASE + "/legal#cookies"); await wait(400);
+    ok((await text(p, "#permiso-estado")).includes("sin el enlace"), "/legal no dice qué se eligió");
+    await p.click("#permiso-btn"); await wait(200);
+    ok(await p.evaluate(() => localStorage.getItem("mr.permiso") === null), "«Volver a preguntarme» no borra la elección");
   });
 
   await step("Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan", async () => {
