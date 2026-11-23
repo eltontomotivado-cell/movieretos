@@ -42,6 +42,7 @@ const HISTORIAS = [
   {t:"Odisea", a:"Homero", f:"libro", g:true, d:"El viaje de vuelta a casa más largo de la historia: diez años de tormentas, monstruos y dioses caprichosos. Casi tres mil años después sigue siendo una aventura de las buenas. Christopher Nolan la llevó al cine en 2026.", p:"nu126", kd:"B0H9ZGPSKL"},
   {t:"Hamnet", a:"Maggie O'Farrell", y:2020, f:"libro", d:"Shakespeare tuvo un hijo llamado Hamnet. Maggie O'Farrell imagina su casa de Stratford y, sobre todo, a su madre, Agnes, que entiende las plantas mejor que a la gente. Te parte el corazón con mucha delicadeza.", p:"nu105", kd:"B08VC47CK3"},
   {t:"Cumbres borrascosas", a:"Emily Brontë", y:1847, f:"libro", d:"Heathcliff y Catherine se quieren de una forma tan salvaje que arrasan con todo lo que tienen alrededor. No es una novela romántica: es una tormenta en los páramos de Yorkshire. Emerald Fennell la llevó al cine en 2026.", p:"nu120", kd:"B0BR8N14C6"},
+  {t:"Todo lo que nunca fuimos", a:"Alice Kellen", y:2019, f:"libro", d:"Leah lo ha perdido todo y ha dejado de pintar. Axel, el mejor amigo de su hermano, la acoge en su casa junto al mar, en Australia. Un romance de los que duelen. Este enlace trae también la segunda parte, Todo lo que somos juntos.", p:"gr087", kd:"B081TLDZMY"},
 ];
 
 /* Audible y Kindle Unlimited, con el programa de afiliados de Amazon (decisión de Diego, 23 nov 2026: «quiero ser sincero
