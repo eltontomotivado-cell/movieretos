@@ -25,6 +25,7 @@
    Si la lista está vacía, la sección no sale en el inicio. tools/check.js comprueba cada entrada. */
 const HISTORIAS = [
   {t:"La constelación del Perro", a:"Peter Heller", y:2012, f:"libro", d:"Un piloto, su perro y una avioneta vieja en un mundo casi vacío. Parece otra novela del fin del mundo y es justo lo contrario: va de seguir queriendo cosas. En 2026 la llevó al cine Ridley Scott.", p:"az008", kd:"B0H2YYSJRS"},
+  {t:"Moby Dick", a:"Herman Melville", y:1851, f:"libro", d:"Un capitán con una pierna de marfil y una sola idea: dar caza a la ballena blanca que se la arrancó. Tiene capítulos enteros sobre ballenas que puedes saltarte sin culpa, pero cuando habla Ahab no la sueltas.", p:"ro042"},
 ];
 
 /* Audible y Kindle Unlimited, con el programa de afiliados de Amazon (decisión de Diego, 23 nov 2026: «quiero ser sincero
