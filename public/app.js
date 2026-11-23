@@ -5002,7 +5002,7 @@ const amzLink = (k, asin, html, cls) => { const con = permiso() === true; return
 function amzTile(k, titulo, txt){
   return `<div class="amz-t">
     ${amzLink(k, "", `<span class="amz-ico" aria-hidden="true">${k === "audible" ? I.audio : I.lector}</span><span class="amz-txt"><b>${titulo}</b><small>${txt}</small></span><span class="amz-go" aria-hidden="true">↗</span>`, "amz-cta c-" + k)}
-    <span class="amz-tag">Publicidad</span></div>`;
+    <span class="amz-tag">Publicidad · enlace de afiliado</span></div>`;
 }
 function openPermiso(k, asin){
   const ir = (con, txt) => `<a class="btn secondary" href="${amzUrl(k, asin, con)}" target="_blank" rel="${amzRel(con)}" data-permiso="${con ? 1 : 0}" data-k="${k}"${asin ? ` data-asin="${asin}"` : ""}>${txt}</a>`;
@@ -5036,7 +5036,7 @@ VIEWS.historias = {
       <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
         <p class="hist-d">${esc(b.d)}</p>
-        ${au || kd ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}<span class="amz-tag">Publicidad</span></span>` : ""}
+        ${au || kd ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}<span class="amz-tag">Publicidad · enlace de afiliado</span></span>` : ""}
         ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}</div></li>`; }).join("");
     const subs = AMZ ? `<div class="hist-subs" aria-label="Audible y Kindle Unlimited">
         ${amzTile("audible", "Probar gratis en Audible", "Audiolibros para escuchar donde quieras, también sin conexión.")}

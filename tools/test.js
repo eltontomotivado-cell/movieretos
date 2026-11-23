@@ -344,7 +344,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.route("**/historias.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body:
       'const HISTORIAS = [{t:"Libro de prueba", a:"Autora", y:2015, f:"las dos", d:"Una frase de prueba.", au:"B08K8MSQH2", kd:"B0TESTKD12"}]; const AMAZON = {tag:"pruebas-21"};' }));
     await p.goto(BASE + "/?historias"); await p.waitForSelector(".amz-t", { timeout: 6000 });
-    ok((await p.$$(".amz-t .amz-cta")).length === 2 && (await p.$$(".amz-tag")).length === 3, "no salen los dos botones y el libro con «Publicidad»");
+    ok((await p.$$(".amz-t .amz-cta")).length === 2 && (await p.$$eval(".amz-tag", e => e.filter(x => x.textContent === "Publicidad · enlace de afiliado").length)) === 3, "no salen los dos botones y el libro con «Publicidad · enlace de afiliado»");
     // Botones propios: icono genérico y el nombre escrito, sin imágenes (nada de logos de Amazon)
     const ctas = await p.$$eval(".amz-cta", e => e.map(a => [a.querySelector(".amz-ico svg") ? 1 : 0, a.querySelector("img") ? 1 : 0, a.textContent.trim()]));
     ok(ctas.every(c => c[0] === 1 && c[1] === 0) && ctas[0][2].includes("Probar gratis en Audible") && ctas[1][2].includes("Probar gratis Kindle Unlimited"), "los botones no llevan su icono genérico y su texto, o llevan una imagen");
