@@ -292,11 +292,25 @@ function tapeHTML(f){
 /* ¿Falta alguna película? Correo con el asunto y una plantilla; al lado, copiar la dirección (en el navegador de Instagram o TikTok el enlace al correo a veces no abre nada) */
 const MAIL = "hola@movieretos.com";
 const mailSuggest = () => `mailto:${MAIL}?subject=${encodeURIComponent("Sugerencia de película")}&body=${encodeURIComponent("Hola, echo de menos esta película en movieRetos:\n\nTítulo:\nAño:\n¿Por qué?:\n")}`;
-function suggestHTML(){
-  return `<div class="suggest"><span class="suggest-ico" aria-hidden="true">${I.mail}</span>
-    <span class="suggest-txt"><b>¿Falta alguna película?</b><span>Pídenosla en <a href="${mailSuggest()}">${MAIL}</a></span></span>
-    <button class="btn secondary suggest-cp" data-act="copy-mail" aria-label="Copiar la dirección ${MAIL}">Copiar</button></div>`;
+const mailIdea = () => `mailto:${MAIL}?subject=${encodeURIComponent("Idea para movieRetos")}&body=${encodeURIComponent("Hola, Diego. Se me ha ocurrido esto para movieRetos:\n\n")}`;
+/* «Échame una mano» (23 nov 2026, pedido por Diego: que la gente entre a echarle una mano con la web y las ideas). Tres
+   manos que no cuestan dinero: una idea, una película que falta y pasárselo a alguien. Nunca habla de los libros ni de los
+   enlaces de Amazon: Amazon no deja pedir que se usen sus enlaces para apoyar una web (ver CLAUDE.md). */
+function ayudaHTML(){
+  return `<section class="ayuda" aria-labelledby="ayuda-h">
+    <p class="ayuda-k">Hecho a mano</p>
+    <h2 id="ayuda-h">Échame una mano</h2>
+    <p class="ayuda-t">movieRetos lo hago yo solo, en mis ratos libres, y crece con lo que me contáis. Tu idea puede ser el próximo juego.</p>
+    <div class="ayuda-acts">
+      <a class="pill-btn" href="${mailIdea()}" data-cuenta="ayuda.idea">${I.mail}<span>Mándame una idea</span></a>
+      <a class="pill-btn" href="${mailSuggest()}" data-cuenta="ayuda.peli">${I.tv}<span>Falta una película</span></a>
+      <button class="pill-btn" data-act="share-open">${SHI.more}<span>Pásaselo a alguien</span></button>
+    </div>
+    <p class="ayuda-mail">O escríbeme a <a href="mailto:${MAIL}">${MAIL}</a> <button class="link" data-act="copy-mail" aria-label="Copiar la dirección ${MAIL}">Copiar</button></p>
+  </section>`;
 }
+/* Los toques en enlaces que no pasan por data-act (correos), contados sin datos */
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-cuenta]"); if(a) cuenta(a.dataset.cuenta); }, true);
 /* Estantería del videoclub: se construye una vez y sigue corriendo entre pantallas */
 const SHELF_T0 = performance.now();
 let shelfEl = null;
@@ -1037,6 +1051,7 @@ VIEWS.home = {
               ${kidsOk ? `<span class="seg-mini" role="group" aria-label="Mazo de la partida rápida"><button data-act="home-aud" data-v="normal" aria-pressed="${aud === "normal"}">Normal</button><button data-act="home-aud" data-v="fam" aria-pressed="${aud === "fam"}">Infantil</button></span>` : ""}
             </div>
           </div>
+          ${notaDepHTML()}
         </div>
         <div class="hero-side">${retoCardHTML()}</div>
       </div>
@@ -1050,6 +1065,7 @@ VIEWS.home = {
       </div>
       ${mine}
       <div class="club-box">${puertaHTML()}${historiasHTML()}</div>
+      ${ayudaHTML()}
       <div class="home-low">
         <div class="multi">
           <span class="multi-ico" aria-hidden="true">${I.phones}</span>
@@ -1065,9 +1081,8 @@ VIEWS.home = {
         ${installHTML()}
         ${shareBarHTML("home")}
       </div>
-      ${suggestHTML()}
       <div class="foot-links"><button data-act="go" data-to="reglas">Cómo se juega</button><a href="/ranking">Ranking</a><a href="/legal#aviso-legal">Aviso legal</a><a href="/legal#privacidad">Privacidad</a><a href="/legal#cookies">Cookies</a></div>
-      <p class="foot-note">Gratis, sin registro y sin anuncios.${AMZ ? ` Se mantiene con enlaces de afiliado de Amazon: <a href="/legal#afiliacion">cómo funcionan</a>.` : ""}</p>
+      <p class="foot-note">Gratis, sin registro y sin anuncios.${AMZ ? ` La sección de libros tiene enlaces de afiliado de Amazon: <a href="/legal#afiliacion">cómo funcionan</a>.` : ""}</p>
       <p class="foot-note">Proyecto independiente, sin relación con los estudios. Las películas y los personajes son de sus titulares. <a href="/legal#derechos">Más</a></p>
       <p class="rewind">Rebobine antes de devolver</p>
     </section>`;
@@ -1647,7 +1662,7 @@ function openFilm(id){
   openSheet(`<div class="detail-card">${cardHTML(f)}</div>
     <h2 style="text-align:center">${esc(f.t)}</h2>
     ${RETIRED.has(id) ? "" : `<div class="mine-acts" id="mine-acts">${mineActsHTML(id)}</div>`}
-    ${fichaHTML(f)}${recNoteHTML(f)}${descNoteHTML(f)}
+    ${fichaHTML(f)}${recNoteHTML(f)}${descNoteHTML(f)}${libroDeHTML(f)}
     ${s ? `<div class="stats">
       <div class="stat"><b>${pos>=0?pos+1:"–"}</b><span>Puesto</span></div>
       <div class="stat"><b>${s.w + s.l}</b><span>Duelos</span></div>
@@ -5007,7 +5022,7 @@ function amzTile(k, titulo, txt){
 function openPermiso(k, asin){
   const ir = (con, txt) => `<a class="btn secondary" href="${amzUrl(k, asin, con)}" target="_blank" rel="${amzRel(con)}" data-permiso="${con ? 1 : 0}" data-k="${k}"${asin ? ` data-asin="${asin}"` : ""}>${txt}</a>`;
   openSheet(`<h2>Antes de ir a ${AMZ_NOMBRE[k]}</h2>
-    <p class="lead">Este enlace es de afiliado de Amazon. Si te apuntas desde aquí, Amazon nos paga una pequeña cantidad y a ti no te cuesta nada. Con eso movieRetos sigue gratis, sin anuncios y con juegos nuevos.</p>
+    <p class="lead">Este enlace es de afiliado de Amazon: si compras o te suscribes desde él, Amazon me paga una comisión y a ti no te cuesta más.</p>
     <p class="hint">Para saber que vienes de movieRetos, Amazon usa una cookie suya en su web. Si prefieres que no, ve sin el enlace: llegas al mismo sitio.</p>
     <div class="permiso-dos">${ir(true, "Ir con el enlace de movieRetos")}${ir(false, "Ir sin el enlace")}</div>
     <label class="permiso-rec"><input type="checkbox" id="permiso-rec" checked> Recordar mi elección durante 12 meses</label>
@@ -5029,9 +5044,16 @@ document.addEventListener("click", e => {
 }, true);
 VIEWS.historias = {
   top: () => topBack("Historias", "movieRetos"),
+  mount(){
+    if(S.histFoco == null) return;
+    const el = document.getElementById("libro-" + S.histFoco); S.histFoco = null; if(!el) return;
+    el.classList.add("foco");
+    el.scrollIntoView({block:"center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+    el.focus({preventScroll:true});
+  },
   body(){
     const asin = x => AMZ && typeof x === "string" && /^[A-Z0-9]{10}$/.test(x) ? x : "";
-    const lista = HIST.map(b => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; const au = asin(b.au), kd = asin(b.kd), pa = asin(b.pa); return `<li class="hist">
+    const lista = HIST.map((b, i) => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; const au = asin(b.au), kd = asin(b.kd), pa = asin(b.pa); return `<li class="hist" id="libro-${i}" tabindex="-1">
       ${libroHTML(b, 92)}
       <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
@@ -5043,7 +5065,7 @@ VIEWS.historias = {
         ${amzTile("kindle", "Probar gratis Kindle Unlimited", "Miles de libros para leer en el móvil, la tablet o el Kindle.")}
       </div>
       <p class="hint amz-frase">${AMZ_FRASE} <a href="/legal#afiliacion">Cómo funcionan estos enlaces</a></p>
-      <div class="hist-por"><b>Por qué hay estos enlaces</b><p>Son enlaces de afiliado de Amazon: si te apuntas desde aquí, Amazon nos paga una pequeña cantidad y a ti no te cuesta nada. Con eso movieRetos sigue gratis, sin anuncios, y puedo hacer juegos nuevos. Los libros los elijo yo porque me gustan, no por los enlaces.</p></div>` : "";
+      <div class="hist-por"><b>Cómo son estos enlaces</b><p>Son enlaces de afiliado de Amazon: si compras o te suscribes desde ellos, Amazon me paga una comisión y a ti no te cuesta más. Los libros los elijo yo porque me gustan, no por los enlaces.</p></div>` : "";
     return `<section class="hist-sec">
       <h2 class="hist-h">¿Te gustan las historias?</h2>
       <p class="lead">Libros y audiolibros que me han atrapado, para que las buenas historias no se pierdan.${AMZ ? "" : " No hay enlaces de compra: es solo para quien le apetezca leer."}</p>
@@ -5054,6 +5076,26 @@ VIEWS.historias = {
     </section>`;
   }
 };
+/* La nota del dependiente (23 nov 2026, pedido por Diego: «que el acceso a los libros sea más claro, en una posición
+   destacada, incluso cerca del título»): debajo de Partida rápida, como las tarjetas escritas a mano que dejaban en los
+   videoclubs. Papel crema y torcida, para que no compita con el único botón naranja del inicio. Solo con libros. */
+function notaDepHTML(){
+  if(!HIST.length) return "";
+  return `<button class="nota-dep" data-act="libros" data-from="nota"><span class="nota-k">El dependiente recomienda</span>
+    <span class="nota-t">${I.book}<b>Historias que no se pueden perder</b></span>
+    <span class="nota-s">Los libros detrás de las películas, y otros que me han atrapado</span></button>`;
+}
+/* En la ficha de una película, el libro de la estantería que va con ella («Si te gustó…» al revés). Es un enlace a la página
+   de los libros, no a Amazon. No sale en las retiradas ni en las de toda la familia. */
+function libroDeHTML(f){
+  if(!HIST.length || RETIRED.has(f.id) || f.g.includes("fam")) return "";
+  const i = HIST.findIndex(b => b && b.p === f.id); if(i < 0) return "";
+  const b = HIST[i];
+  /* Si el libro es la novela de esa misma película (Hamnet, Cumbres borrascosas, «Odisea» de «La Odisea»), «El libro original» */
+  const base = t => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^(el|la|los|las|the)\s+/, "").replace(/[^a-z0-9]+/g, "");
+  const k = base(b.t) === base(f.t) ? "El libro original" : "Si te gustó, lee";
+  return `<button class="libro-de" data-act="libros" data-from="ficha" data-i="${i}"><span class="libro-de-ico" aria-hidden="true">${I.book}</span><span class="libro-de-t"><small>${k}</small><b>${esc(b.t)}</b><span>${esc(b.a)}</span></span>${I.chev}</button>`;
+}
 function historiasHTML(){
   // Sin libros, solo si hay Audible y Kindle (AMAZON.tag): entonces lo dice así, sin prometer libros que aún no hay
   if(!HIST.length && !AMZ) return "";
@@ -5353,6 +5395,12 @@ const A = {
   async "copy-share"(){ try{ await navigator.clipboard.writeText(shareText); toast("Texto copiado"); }catch(e){ toast(shareText); } },
   async "share-text"(){ try{ await navigator.share({title:"movieRetos", text:shareText}); }catch(e){} },
   share(){ shareChamp(); },
+  libros(el){
+    cuenta("libros." + (el.dataset.from === "ficha" ? "ficha" : "nota"));
+    S.histFoco = el.dataset.i != null ? +el.dataset.i : null;
+    if(el.dataset.from === "ficha") closeSheet();
+    go("historias");
+  },
   "share-open"(){ openSheet(`<h2>Pásaselo a alguien</h2><p class="lead">Es gratis, sin registro y se juega desde el móvil. Manda el enlace por donde quieras.</p>${shareBarHTML("home", false)}<button class="btn secondary" data-act="close-layer" style="margin-top:14px">Cerrar</button>`); },
   async "sh-copy"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.clipboard.writeText(d.text + " " + d.url); toast("Enlace copiado: pégalo donde quieras"); }catch(e){ toast(d.url); } },
   "sh-app"(el){

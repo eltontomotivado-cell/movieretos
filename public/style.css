@@ -96,6 +96,39 @@ main.fixed{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 .desc-nota i,.desc-nota b{color:#c3e04a}
 .desc-nota b{font-weight:700}
 /* ¿Falta alguna película? (inicio) */
+/* La nota del dependiente: tarjeta de papel crema, un poco torcida y con su cinta, debajo de Partida rápida */
+.nota-dep{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;max-width:440px;margin:8px auto 2px;padding:14px 16px 12px;border-radius:4px;background:#efe6d3;color:#1b0f08;text-align:left;transform:rotate(-1.2deg);box-shadow:0 10px 24px #0007,0 2px 0 #d8ccb4 inset;transition:transform .15s}
+.nota-dep::before{content:"";position:absolute;top:-9px;left:50%;width:74px;height:20px;margin-left:-37px;transform:rotate(2deg);background:#fffdf680;border:1px solid #ffffff55;box-shadow:0 1px 3px #0003}
+.nota-dep:hover,.nota-dep:focus-visible{transform:rotate(0deg) translateY(-1px)}
+.nota-dep:focus-visible{outline:3px solid var(--oro);outline-offset:4px}
+.nota-k{font:400 17px/1 var(--f-osd);letter-spacing:.06em;text-transform:uppercase;color:#8c0027}
+.nota-t{display:flex;align-items:center;gap:8px}
+.nota-t svg{width:22px;height:22px;flex:none;color:#8c0027}
+.nota-t b{font:800 21px/1.05 var(--f-display);text-transform:uppercase;letter-spacing:.01em}
+.nota-s{font-size:14px;line-height:1.35;color:#4a3a2c}
+@media (prefers-reduced-motion: reduce){ .nota-dep{transition:none} }
+/* Échame una mano */
+.ayuda{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:var(--r);border:1px dashed var(--linea);background:var(--sala-2)}
+.ayuda-k{margin:0;font:400 16px/1 var(--f-osd);letter-spacing:.08em;text-transform:uppercase;color:var(--oro)}
+.ayuda h2{margin:0;font:800 26px/1 var(--f-display);text-transform:uppercase}
+.ayuda-t{margin:0;font-size:15px;line-height:1.5;color:var(--texto-2);text-wrap:pretty}
+.ayuda-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.ayuda-acts .pill-btn{flex:1 1 auto;text-decoration:none;color:var(--texto)}
+.ayuda-acts svg{width:18px;height:18px;flex:none;color:var(--oro)}
+.ayuda-mail{margin:2px 0 0;font-size:14px;color:var(--texto-2);overflow-wrap:anywhere}
+.ayuda-mail a{color:var(--neon);font-weight:700}
+/* El libro en la ficha de su película */
+.libro-de{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 12px;border-radius:12px;background:#efe6d3;color:#1b0f08;text-align:left;margin:4px 0}
+.libro-de-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1b0f08;color:#efe6d3}
+.libro-de-ico svg{width:22px;height:22px}
+.libro-de-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.libro-de-t small{font:400 15px/1 var(--f-osd);letter-spacing:.06em;text-transform:uppercase;color:#8c0027}
+.libro-de-t b{font:800 18px/1.1 var(--f-display);text-transform:uppercase}
+.libro-de-t span{font-size:13px;color:#4a3a2c}
+.libro-de > svg{flex:none;color:#1b0f08}
+/* El libro al que se llega desde la nota o la ficha */
+.hist.foco{border-color:var(--oro);box-shadow:0 0 0 2px #f4b41a55,0 0 28px #f4b41a33}
+.hist:focus{outline:none}
 .suggest{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);border:1px dashed var(--linea);background:var(--sala-2)}
 .suggest-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--sala-3);color:var(--oro)}
 .suggest-ico svg{width:22px;height:22px}
@@ -760,6 +793,7 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
   .hero-h em{font-style:normal;color:var(--neon);text-shadow:0 0 18px #ff7a4566}
   .home .tagline{margin:0;max-width:40ch;text-align:left;font-size:clamp(17px,1.3vw,20px);line-height:1.4}
   .hero-main .resume{width:100%;max-width:560px}
+  .hero-main .nota-dep{margin:4px 0 0 6px}
   .play{flex-direction:row;flex-wrap:wrap;align-items:center;gap:22px;margin-top:6px}
   .btn.quick{width:auto;min-width:300px;height:68px;padding:0 38px;font-size:22px}
   .play-sub{flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;font-size:14px}
