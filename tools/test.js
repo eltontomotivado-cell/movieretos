@@ -220,6 +220,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(await p.evaluate(() => window.movieRetos.estado().maquinas.batalla) === "campeona", "movieRetos.estado() no dice que la batalla ha terminado");
     ok(await p.evaluate(() => document.body.dataset.fase) === "campeona", "<body data-fase> no dice «campeona»");
     ok(await p.$(".champ-card .cvhs"), "la campeona sale sin su cinta");
+    // La campeona en 3D: una funda con sus seis caras; al tocarla se da la vuelta y enseña la contraportada con el sello
+    ok((await p.$$(".champ-card.c3d .c3-cara")).length === 6, "la cinta de la campeona no sale en 3D (seis caras)");
+    ok(await p.$(".c3-detras .c3-sello") && await p.$(".c3-detras .c3-barras"), "la contraportada no lleva el sello o el código de barras");
+    await p.waitForTimeout(2200);
+    await p.click(".champ-card.c3d");
+    await p.waitForFunction(() => document.querySelector(".champ-card.c3d").getAttribute("aria-pressed") === "true", null, { timeout: 4000 }).catch(() => {});
+    ok(await p.$eval(".champ-card.c3d", e => e.getAttribute("aria-pressed") === "true" && e.dataset.lado === "detras"), "al tocar la cinta de la campeona no se da la vuelta");
     // Uso anónimo: la visita, la batalla empezada y la terminada llegan a los recuentos (sin identificar a nadie) y se ven
     // en /uso, que solo abre con clave
     await p.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await wait(700);

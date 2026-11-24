@@ -278,6 +278,68 @@ a.btn{text-decoration:none;color:inherit}
 .champ-eyebrow{font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--oro)}
 .champ h1{font-family:var(--f-display);font-weight:900;font-size:clamp(40px,12vw,64px);line-height:.9;text-transform:uppercase}
 .champ-card{width:min(64%,270px);aspect-ratio:10/16.5;margin:0 auto;border-radius:5px;box-shadow:0 0 0 3px var(--oro),0 0 60px #f4b41a66}
+/* La campeona en 3D (caja3dHTML): una funda de 100 × 165 × 24 (en cqw de la caja), con sus seis caras. La mueve
+   caja3dMount; el balanceo de .c3-giro es solo CSS. */
+.champ-card.c3d{position:relative;container-type:inline-size;border-radius:0;box-shadow:none;perspective:430cqw;perspective-origin:50% -20%;margin:6px auto 10px;
+  cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+.champ-card.c3d.cogida{cursor:grabbing}
+.champ-card.c3d::before{content:"";position:absolute;inset:-22% -42%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#f4b41a5c,#f4b41a1f 55%,transparent)}
+.champ-card.c3d::after{content:"";position:absolute;left:4%;right:4%;bottom:-11%;height:9%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#000c,transparent)}
+.champ-card.c3d:focus-visible .c3-frente{outline:3px solid var(--oro);outline-offset:4px}
+.c3-mano,.c3-giro{position:absolute;inset:0;transform-style:preserve-3d}
+.c3-mano{transform:rotateX(-7deg) rotateY(-24deg)}
+.c3-cara{position:absolute;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.c3-frente,.c3-detras{inset:0}
+.c3-frente{transform:translateZ(12cqw)}
+.c3-frente > .vhs{border-radius:1px;box-shadow:none}
+.c3-detras{transform:rotateY(180deg) translateZ(12cqw)}
+.c3-der,.c3-izq{top:0;left:38cqw;width:24cqw;height:100%}
+.c3-der{transform:rotateY(90deg) translateZ(50cqw)}
+.c3-izq{transform:rotateY(-90deg) translateZ(50cqw)}
+.c3-arr,.c3-aba{left:0;top:calc(50% - 12cqw);width:100%;height:24cqw}
+.c3-arr{transform:rotateX(90deg) translateZ(82.5cqw)}
+.c3-aba{transform:rotateX(-90deg) translateZ(82.5cqw)}
+.c3-der,.c3-izq,.c3-arr,.c3-aba{background-color:var(--lomo,#26262b);background-size:48cqw auto,auto;background-blend-mode:multiply,normal}
+.c3-der{background-image:url(textura/grano.webp),linear-gradient(90deg,rgba(0,0,0,.12),rgba(0,0,0,.42))}
+.c3-izq{background-image:url(textura/grano.webp),linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.2))}
+.c3-arr{background-image:url(textura/grano.webp),linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.16))}
+.c3-aba{background-image:url(textura/grano.webp),linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.6))}
+.c3-lt{position:absolute;left:0;right:0;top:0;height:52.9%;display:flex;align-items:center;justify-content:flex-start;padding-top:6cqw;
+  writing-mode:vertical-rl;font-family:var(--f-display);font-weight:900;line-height:1;letter-spacing:.03em;color:#f8efe0;white-space:nowrap;overflow:hidden}
+.c3-rayas{position:absolute;left:0;right:0;top:52.93%;height:24.24%;display:flex;flex-direction:column}
+.c3-rayas i{flex:1}
+.c3-lm{position:absolute;left:0;right:0;bottom:5cqw;display:flex;flex-direction:column;align-items:center;gap:1cqw;font:900 9cqw/1 var(--f-display);color:#f8efe0}
+.c3-lm small{font:700 3.6cqw/1 var(--f-type);opacity:.8}
+.c3-brillo{position:absolute;inset:0;z-index:5;pointer-events:none;mix-blend-mode:screen;background:linear-gradient(105deg,transparent 34%,rgba(255,255,255,.2) 45%,rgba(255,255,255,.06) 51%,transparent 60%) no-repeat;
+  background-size:260% 100%;background-position:calc(50% + var(--b,0) * 1.1%) 0}
+/* Contraportada: de qué va, los datos, el sello y el código de barras, como las de los videoclubs */
+.c3-detras{display:flex;flex-direction:column;gap:2.6cqw;padding:7cqw 7cqw 6cqw;background-color:var(--c3bg,#1a1324);color:#f8efe0;text-align:left;
+  background-image:linear-gradient(rgba(255,255,255,.06),rgba(0,0,0,.18))}
+.c3-detras > *{position:relative;z-index:4}
+.c3-detras > .cvhs-grano,.c3-detras > .cvhs-uso,.c3-detras > .cvhs-luz{position:absolute;z-index:3}
+.c3-k{font:400 4.4cqw/1 var(--f-osd);letter-spacing:.3cqw;color:var(--c3hi,#ffd68a)}
+.c3-t{display:block;font-family:var(--f-display);font-weight:900;line-height:.9;text-transform:uppercase;overflow-wrap:anywhere}
+.c3-foto{position:relative;flex:none;aspect-ratio:16/9;border-radius:1cqw;box-shadow:0 0 0 .6cqw #0006}
+.c3-foto i{position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 .4cqw,transparent .4cqw 1.2cqw),radial-gradient(closest-side,transparent 60%,rgba(0,0,0,.45))}
+.c3-sello{position:absolute;right:-3cqw;top:-5cqw;width:25cqw;aspect-ratio:1;border-radius:50%;display:grid;place-content:center;gap:.6cqw;transform:rotate(12deg);
+  background:radial-gradient(circle at 35% 30%,#ffe9a6,var(--oro) 55%,#a7791f);box-shadow:0 .8cqw 1.6cqw #0008;color:#3a2600;text-align:center;
+  font:900 5.4cqw/1 var(--f-display);text-transform:uppercase}
+.c3-sello small{font:400 3.6cqw/1 var(--f-osd);letter-spacing:.2cqw}
+.c3-sin{font:500 4.3cqw/1.36 var(--f-ui);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:9;overflow:hidden}
+.c3-datos{display:flex;flex-wrap:wrap;gap:1.6cqw 5cqw;font:700 3.9cqw/1.2 var(--f-type)}
+.c3-datos small{display:block;font:400 3.6cqw/1 var(--f-osd);letter-spacing:.2cqw;text-transform:uppercase;color:var(--c3hi,#ffd68a)}
+.c3-pie{margin-top:auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;align-items:end;gap:1cqw 3.5cqw}
+.c3-barras{grid-row:1;grid-column:1;width:34cqw;height:11cqw;padding:1.4cqw 1.6cqw 0;background:#f4efe4;fill:#111;display:block}
+.c3-cod{grid-row:2;grid-column:1;width:34cqw;padding:0 1.6cqw 1cqw;margin-top:-1cqw;background:#f4efe4;color:#111;font:700 2.7cqw/1.3 var(--f-type);letter-spacing:.2cqw;text-align:center;white-space:nowrap}
+.c3-pal{grid-row:1 / 3;grid-column:2;justify-self:center;padding:1cqw 2cqw;border:.5cqw solid currentColor;border-radius:1cqw;font:400 4cqw/1 var(--f-osd);letter-spacing:.3cqw;text-align:center}
+.c3-pie img{grid-row:1 / 3;grid-column:3;height:10cqw;width:auto}
+.c3-pista{margin-top:-4px;font-size:13px;color:var(--texto-3);transition:opacity .4s}
+.champ-card.c3d.tocada + .c3-pista{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .c3-giro{animation:c3-mece 3.6s ease-in-out infinite alternate}
+  .champ-card.c3d.cogida .c3-giro{animation-play-state:paused}
+}
+@keyframes c3-mece{from{transform:rotateY(-6deg) rotateX(1.5deg)}to{transform:rotateY(7deg) rotateX(-1.5deg)}}
 .path{display:flex;flex-direction:column;gap:6px;text-align:left}
 .path li{display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 12px;border-radius:10px;background:var(--sala-2);border:1px solid var(--linea)}
 .path li .rd{font-family:var(--f-type);font-size:12px;color:var(--texto-2);flex:none;width:96px}

@@ -1524,6 +1524,133 @@ async function shareChamp(){
     ${dataUrl ? `<img src="${dataUrl}" alt="Carátula de ${esc(c.t)}, la mejor película de tu batalla" style="width:100%;border-radius:12px;margin-bottom:12px">` : ""}
     <div class="btn-row"><button class="btn secondary" data-act="copy-share">Copiar el texto</button>${navigator.share ? `<button class="btn gold" data-act="share-text">Compartir enlace</button>` : `<button class="btn gold" data-act="close-layer">Listo</button>`}</div>`);
 }
+/* ================= La campeona en 3D ================= */
+/* La cinta de la campeona es una funda de verdad: seis caras hechas con CSS 3D (sin librerías: Zdog o Three.js no pintan la
+   carátula, que es HTML). Entra girando, se mece sola (CSS), se gira con el dedo o el ratón (con inercia y un muelle que la
+   deja de frente o de espaldas) y, al tocarla, se da la vuelta y enseña la contraportada, como las de los videoclubs: de qué
+   va, los datos, el sello de campeona y el código de barras. Las rayas de la carátula siguen por los lomos. */
+const C3D = {visto:""};
+function barrasSVG(id){
+  let h = 2166136261; for(const ch of id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const r = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  let x = 2, out = "";
+  while(x < 92){ const w = 1 + Math.floor(r() * 3); if(r() > .42) out += `<rect x="${x}" y="0" width="${w}" height="30"/>`; x += w; }
+  return `<svg class="c3-barras" viewBox="0 0 96 30" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="2" height="34"/>${out}<rect x="94" y="0" width="2" height="34"/></svg>`;
+}
+function caja3dHTML(f, sello){
+  const p = palHex(f), pal = paleta(f), T = f.t.toUpperCase();
+  const rs = HAS_CINTA ? CintaVHS.rayas(p) : p.map(h => String(h).replace("#", ""));
+  const rayas = `<span class="c3-rayas">${rs.map(c => `<i style="background:#${c}"></i>`).join("")}</span>`;
+  const fsL = Math.max(6, Math.min(14, 78 / Math.max(1, emW(T)))).toFixed(1);
+  const lomo = `<span class="c3-lt" style="font-size:${fsL}cqw">${esc(T)}</span>${rayas}<span class="c3-lm">mR<small>${String(f.n).padStart(3, "0")}</small></span>`;
+  const x = fichaOf(f.id), num = String(f.n).padStart(3, "0");
+  const foto = HAS_CINTA ? CintaVHS.fondo(p, f.id + "·b") : `#${p[2]}`;
+  const datos = [["Año", f.y], ["Dirección", f.d]].concat(f.o > 0 ? [["Óscar", f.o]] : []);
+  return `<div class="champ-card c3d" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(f.t)}. Toca para darle la vuelta a la cinta" style="--lomo:${lomoDe(f)};--c3bg:${pal.bg};--c3hi:${pal.hi}">
+    <div class="c3-mano"><div class="c3-giro">
+      <div class="c3-cara c3-frente">${cardHTML(f)}<i class="c3-brillo" aria-hidden="true"></i></div>
+      <div class="c3-cara c3-detras" aria-hidden="true">
+        <span class="c3-k">VIDEO CASSETTE · VHS · PAL</span>
+        <b class="c3-t" style="font-size:${Math.min(12, fitTitle(f.t, 86, 24, 12))}cqw">${esc(T)}</b>
+        <div class="c3-foto" style="background:${foto}"><i></i>${sello ? `<span class="c3-sello"><small>${esc(sello[0])}</small>${esc(sello[1])}</span>` : ""}</div>
+        ${x ? `<p class="c3-sin">${esc(x.d)}</p>` : ""}
+        <p class="c3-datos">${datos.map(([k, v]) => `<span><small>${k}</small>${esc(v)}</span>`).join("")}</p>
+        <div class="c3-pie">${barrasSVG(f.id)}<span class="c3-cod">8 41${num} ${String(f.y)} ${f.s.toUpperCase()}</span><span class="c3-pal">PAL<br>COLOR</span><img src="/logo/mr-letras.svg" alt=""></div>
+        ${HAS_CINTA ? CintaVHS.carton(f.id + "·b") : ""}
+      </div>
+      <div class="c3-cara c3-der" aria-hidden="true">${lomo}</div>
+      <div class="c3-cara c3-izq" aria-hidden="true">${lomo}</div>
+      <div class="c3-cara c3-arr" aria-hidden="true"></div>
+      <div class="c3-cara c3-aba" aria-hidden="true"></div>
+    </div></div>
+  </div>
+  <p class="c3-pista" aria-hidden="true">Toca la cinta para verla por detrás</p>`;
+}
+/* Mueve la funda: entrada girando, arrastre con inercia, muelle hasta quedar de frente o de espaldas y vuelta al tocarla.
+   El balanceo suave lo hace el CSS (.c3-giro), así que, quieta, no gasta nada. Con «reducir movimiento», ni entrada ni
+   balanceo: solo se mueve con el dedo, y la vuelta es inmediata. */
+function caja3dMount(el, id){
+  const mano = el && el.querySelector(".c3-mano"); if(!mano) return;
+  const quieto = reduceMotion(), RY = -24, RX = -7;
+  let base = RY, ry = RY, rx = RX, vy = 0, vx = 0, fase = "quieto", raf = 0, last = 0, t0 = 0, drag = null, movido = false;
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pinta = s => {
+    mano.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)${s != null ? ` scale(${s.toFixed(3)})` : ""}`;
+    const rel = ((ry - RY) % 360 + 540) % 360 - 180;
+    el.style.setProperty("--b", rel.toFixed(1));
+    const atras = Math.abs(rel) > 90;
+    if(el.dataset.lado !== (atras ? "detras" : "frente")){ el.dataset.lado = atras ? "detras" : "frente"; el.setAttribute("aria-pressed", atras ? "true" : "false"); }
+  };
+  const tick = now => {
+    raf = 0; if(!el.isConnected) return;
+    const dt = Math.min(.04, (now - last) / 1000 || .016); last = now;
+    let s = null;
+    if(fase === "entra"){
+      const k = Math.min(1, (now - t0) / 1900), e = 1 - Math.pow(1 - k, 3);
+      ry = base + 540 * (1 - e); rx = RX + 26 * (1 - e); s = .55 + .45 * e;
+      if(k >= 1){ fase = "muelle"; vy = vx = 0; s = null; }
+    } else if(fase === "inercia"){
+      ry += vy * dt; vy *= Math.exp(-2.4 * dt);
+      vx += (60 * (RX - rx) - 12 * vx) * dt; rx += vx * dt;
+      if(Math.abs(vy) < 170){ base = RY + 180 * Math.round((ry + vy * .3 - RY) / 180); fase = "muelle"; }
+    } else if(fase === "muelle"){
+      vy += (55 * (base - ry) - 10 * vy) * dt; ry += vy * dt;
+      vx += (55 * (RX - rx) - 10 * vx) * dt; rx += vx * dt;
+      if(Math.abs(base - ry) < .05 && Math.abs(vy) < .5 && Math.abs(RX - rx) < .05 && Math.abs(vx) < .5){
+        const vueltas = 360 * Math.round((base - RY) / 360); base -= vueltas; ry = base; rx = RX; vy = vx = 0; fase = "quieto";
+      }
+    }
+    pinta(s);
+    if(fase === "entra" || fase === "inercia" || fase === "muelle") raf = requestAnimationFrame(tick);
+  };
+  const corre = () => { if(!raf){ last = performance.now(); raf = requestAnimationFrame(tick); } };
+  const vuelta = () => {
+    el.classList.add("tocada");
+    base += 180;
+    if(quieto){ ry = base; rx = RX; pinta(); return; }
+    if(fase !== "mano"){ fase = "muelle"; corre(); }
+  };
+  el.addEventListener("pointerdown", e => {
+    if(e.button > 0) return;
+    movido = false;
+    drag = {x:e.clientX, y:e.clientY, ry, rx, id:e.pointerId, mov:false, raton:e.pointerType === "mouse", hist:[[performance.now(), ry]]};
+  });
+  el.addEventListener("pointermove", e => {
+    if(!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if(!drag.mov){
+      if(Math.hypot(dx, dy) < 7) return;
+      drag.mov = true; movido = true; fase = "mano"; if(raf){ cancelAnimationFrame(raf); raf = 0; }
+      drag.ry = ry; drag.rx = rx; drag.x = e.clientX; drag.y = e.clientY; el.classList.add("tocada", "cogida");
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+      return;
+    }
+    ry = drag.ry + dx * .55;
+    if(drag.raton) rx = lim(drag.rx - dy * .35, -40, 30);
+    const now = performance.now(); drag.hist.push([now, ry]);
+    while(drag.hist.length > 2 && now - drag.hist[0][0] > 90) drag.hist.shift();
+    pinta();
+  });
+  const suelta = e => {
+    if(!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; el.classList.remove("cogida");
+    if(!d.mov) return;
+    const a = d.hist[0], b = d.hist[d.hist.length - 1];
+    vy = b[0] > a[0] ? lim((b[1] - a[1]) / ((b[0] - a[0]) / 1000), -2400, 2400) : 0;
+    if(performance.now() - b[0] > 80) vy = 0;   /* la soltó parada */
+    if(quieto){ base = RY + 180 * Math.round((ry - RY) / 180); ry = base; rx = RX; vy = 0; pinta(); fase = "quieto"; return; }
+    fase = "inercia"; corre();
+  };
+  el.addEventListener("pointerup", suelta);
+  el.addEventListener("pointercancel", suelta);
+  el.addEventListener("click", () => { if(movido){ movido = false; return; } vuelta(); });
+  el.addEventListener("keydown", e => {
+    if(e.key === "Enter" || e.key === " "){ e.preventDefault(); vuelta(); }
+    else if(e.key === "ArrowLeft" || e.key === "ArrowRight"){ e.preventDefault(); el.classList.add("tocada"); base += e.key === "ArrowLeft" ? -45 : 45; if(quieto){ ry = base; pinta(); } else { fase = "muelle"; corre(); } }
+  });
+  if(!quieto && C3D.visto !== id){ C3D.visto = id; fase = "entra"; t0 = performance.now(); pinta(.55); corre(); }
+  else { C3D.visto = id; pinta(); }
+}
 VIEWS.champ = {
   top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(battleName(S.game))}${S.game.noche ? "" : ` · ${S.game.size} películas`}</span>${S.game.noche ? "Decidido" : "Fin de la batalla"}</h1>`,
   body(){
@@ -1534,7 +1661,7 @@ VIEWS.champ = {
       return `<section class="champ noche">
         <span class="champ-eyebrow">Esta noche toca</span>
         <h1>${esc(c.t)}</h1>
-        <div class="champ-card">${cardHTML(c)}</div>
+        ${caja3dHTML(c, ["Esta noche", "toca"])}
         ${fichaHTML(c)}
         <a class="btn primary" href="${dondeVer(c)}" target="_blank" rel="noopener noreferrer" data-uso="donde">Dónde verla</a>
         <p class="hint">Se abre JustWatch, una web ajena a movieRetos, con las plataformas donde está.</p>
@@ -1557,7 +1684,7 @@ VIEWS.champ = {
     return `<section class="champ">
       <span class="champ-eyebrow">Mejor película</span>
       <h1>${esc(c.t)}</h1>
-      <div class="champ-card">${cardHTML(c)}</div>
+      ${caja3dHTML(c, ["Campeona", path.length === 1 ? "1 duelo" : `${path.length} duelos`])}
       ${ticket}
       <div><span class="field-label" style="text-align:left">Su camino a la estatuilla</span>
         <ol class="path">${path.map((id,i) => `<li><span class="rd">${esc(rounds[i])}</span><span class="who">eliminó a <b>${esc(BY_ID[id].t)}</b></span><span class="dot ${BY_ID[id].s}"></span></li>`).join("")}</ol></div>
@@ -1573,6 +1700,7 @@ VIEWS.champ = {
   mount(){
     const g = S.game;
     if(g && g.noche && !g.nfin){ g.nfin = 1; cuenta("noche.fin"); }
+    if(g) caja3dMount($(".champ-card.c3d"), g.champion);
     if(!g || g.fx === g.champion) return;
     g.fx = g.champion;
     confetti(); sfx("win"); if(g.sala && SALA.role === "host") salaSend({t:"champ", id:g.champion});
