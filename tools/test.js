@@ -192,6 +192,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(m.normal === "" && m.voto === "", "sale una pegatina donde no toca (una película sin marca, o mientras se vota)");
     await p.evaluate(id => window.movieRetos.ficha(id), m.d); await wait(500);
     ok(await p.$("#layer .cvhs-desc") && (await text(p, "#layer .desc-nota")).includes("Descubrimiento del videoclub"), "la ficha de un descubrimiento no lo dice");
+    // La ficha lleva la cinta en 3D: se coge de la balda y, al tocarla, se le da la vuelta
+    ok((await p.$$("#layer .detail-card.c3d .c3-cara")).length === 6, "la cinta de la ficha no sale en 3D");
+    await p.waitForTimeout(1300); await p.click("#layer .detail-card.c3d");
+    await p.waitForFunction(() => document.querySelector("#layer .c3d").dataset.lado === "detras", null, { timeout: 4000 }).catch(() => {});
+    ok(await p.$eval("#layer .c3d", e => e.dataset.lado === "detras"), "al tocar la cinta de la ficha no se da la vuelta");
   });
 
   await step("«Atrás» con una hoja abierta en el inicio la cierra sin salir", async () => {
@@ -343,13 +348,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(nuevo.img === -1 && !nuevo.uso && nuevo.luz, "el libro nuevo sin portada no sale con la inventada, limpia y con su luz");
     ok((await text(p, ".hist-sec")).includes("No hay enlaces de compra"), "sin identificador de Amazon, no se dice que no hay enlaces");
     ok(!(await p.$('.hist-sec a[href^="http"]')), "sin identificador de Amazon, la sección de libros lleva enlaces");
+    // El libro que se abre: en 3D, la tapa gira sobre el lomo y dentro está la frase de Diego; al tocarlo, se cierra
+    await p.click('[data-act="libro-abre"][data-i="0"]');
+    await p.waitForSelector("#layer .lb3d.abierto", { timeout: 4000 }).catch(() => {});
+    ok(await p.$("#layer .lb3d.abierto") && (await text(p, "#layer .lb-pagina")).includes("Una frase de prueba"), "el libro no se abre con la frase de Diego dentro");
+    await p.click("#layer .lb3d"); await wait(200);
+    ok(!(await p.$("#layer .lb3d.abierto")), "al tocar el libro abierto no se cierra");
+    await p.keyboard.press("Escape"); await wait(300);
     await p.click(".hist-p"); await wait(500);
     ok(await p.$("#layer .detail-card"), "«Si te gustó…» no abre la película");
     // Y al revés: la ficha de la película lleva a su libro, que sale destacado; y la nota del dependiente del inicio lleva a
     // los libros. «Échame una mano» está en el inicio y no habla de los enlaces de Amazon.
     ok(await p.$("#layer .libro-de"), "la ficha de la película no enseña su libro");
-    await p.click("#layer .libro-de"); await wait(700);
-    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias" && !!document.querySelector("#libro-0.foco") && !document.querySelector("#layer .detail-card")), "desde la ficha no se llega al libro destacado");
+    await p.click("#layer .libro-de"); await wait(1000);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias" && !!document.querySelector("#libro-0.foco") && !document.querySelector("#layer .detail-card") && !!document.querySelector("#layer .lb3d")), "desde la ficha no se llega al libro destacado y abierto");
     await p.goto(BASE + "/"); await wait(700);
     ok(await p.$("main .hero .nota-dep"), "con libros, el inicio no enseña la nota del dependiente junto al título");
     const ayuda = await text(p, ".ayuda");
@@ -411,8 +423,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await busca("zzqqxx");
     ok(await p.$eval("#busca-res .busca-nada a", a => a.href.startsWith("mailto:") && a.href.includes("zzqqxx")), "sin resultados no sale «Pídenosla» con el título escrito");
     await busca("moby");
-    await p.click('#busca-res .busca-fila[data-act="libros"]'); await wait(700);
-    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias" && !!document.querySelector(".hist.foco") && !document.querySelector("#layer .sheet")), "desde el buscador no se llega al libro destacado");
+    await p.click('#busca-res .busca-fila[data-act="libros"]'); await wait(1000);
+    ok(await p.evaluate(() => window.movieRetos.estado().pantalla === "historias" && !!document.querySelector(".hist.foco") && !!document.querySelector("#layer .lb3d")), "desde el buscador no se llega al libro destacado y abierto");
     // La carretera (2009) está en el juego y su libro sale en la ficha como «El libro original»
     await p.evaluate(() => window.movieRetos.ficha("ve016")); await wait(500);
     ok((await text(p, "#layer .libro-de")).toLowerCase().includes("el libro original"), "la ficha de La carretera no lleva a su libro como «El libro original»");
@@ -500,6 +512,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const letra = await p.$('[data-act="rt-letter"]'); if (letra) { await letra.click(); await wait(120); } else await wait(200);
     }
     ok(await p.$('.reto-ics a[href="/reto.ics"]'), "al terminar el reto no sale «Recuérdamelo cada día»");
+    ok(await p.$(".reto-film .reto-cover.c3d .c3-detras .c3-sello"), "al terminar el reto la película no sale en su cinta 3D con el sello del reto");
     const ics = await fetch(BASE + "/reto.ics"), cal = await ics.text();
     ok(/text\/calendar/.test(ics.headers.get("content-type") || "") && /RRULE:FREQ=DAILY/.test(cal) && /BEGIN:VALARM/.test(cal) && !/[^\r]\n/.test(cal), "/reto.ics no es un evento diario de calendario bien hecho");
   });
