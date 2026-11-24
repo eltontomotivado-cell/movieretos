@@ -1525,11 +1525,14 @@ async function shareChamp(){
     <div class="btn-row"><button class="btn secondary" data-act="copy-share">Copiar el texto</button>${navigator.share ? `<button class="btn gold" data-act="share-text">Compartir enlace</button>` : `<button class="btn gold" data-act="close-layer">Listo</button>`}</div>`);
 }
 /* ================= La campeona en 3D ================= */
-/* La cinta de la campeona es una funda de verdad: seis caras hechas con CSS 3D (sin librerías: Zdog o Three.js no pintan la
-   carátula, que es HTML). Entra girando, se mece sola (CSS), se gira con el dedo o el ratón (con inercia y un muelle que la
-   deja de frente o de espaldas) y, al tocarla, se da la vuelta y enseña la contraportada, como las de los videoclubs: de qué
-   va, los datos, el sello de campeona y el código de barras. Las rayas de la carátula siguen por los lomos. */
-const C3D = {visto:""};
+/* La cinta como una funda de verdad: seis caras hechas con CSS 3D (sin librerías: Zdog o Three.js no pintan la carátula, que
+   es HTML). Sale en la campeona, en la ficha de cada película y en el Reto al terminarlo; siempre una sola en pantalla (seis
+   capas para la gráfica: treinta a la vez, en la balda del inicio, darían tirones en un móvil normal) y nunca mientras se
+   vota. Entra girando, se mece sola (CSS), se gira con el dedo o el ratón (con inercia y un muelle que la deja de frente o
+   de espaldas) y, al tocarla, se da la vuelta y enseña la contraportada, como las de los videoclubs: de qué va, los datos,
+   un sello y el código de barras. Las rayas de la carátula siguen por los lomos.
+   C3D.visto: las que ya han entrado girando (no se repite al repintar); C3D.lado: de qué lado se quedó cada una. */
+const C3D = {visto:new Set(), lado:{}};
 function barrasSVG(id){
   let h = 2166136261; for(const ch of id){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   const r = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
@@ -1537,7 +1540,8 @@ function barrasSVG(id){
   while(x < 92){ const w = 1 + Math.floor(r() * 3); if(r() > .42) out += `<rect x="${x}" y="0" width="${w}" height="30"/>`; x += w; }
   return `<svg class="c3-barras" viewBox="0 0 96 30" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="2" height="34"/>${out}<rect x="94" y="0" width="2" height="34"/></svg>`;
 }
-function caja3dHTML(f, sello){
+/* cls: la clase que le da el tamaño (champ-card, detail-card o reto-cover). sello: [rótulo pequeño, texto] o nada. */
+function caja3dHTML(f, sello, cls){
   const p = palHex(f), pal = paleta(f), T = f.t.toUpperCase();
   const rs = HAS_CINTA ? CintaVHS.rayas(p) : p.map(h => String(h).replace("#", ""));
   const rayas = `<span class="c3-rayas">${rs.map(c => `<i style="background:#${c}"></i>`).join("")}</span>`;
@@ -1546,14 +1550,14 @@ function caja3dHTML(f, sello){
   const x = fichaOf(f.id), num = String(f.n).padStart(3, "0");
   const foto = HAS_CINTA ? CintaVHS.fondo(p, f.id + "·b") : `#${p[2]}`;
   const datos = [["Año", f.y], ["Dirección", f.d]].concat(f.o > 0 ? [["Óscar", f.o]] : []);
-  return `<div class="champ-card c3d" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(f.t)}. Toca para darle la vuelta a la cinta" style="--lomo:${lomoDe(f)};--c3bg:${pal.bg};--c3hi:${pal.hi}">
+  return `<div class="${cls || "champ-card"} c3d" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(f.t)}. Toca para darle la vuelta a la cinta" style="--lomo:${lomoDe(f)};--c3bg:${pal.bg};--c3hi:${pal.hi}">
     <div class="c3-mano"><div class="c3-giro">
       <div class="c3-cara c3-frente">${cardHTML(f)}<i class="c3-brillo" aria-hidden="true"></i></div>
       <div class="c3-cara c3-detras" aria-hidden="true">
         <span class="c3-k">VIDEO CASSETTE · VHS · PAL</span>
         <b class="c3-t" style="font-size:${Math.min(12, fitTitle(f.t, 86, 24, 12))}cqw">${esc(T)}</b>
         <div class="c3-foto" style="background:${foto}"><i></i>${sello ? `<span class="c3-sello"><small>${esc(sello[0])}</small>${esc(sello[1])}</span>` : ""}</div>
-        ${x ? `<p class="c3-sin">${esc(x.d)}</p>` : ""}
+        ${x ? `<p class="c3-sin">${esc(x.d)}</p>` : typeof RECOM[f.id] === "string" ? `<p class="c3-sin">«${esc(RECOM[f.id])}»</p>` : ""}
         <p class="c3-datos">${datos.map(([k, v]) => `<span><small>${k}</small>${esc(v)}</span>`).join("")}</p>
         <div class="c3-pie">${barrasSVG(f.id)}<span class="c3-cod">8 41${num} ${String(f.y)} ${f.s.toUpperCase()}</span><span class="c3-pal">PAL<br>COLOR</span><img src="/logo/mr-letras.svg" alt=""></div>
         ${HAS_CINTA ? CintaVHS.carton(f.id + "·b") : ""}
@@ -1569,10 +1573,15 @@ function caja3dHTML(f, sello){
 /* Mueve la funda: entrada girando, arrastre con inercia, muelle hasta quedar de frente o de espaldas y vuelta al tocarla.
    El balanceo suave lo hace el CSS (.c3-giro), así que, quieta, no gasta nada. Con «reducir movimiento», ni entrada ni
    balanceo: solo se mueve con el dedo, y la vuelta es inmediata. */
-function caja3dMount(el, id){
+/* key: para recordar si ya entró y de qué lado quedó. o.siempre: entra girando cada vez (la ficha, que se abre a propósito);
+   o.giro, o.ms y o.escala: cuánto gira al entrar, cuánto tarda y de qué tamaño parte. */
+function caja3dMount(el, key, o){
   const mano = el && el.querySelector(".c3-mano"); if(!mano) return;
-  const quieto = reduceMotion(), RY = -24, RX = -7;
-  let base = RY, ry = RY, rx = RX, vy = 0, vx = 0, fase = "quieto", raf = 0, last = 0, t0 = 0, drag = null, movido = false;
+  o = o || {};
+  const quieto = reduceMotion(), RY = -24, RX = -7, GIRO = o.giro || 540, MS = o.ms || 1900, E0 = o.escala || .55;
+  if(o.siempre) delete C3D.lado[key];
+  let base = RY + (C3D.lado[key] || 0), ry = base, rx = RX, vy = 0, vx = 0, fase = "quieto", raf = 0, last = 0, t0 = 0, drag = null, movido = false;
+  const guarda = () => { C3D.lado[key] = ((Math.round(base - RY) % 360) + 360) % 360; };
   const lim = (v, a, b) => Math.max(a, Math.min(b, v));
   const pinta = s => {
     mano.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)${s != null ? ` scale(${s.toFixed(3)})` : ""}`;
@@ -1586,8 +1595,8 @@ function caja3dMount(el, id){
     const dt = Math.min(.04, (now - last) / 1000 || .016); last = now;
     let s = null;
     if(fase === "entra"){
-      const k = Math.min(1, (now - t0) / 1900), e = 1 - Math.pow(1 - k, 3);
-      ry = base + 540 * (1 - e); rx = RX + 26 * (1 - e); s = .55 + .45 * e;
+      const k = Math.min(1, (now - t0) / MS), e = 1 - Math.pow(1 - k, 3);
+      ry = base + GIRO * (1 - e); rx = RX + 26 * (1 - e) * Math.min(1, GIRO / 360); s = E0 + (1 - E0) * e;
       if(k >= 1){ fase = "muelle"; vy = vx = 0; s = null; }
     } else if(fase === "inercia"){
       ry += vy * dt; vy *= Math.exp(-2.4 * dt);
@@ -1597,7 +1606,7 @@ function caja3dMount(el, id){
       vy += (55 * (base - ry) - 10 * vy) * dt; ry += vy * dt;
       vx += (55 * (RX - rx) - 10 * vx) * dt; rx += vx * dt;
       if(Math.abs(base - ry) < .05 && Math.abs(vy) < .5 && Math.abs(RX - rx) < .05 && Math.abs(vx) < .5){
-        const vueltas = 360 * Math.round((base - RY) / 360); base -= vueltas; ry = base; rx = RX; vy = vx = 0; fase = "quieto";
+        const vueltas = 360 * Math.round((base - RY) / 360); base -= vueltas; ry = base; rx = RX; vy = vx = 0; fase = "quieto"; guarda();
       }
     }
     pinta(s);
@@ -1607,7 +1616,7 @@ function caja3dMount(el, id){
   const vuelta = () => {
     el.classList.add("tocada");
     base += 180;
-    if(quieto){ ry = base; rx = RX; pinta(); return; }
+    if(quieto){ ry = base; rx = RX; pinta(); guarda(); return; }
     if(fase !== "mano"){ fase = "muelle"; corre(); }
   };
   el.addEventListener("pointerdown", e => {
@@ -1638,7 +1647,7 @@ function caja3dMount(el, id){
     const a = d.hist[0], b = d.hist[d.hist.length - 1];
     vy = b[0] > a[0] ? lim((b[1] - a[1]) / ((b[0] - a[0]) / 1000), -2400, 2400) : 0;
     if(performance.now() - b[0] > 80) vy = 0;   /* la soltó parada */
-    if(quieto){ base = RY + 180 * Math.round((ry - RY) / 180); ry = base; rx = RX; vy = 0; pinta(); fase = "quieto"; return; }
+    if(quieto){ base = RY + 180 * Math.round((ry - RY) / 180); ry = base; rx = RX; vy = 0; pinta(); fase = "quieto"; guarda(); return; }
     fase = "inercia"; corre();
   };
   el.addEventListener("pointerup", suelta);
@@ -1646,10 +1655,11 @@ function caja3dMount(el, id){
   el.addEventListener("click", () => { if(movido){ movido = false; return; } vuelta(); });
   el.addEventListener("keydown", e => {
     if(e.key === "Enter" || e.key === " "){ e.preventDefault(); vuelta(); }
-    else if(e.key === "ArrowLeft" || e.key === "ArrowRight"){ e.preventDefault(); el.classList.add("tocada"); base += e.key === "ArrowLeft" ? -45 : 45; if(quieto){ ry = base; pinta(); } else { fase = "muelle"; corre(); } }
+    else if(e.key === "ArrowLeft" || e.key === "ArrowRight"){ e.preventDefault(); el.classList.add("tocada"); base += e.key === "ArrowLeft" ? -45 : 45; if(quieto){ ry = base; pinta(); guarda(); } else { fase = "muelle"; corre(); } }
   });
-  if(!quieto && C3D.visto !== id){ C3D.visto = id; fase = "entra"; t0 = performance.now(); pinta(.55); corre(); }
-  else { C3D.visto = id; pinta(); }
+  if(base !== RY) el.classList.add("tocada");
+  if(!quieto && (o.siempre || !C3D.visto.has(key))){ C3D.visto.add(key); fase = "entra"; t0 = performance.now(); pinta(E0); corre(); }
+  else { C3D.visto.add(key); pinta(); }
 }
 VIEWS.champ = {
   top: () => `<button class="icon-btn" data-act="home" aria-label="Inicio">${I.back}</button><h1 class="tb-title"><span class="tb-sub">${esc(battleName(S.game))}${S.game.noche ? "" : ` · ${S.game.size} películas`}</span>${S.game.noche ? "Decidido" : "Fin de la batalla"}</h1>`,
@@ -1700,7 +1710,7 @@ VIEWS.champ = {
   mount(){
     const g = S.game;
     if(g && g.noche && !g.nfin){ g.nfin = 1; cuenta("noche.fin"); }
-    if(g) caja3dMount($(".champ-card.c3d"), g.champion);
+    if(g) caja3dMount($(".champ-card.c3d"), "c" + (g.id || "") + g.champion);
     if(!g || g.fx === g.champion) return;
     g.fx = g.champion;
     confetti(); sfx("win"); if(g.sala && SALA.role === "host") salaSend({t:"champ", id:g.champion});
@@ -1789,7 +1799,9 @@ function openFilm(id){
     }).catch(() => {});
   }
   const pct = s && (s.w+s.l) ? Math.round(s.w/(s.w+s.l)*100) : 0;
-  openSheet(`<div class="detail-card">${cardHTML(f)}</div>
+  /* La cinta en 3D: se coge de la balda, se gira y se lee por detrás. El sello, como en los videoclubs: «Top 10» o «Novedad» */
+  const sello = s && pos >= 0 && pos < 10 && !RETIRED.has(id) ? ["Top 10", "Nº " + (pos + 1)] : f.y >= new Date().getFullYear() - 1 ? ["Recién llegada", "Novedad"] : null;
+  openSheet(`${caja3dHTML(f, sello, "detail-card")}
     <h2 style="text-align:center">${esc(f.t)}</h2>
     ${RETIRED.has(id) ? "" : `<div class="mine-acts" id="mine-acts">${mineActsHTML(id)}</div>`}
     ${fichaHTML(f)}${recNoteHTML(f)}${descNoteHTML(f)}${libroDeHTML(f)}
@@ -1804,6 +1816,7 @@ function openFilm(id){
     : `<p class="lead">Esta película todavía no ha jugado ningún duelo.</p>`}
     <p class="hint">${esc(decName(f.y))} · ${f.o ? f.o + " Óscar" : "Sin Óscar"} · ${esc(SERIES[f.s])}, carta ${f.n}</p>
     ${RETIRED.has(id) ? "" : `<button class="btn secondary film-share" data-act="film-share" data-id="${id}">${SHI.more}Compartir su página</button>`}`);
+  caja3dMount($("#layer .c3d"), "f" + id, {siempre:true, giro:200, ms:1100, escala:.8});
 }
 
 /* ---------- Creativo: preparar ---------- */
@@ -2727,8 +2740,8 @@ function retoDoneHTML(r){
       <p class="cr-lead">${esc(lead)}</p>
       <p class="reto-pct">${esc(retoPctText(r, v))}</p>
     </div>
-    <div class="reto-film">
-      <div class="reto-cover">${cardHTML(f)}</div>
+    <div class="reto-film c3">
+      ${caja3dHTML(f, [`Reto nº ${r.num}`, r.won ? "Acertada" : "Era esta"], "reto-cover")}
       <div><h3 class="reto-name">${esc(f.t)}</h3><p class="hint">${f.y} · ${esc(f.d)}</p>${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}" style="margin-top:8px">De qué va</button>` : ""}</div>
     </div>
     <div class="reto-streak">
@@ -2785,6 +2798,7 @@ VIEWS.reto = {
     S.rtAnim = -1;
     const r = lsGet("mr.reto", null);
     if(r && r.done && r.day === madridNow().day){ retoFlush(); retoFetchStats(r.day); }
+    if(r && r.done) caja3dMount($(".reto-film .c3d"), "r" + r.day);
   }
 };
 

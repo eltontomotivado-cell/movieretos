@@ -278,14 +278,18 @@ a.btn{text-decoration:none;color:inherit}
 .champ-eyebrow{font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--oro)}
 .champ h1{font-family:var(--f-display);font-weight:900;font-size:clamp(40px,12vw,64px);line-height:.9;text-transform:uppercase}
 .champ-card{width:min(64%,270px);aspect-ratio:10/16.5;margin:0 auto;border-radius:5px;box-shadow:0 0 0 3px var(--oro),0 0 60px #f4b41a66}
-/* La campeona en 3D (caja3dHTML): una funda de 100 × 165 × 24 (en cqw de la caja), con sus seis caras. La mueve
-   caja3dMount; el balanceo de .c3-giro es solo CSS. */
-.champ-card.c3d{position:relative;container-type:inline-size;border-radius:0;box-shadow:none;perspective:430cqw;perspective-origin:50% -20%;margin:6px auto 10px;
+/* La cinta en 3D (caja3dHTML): una funda de 100 × 165 × 24 (en cqw de la caja), con sus seis caras. La mueve
+   caja3dMount; el balanceo de .c3-giro es solo CSS. El tamaño lo da su clase: la campeona (.champ-card), la ficha
+   (.detail-card) o el Reto (.reto-cover). */
+.c3d{position:relative;container-type:inline-size;aspect-ratio:10/16.5;border-radius:0;box-shadow:none;perspective:430cqw;perspective-origin:50% -20%;
   cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
-.champ-card.c3d.cogida{cursor:grabbing}
-.champ-card.c3d::before{content:"";position:absolute;inset:-22% -42%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#f4b41a5c,#f4b41a1f 55%,transparent)}
-.champ-card.c3d::after{content:"";position:absolute;left:4%;right:4%;bottom:-11%;height:9%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#000c,transparent)}
-.champ-card.c3d:focus-visible .c3-frente{outline:3px solid var(--oro);outline-offset:4px}
+.champ-card.c3d{margin:6px auto 10px}
+.detail-card.c3d{width:min(62%,240px);margin:8px auto 16px}
+.reto-cover.c3d{width:min(58%,230px);margin:8px auto 14px}
+.c3d.cogida{cursor:grabbing}
+.champ-card.c3d::before,.reto-cover.c3d::before{content:"";position:absolute;inset:-22% -42%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#f4b41a5c,#f4b41a1f 55%,transparent)}
+.c3d::after{content:"";position:absolute;left:4%;right:4%;bottom:-11%;height:9%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#000c,transparent)}
+.c3d:focus-visible .c3-frente{outline:3px solid var(--oro);outline-offset:4px}
 .c3-mano,.c3-giro{position:absolute;inset:0;transform-style:preserve-3d}
 .c3-mano{transform:rotateX(-7deg) rotateY(-24deg)}
 .c3-cara{position:absolute;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -319,13 +323,13 @@ a.btn{text-decoration:none;color:inherit}
 .c3-detras > .cvhs-grano,.c3-detras > .cvhs-uso,.c3-detras > .cvhs-luz{position:absolute;z-index:3}
 .c3-k{font:400 4.4cqw/1 var(--f-osd);letter-spacing:.3cqw;color:var(--c3hi,#ffd68a)}
 .c3-t{display:block;font-family:var(--f-display);font-weight:900;line-height:.9;text-transform:uppercase;overflow-wrap:anywhere}
-.c3-foto{position:relative;flex:none;aspect-ratio:16/9;border-radius:1cqw;box-shadow:0 0 0 .6cqw #0006}
+.c3-foto{position:relative;flex:none;aspect-ratio:21/9;border-radius:1cqw;box-shadow:0 0 0 .6cqw #0006}
 .c3-foto i{position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 .4cqw,transparent .4cqw 1.2cqw),radial-gradient(closest-side,transparent 60%,rgba(0,0,0,.45))}
 .c3-sello{position:absolute;right:-3cqw;top:-5cqw;width:25cqw;aspect-ratio:1;border-radius:50%;display:grid;place-content:center;gap:.6cqw;transform:rotate(12deg);
   background:radial-gradient(circle at 35% 30%,#ffe9a6,var(--oro) 55%,#a7791f);box-shadow:0 .8cqw 1.6cqw #0008;color:#3a2600;text-align:center;
   font:900 5.4cqw/1 var(--f-display);text-transform:uppercase}
 .c3-sello small{font:400 3.6cqw/1 var(--f-osd);letter-spacing:.2cqw}
-.c3-sin{font:500 4.3cqw/1.36 var(--f-ui);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:9;overflow:hidden}
+.c3-sin{min-height:0;font:500 4.6cqw/1.36 var(--f-ui);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
 .c3-datos{display:flex;flex-wrap:wrap;gap:1.6cqw 5cqw;font:700 3.9cqw/1.2 var(--f-type)}
 .c3-datos small{display:block;font:400 3.6cqw/1 var(--f-osd);letter-spacing:.2cqw;text-transform:uppercase;color:var(--c3hi,#ffd68a)}
 .c3-pie{margin-top:auto;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;align-items:end;gap:1cqw 3.5cqw}
@@ -333,11 +337,12 @@ a.btn{text-decoration:none;color:inherit}
 .c3-cod{grid-row:2;grid-column:1;width:34cqw;padding:0 1.6cqw 1cqw;margin-top:-1cqw;background:#f4efe4;color:#111;font:700 2.7cqw/1.3 var(--f-type);letter-spacing:.2cqw;text-align:center;white-space:nowrap}
 .c3-pal{grid-row:1 / 3;grid-column:2;justify-self:center;padding:1cqw 2cqw;border:.5cqw solid currentColor;border-radius:1cqw;font:400 4cqw/1 var(--f-osd);letter-spacing:.3cqw;text-align:center}
 .c3-pie img{grid-row:1 / 3;grid-column:3;height:10cqw;width:auto}
-.c3-pista{margin-top:-4px;font-size:13px;color:var(--texto-3);transition:opacity .4s}
-.champ-card.c3d.tocada + .c3-pista{opacity:0}
+.c3-pista{margin-top:-4px;font-size:13px;color:var(--texto-3);text-align:center;transition:opacity .4s}
+.detail-card.c3d + .c3-pista{margin:0 0 12px}
+.c3d.tocada + .c3-pista{opacity:0}
 @media (prefers-reduced-motion:no-preference){
   .c3-giro{animation:c3-mece 3.6s ease-in-out infinite alternate}
-  .champ-card.c3d.cogida .c3-giro{animation-play-state:paused}
+  .c3d.cogida .c3-giro{animation-play-state:paused}
 }
 @keyframes c3-mece{from{transform:rotateY(-6deg) rotateX(1.5deg)}to{transform:rotateY(7deg) rotateX(-1.5deg)}}
 .path{display:flex;flex-direction:column;gap:6px;text-align:left}
@@ -555,6 +560,8 @@ noscript p{padding:24px;color:var(--texto)}
 .reto-pct{font-weight:700;color:var(--texto);min-height:1.45em;text-wrap:balance}
 .reto-film{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:var(--r);background:var(--sala-2);border:1px solid var(--linea)}
 .reto-cover{width:96px;aspect-ratio:10/16.5}
+.reto-film.c3{display:flex;flex-direction:column;gap:6px;text-align:center;padding:18px 14px 16px;overflow:hidden}
+.reto-film.c3 .c3-pista{margin:0}
 .reto-name{font-family:var(--f-display);font-weight:900;font-size:26px;line-height:.95;text-transform:uppercase;text-wrap:balance;margin-bottom:6px}
 .reto-streak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
 .reto-streak div{padding:10px 6px;border-radius:12px;background:var(--sala-2);border:1px solid var(--linea);display:flex;flex-direction:column;gap:2px}
