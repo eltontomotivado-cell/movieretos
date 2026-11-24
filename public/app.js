@@ -5113,7 +5113,8 @@ const hHash = s => { let h = 2166136261; for(const ch of s){ h ^= ch.charCodeAt(
 const LIBRO_VIEJO = 2000;
 const libroViejo = b => typeof b.g === "boolean" ? b.g : Number.isInteger(b.y) && b.y < LIBRO_VIEJO;
 const rgbSum = c => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16);
-function libroHTML(b, w){
+/* Las piezas de un libro: sus colores, el lomo, si es antiguo y su portada (la real o la inventada) con su cartón */
+function libroPartes(b){
   const [bg, ink] = LIBRO_COLOR[hHash(b.t + b.a) % LIBRO_COLOR.length];
   const viejo = libroViejo(b), real = typeof b.c === "string" && /^[a-z0-9-]+$/.test(b.c);
   const lomo = typeof b.l === "string" && /^#[0-9a-f]{6}$/i.test(b.l) ? b.l : (rgbSum(bg) < rgbSum(ink) ? bg : ink);
@@ -5122,8 +5123,68 @@ function libroHTML(b, w){
   const cara = real ? `<img class="libro-img" src="/libros/${b.c}.webp" alt="" width="300" height="450" loading="lazy" decoding="async">`
     : `<span class="libro-k">${esc((HIST_FMT[b.f] || "Libro").toUpperCase())}</span><b class="libro-t">${esc(b.t)}</b>
     <span class="libro-r"><i></i><i></i><i></i></span><span class="libro-a">${esc(b.a)}</span>`;
-  return `<span class="cvhs-caja libro-caja${viejo ? "" : " nuevo"}" style="--w:${w}px;--lomo:${lomo}" data-t="${esc(b.t)}" aria-hidden="true"><span class="libro${real ? " libro-real" : ""}" style="--lb:${bg};--li:${ink}">
-    ${cara}${carton}</span></span>`;
+  return {bg, ink, lomo, viejo, real, portada: `<span class="libro${real ? " libro-real" : ""}" style="--lb:${bg};--li:${ink}">${cara}${carton}</span>`};
+}
+function libroHTML(b, w){
+  const L = libroPartes(b);
+  return `<span class="cvhs-caja libro-caja${L.viejo ? "" : " nuevo"}" style="--w:${w}px;--lomo:${L.lomo}" data-t="${esc(b.t)}" aria-hidden="true">${L.portada}</span>`;
+}
+/* ---------- El libro que se abre (24 nov 2026) ----------
+   Al tocar un libro de la estantería sale en grande, en 3D (CSS, como la cinta): la portada, el lomo con el título (de abajo
+   arriba, como en los libros de aquí), el canto de las hojas y la contraportada. Al momento, la tapa se abre sobre el lomo:
+   dentro, el ex libris de Diego y, en la primera página, su frase, firmada. Tocándolo se cierra y se vuelve a abrir. Solo
+   uno a la vez (en una hoja), nunca en la lista entera. Con «reducir movimiento», se abre sin animación. */
+function libro3dHTML(b){
+  const L = libroPartes(b), T = b.t.toUpperCase();
+  const fsL = Math.max(5, Math.min(9, 84 / Math.max(1, emW(T)))).toFixed(1);
+  return `<div class="lb3d${L.viejo ? " viejo" : ""}" role="button" tabindex="0" aria-pressed="false" aria-label="Abrir el libro" style="--lomo:${L.lomo};--lb:${L.bg};--li:${L.ink}">
+    <div class="lb-mano"><div class="lb-giro">
+      <div class="lb-cara lb-trasera" aria-hidden="true"></div>
+      <div class="lb-cara lb-lomo" aria-hidden="true"><span class="lb-lomo-in"><span style="font-size:${fsL}cqw">${esc(T)}</span><small>${esc(b.a)}</small></span></div>
+      <div class="lb-cara lb-canto" aria-hidden="true"></div>
+      <div class="lb-cara lb-cabeza" aria-hidden="true"></div>
+      <div class="lb-cara lb-pie" aria-hidden="true"></div>
+      <div class="lb-cara lb-pagina" aria-hidden="true"><small>Por qué te lo recomiendo</small><p>${esc(b.d)}</p><b>— Diego</b></div>
+      <div class="lb-tapa">
+        <div class="lb-cara lb-portada" aria-hidden="true">${L.portada}</div>
+        <div class="lb-cara lb-contra" aria-hidden="true"><span class="lb-exlibris"><small>Ex libris</small><b>Diego</b><span>movieRetos · videoclub</span></span></div>
+      </div>
+    </div></div>
+  </div>`;
+}
+/* Los enlaces de Amazon de un libro (Audible, Kindle y papel), si los tiene y hay identificador */
+function libroLinksHTML(b){
+  const asin = x => AMZ && typeof x === "string" && /^[A-Z0-9]{10}$/.test(x) ? x : "";
+  const au = asin(b.au), kd = asin(b.kd), pa = asin(b.pa);
+  return au || kd || pa ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}${pa ? amzLink("papel", pa, `${I.book}<span>Leer en papel</span>`, "amz-mini c-papel") : ""}<span class="amz-tag">Publicidad · enlace de afiliado</span></span>` : "";
+}
+function openLibro(i){
+  const b = HIST[i]; if(!b) return;
+  cuenta("libros.abre");
+  const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null;
+  openSheet(`<div class="lb-escena">${libro3dHTML(b)}</div>
+    <p class="hint lb-pista" aria-hidden="true">Toca el libro para abrirlo</p>
+    <h2 class="lb-titulo">${esc(b.t)}</h2>
+    <p class="hist-a lb-autor">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""} · ${esc(HIST_FMT[b.f] || "Libro")}</p>
+    <p class="sr-only">${esc(b.d)} — Diego</p>
+    ${libroLinksHTML(b)}
+    ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}`);
+  libroMount($("#layer .lb3d"));
+}
+function libroMount(el){
+  if(!el) return;
+  const pista = $("#layer .lb-pista");
+  const pon = abierto => {
+    el.classList.toggle("abierto", abierto);
+    el.setAttribute("aria-pressed", abierto ? "true" : "false");
+    el.setAttribute("aria-label", abierto ? "Cerrar el libro" : "Abrir el libro");
+    if(pista) pista.textContent = abierto ? "Toca el libro para cerrarlo" : "Toca el libro para abrirlo";
+  };
+  el.addEventListener("click", () => pon(!el.classList.contains("abierto")));
+  el.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pon(!el.classList.contains("abierto")); } });
+  if(reduceMotion()) pon(true);
+  else setTimeout(() => { if(el.isConnected && !el.dataset.tocado) pon(true); }, 650);
+  el.addEventListener("pointerdown", () => { el.dataset.tocado = "1"; }, {once:true});
 }
 /* ---------- Audible y Kindle (afiliados de Amazon, 23 nov 2026) ----------
    Diego: «quiero ser sincero con los jugadores: no quiero anuncios; los afiliados son para seguir manteniendo la web
@@ -5190,19 +5251,20 @@ VIEWS.historias = {
   top: () => topBack("Historias", "movieRetos"),
   mount(){
     if(S.histFoco == null) return;
-    const el = document.getElementById("libro-" + S.histFoco); S.histFoco = null; if(!el) return;
+    const i = S.histFoco, el = document.getElementById("libro-" + i); S.histFoco = null; if(!el) return;
     el.classList.add("foco");
     el.scrollIntoView({block:"center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     el.focus({preventScroll:true});
+    /* Se ha venido a por ese libro (desde su película o el buscador): se abre solo */
+    setTimeout(() => { if(S.view === "historias" && !$("#layer").innerHTML) openLibro(i); }, reduceMotion() ? 0 : 450);
   },
   body(){
-    const asin = x => AMZ && typeof x === "string" && /^[A-Z0-9]{10}$/.test(x) ? x : "";
-    const lista = HIST.map((b, i) => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; const au = asin(b.au), kd = asin(b.kd), pa = asin(b.pa); return `<li class="hist" id="libro-${i}" tabindex="-1">
-      ${libroHTML(b, 92)}
+    const lista = HIST.map((b, i) => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; return `<li class="hist" id="libro-${i}" tabindex="-1">
+      <button class="hist-abre" data-act="libro-abre" data-i="${i}" aria-label="Abrir el libro «${esc(b.t)}»">${libroHTML(b, 92)}<span aria-hidden="true">Ábrelo</span></button>
       <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
         <p class="hist-d">${esc(b.d)}</p>
-        ${au || kd || pa ? `<span class="amz-libro">${au ? amzLink("audible", au, `${I.audio}<span>Escuchar en Audible</span>`, "amz-mini c-audible") : ""}${kd ? amzLink("ebook", kd, `${I.lector}<span>Leer en Kindle</span>`, "amz-mini c-kindle") : ""}${pa ? amzLink("papel", pa, `${I.book}<span>Leer en papel</span>`, "amz-mini c-papel") : ""}<span class="amz-tag">Publicidad · enlace de afiliado</span></span>` : ""}
+        ${libroLinksHTML(b)}
         ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}</div></li>`; }).join("");
     const subs = AMZ ? `<div class="hist-subs" aria-label="Audible y Kindle Unlimited">
         ${amzTile("audible", "Probar gratis en Audible", "Audiolibros para escuchar donde quieras, también sin conexión.")}
@@ -5621,6 +5683,7 @@ const A = {
     if(from !== "nota") closeSheet();
     go("historias");
   },
+  "libro-abre"(el){ openLibro(+el.dataset.i); },
   buscar(){ openBuscar(); },
   "share-open"(){ openSheet(`<h2>Pásaselo a alguien</h2><p class="lead">Es gratis, sin registro y se juega desde el móvil. Manda el enlace por donde quieras.</p>${shareBarHTML("home", false)}<button class="btn secondary" data-act="close-layer" style="margin-top:14px">Cerrar</button>`); },
   async "sh-copy"(el){ const d = SHARE_CTX[el.dataset.k] || shareData(el.dataset.k); try{ await navigator.clipboard.writeText(d.text + " " + d.url); toast("Enlace copiado: pégalo donde quieras"); }catch(e){ toast(d.url); } },
