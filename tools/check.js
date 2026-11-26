@@ -94,6 +94,7 @@ try {
     if (b.pa != null && (typeof b.pa !== "string" || !/^\d{9}[\dX]$/.test(b.pa))) fail(`${q}: «pa» es el ISBN-10 de la edición en papel: 10 cifras (la última puede ser X), como "8491050205"`);
     if (b.kd != null && (typeof b.kd !== "string" || !/^[A-Z0-9]{10}$/.test(b.kd))) fail(`${q}: «kd» es el ASIN del libro electrónico (Kindle): 10 letras y números, como "B00K7ED54M"`);
     if (b.y != null && !Number.isInteger(b.y)) fail(`${q}: «y» es el año, un número sin comillas`);
+    if (b.e != null && (typeof b.e !== "string" || !b.e.trim() || b.e.length > 60)) fail(`${q}: «e» es el nombre de la editorial, como "Ediciones B"`);
     if (b.g != null && typeof b.g !== "boolean") fail(`${q}: «g» es true (cartón gastado) o false (limpio)`);
     if (b.l != null && !/^#[0-9a-f]{6}$/i.test(b.l)) fail(`${q}: «l» es el color del lomo, como "#2a1d14"`);
     if (b.c == null) warn(`${q}: sin portada real; sale una inventada (tools/portadas.py)`);
