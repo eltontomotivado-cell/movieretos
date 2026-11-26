@@ -6,6 +6,7 @@
    Cada libro:
      t  título (en español de España, como se publicó aquí)
      a  autor o autora
+     e  editorial (opcional)
      y  año (opcional)
      f  "libro", "audiolibro" o "las dos": en qué formato lo recomienda
      d  por qué engancha, con la voz de Diego: frases cortas, con gancho y sin destripes (hasta unos 240 caracteres)
@@ -26,6 +27,7 @@
 
    Si la lista está vacía, la sección no sale en el inicio. tools/check.js comprueba cada entrada. */
 const HISTORIAS = [
+  {t:"El viaje", a:"Eloy Moreno", e:"Ediciones B", y:2026, f:"las dos", d:"Una novela para empezar sin saber de qué va. El autor y la editorial han preferido que cada lector la descubra por su cuenta.", kd:"B0H8JX79MC"},
   {t:"La constelación del Perro", a:"Peter Heller", y:2012, f:"libro", d:"Un piloto, su perro y una avioneta vieja en un mundo casi vacío. Parece otra novela del fin del mundo y es justo lo contrario: va de seguir queriendo cosas. En 2026 la llevó al cine Ridley Scott.", p:"az008", kd:"B0H2YYSJRS"},
   {t:"Moby Dick", a:"Herman Melville", y:1851, f:"libro", d:"Un capitán con una pierna de marfil y una sola idea: dar caza a la ballena blanca que se la arrancó. Tiene capítulos enteros sobre ballenas que puedes saltarte sin culpa, pero cuando habla Ahab no la sueltas.", p:"ro042", pa:"8491050205"},
   {t:"Un chico y su perro en el fin del mundo", a:"C. A. Fletcher", y:2019, f:"libro", d:"Gris vive en una isla casi vacía con su familia y sus perros. Cuando un desconocido le roba uno, cruza lo que queda del mundo para recuperarlo. Y guarda una sorpresa que no ves venir.", p:"ve044", pa:"8445008315"},

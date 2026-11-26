@@ -5165,7 +5165,7 @@ function openLibro(i){
   openSheet(`<div class="lb-escena">${libro3dHTML(b)}</div>
     <p class="hint lb-pista" aria-hidden="true">Toca el libro para abrirlo</p>
     <h2 class="lb-titulo">${esc(b.t)}</h2>
-    <p class="hist-a lb-autor">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""} · ${esc(HIST_FMT[b.f] || "Libro")}</p>
+    <p class="hist-a lb-autor">${[b.a, b.e, b.y].filter(Boolean).map(esc).join(" · ")} · ${esc(HIST_FMT[b.f] || "Libro")}</p>
     <p class="sr-only">${esc(b.d)} — Diego</p>
     ${libroLinksHTML(b)}
     ${f ? `<button class="link hist-p" data-act="film" data-id="${f.id}">Si te gustó <b>${esc(f.t)}</b></button>` : ""}`);
@@ -5261,7 +5261,7 @@ VIEWS.historias = {
   body(){
     const lista = HIST.map((b, i) => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; return `<li class="hist" id="libro-${i}" tabindex="-1">
       <button class="hist-abre" data-act="libro-abre" data-i="${i}" aria-label="Abrir el libro «${esc(b.t)}»">${libroHTML(b, 92)}<span aria-hidden="true">Ábrelo</span></button>
-      <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${esc(b.a)}${b.y ? " · " + esc(String(b.y)) : ""}</p>
+      <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${[b.a, b.e, b.y].filter(Boolean).map(esc).join(" · ")}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
         <p class="hist-d">${esc(b.d)}</p>
         ${libroLinksHTML(b)}
