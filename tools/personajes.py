@@ -50,6 +50,16 @@ SHOW = {
 RETENIDOS = {
     "pa145": "lleva la serpiente de una escena concreta de la película",
     "pt016": "es el Drácula de 1992 (sombrero de copa y gafas redondas), no el de 1931",
+    # Tanda del gestor de retratos (26 nov 2026): escena concreta o, en los de animación, primera vez y lo decide Diego
+    "pc135": "Alex con el vaso de leche del bar Korova: es el plano de una escena concreta",
+    "pc110": "Wendy con el bate: es la escena de la escalera",
+    "pt080": "Santanico con la serpiente: es la escena del baile",
+    "pi004": "diseño de animación de Disney (la Reina de Blancanieves): pendiente de Diego",
+    "pi014": "diseño de animación de Disney (Maléfica): pendiente de Diego",
+    "pi049": "diseño de animación de Disney (Hércules): pendiente de Diego",
+    "pi050": "diseño de animación de Disney (Hades): pendiente de Diego",
+    "ph054": "diseño de animación (Roger Rabbit): pendiente de Diego",
+    "ph055": "diseño de animación (Jessica Rabbit): pendiente de Diego",
 }
 # Nunca en Matar, besar o casar, aunque el Excel diga «Sí»: menores de edad y personajes de instituto (regla de Diego:
 # ni infantiles ni menores ni adolescentes; Regina George, Carrie o Kick-Ass ya están fuera por lo mismo). Lo correcto es
@@ -60,6 +70,11 @@ SIN_MBC = {
     "ph043": "Sandy es alumna de instituto",
     "pa146": "Katniss tiene 16 años",
     "pt111": "la niña Medeiros de [REC] es una niña poseída",
+    "pa153": "Bella Swan va al instituto",
+    "pa154": "Edward Cullen va al instituto (aparenta 17 años)",
+    "pa155": "Jacob Black es un adolescente",
+    "pa158": "Mikaela Banes va al instituto",
+    "pc135": "Alex DeLarge es un adolescente",
 }
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
