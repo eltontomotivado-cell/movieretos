@@ -91,7 +91,7 @@ try {
     if (typeof b.d === "string" && b.d.length > 260) warn(`${q}: la frase es larga (${b.d.length} caracteres)`);
     if (/https?:\/\//i.test(JSON.stringify(b))) fail(`${q}: sin enlaces escritos a mano (los de Audible los monta la web con «au»)`);
     if (b.au != null && (typeof b.au !== "string" || !/^[A-Z0-9]{10}$/.test(b.au))) fail(`${q}: «au» es el ASIN del audiolibro en Audible: 10 letras y números, como "B08K8MSQH2"`);
-    if (b.pa != null && (typeof b.pa !== "string" || !/^\d{9}[\dX]$/.test(b.pa))) fail(`${q}: «pa» es el ISBN-10 de la edición en papel: 10 cifras (la última puede ser X), como "8491050205"`);
+    if (b.pa != null && (typeof b.pa !== "string" || !/^(\d{9}[\dX]|B0[A-Z0-9]{8})$/.test(b.pa))) fail(`${q}: «pa» es el ASIN de la edición en papel: su ISBN-10 (10 cifras; la última puede ser X), como "8491050205", o un código de Amazon que empieza por B0`);
     if (b.kd != null && (typeof b.kd !== "string" || !/^[A-Z0-9]{10}$/.test(b.kd))) fail(`${q}: «kd» es el ASIN del libro electrónico (Kindle): 10 letras y números, como "B00K7ED54M"`);
     if (b.y != null && !Number.isInteger(b.y)) fail(`${q}: «y» es el año, un número sin comillas`);
     if (b.e != null && (typeof b.e !== "string" || !b.e.trim() || b.e.length > 60)) fail(`${q}: «e» es el nombre de la editorial, como "Ediciones B"`);
