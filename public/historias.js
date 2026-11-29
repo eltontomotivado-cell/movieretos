@@ -20,16 +20,17 @@
         amazon.es (Audible audiolibros). Sale «Escuchar en Audible». Nunca un enlace escrito a mano: lo monta la web.
      kd (opcional) el ASIN de su libro electrónico (Kindle), en «Detalles del producto» de su página en amazon.es. Sale
         «Leer en Kindle». También lo monta la web.
-     pa (opcional) el ASIN de la edición en papel: en los libros es su ISBN-10 (10 cifras; la última puede ser X).
+     pa (opcional) el ASIN de la edición en papel: casi siempre es su ISBN-10 (10 cifras; la última puede ser X); en
+        algunas ediciones (autopublicados, tapas duras nuevas) es un código de Amazon que empieza por B0.
         Sale «Leer en papel». Para los libros sin Kindle, o si Diego enlaza la edición en papel.
 
    Ejemplo: {t:"El nombre del viento", a:"Patrick Rothfuss", y:2007, f:"las dos", d:"…", c:"el-nombre-del-viento", l:"#2a1d14"}
 
    Si la lista está vacía, la sección no sale en el inicio. tools/check.js comprueba cada entrada. */
 const HISTORIAS = [
-  {t:"El viaje", a:"Eloy Moreno", e:"Ediciones B", y:2026, f:"las dos", d:"Una novela para empezar sin saber de qué va. El autor y la editorial han preferido que cada lector la descubra por su cuenta.", kd:"B0H8JX79MC"},
-  {t:"La constelación del Perro", a:"Peter Heller", y:2012, f:"libro", d:"Un piloto, su perro y una avioneta vieja en un mundo casi vacío. Parece otra novela del fin del mundo y es justo lo contrario: va de seguir queriendo cosas. En 2026 la llevó al cine Ridley Scott.", p:"az008", kd:"B0H2YYSJRS"},
-  {t:"Moby Dick", a:"Herman Melville", y:1851, f:"libro", d:"Un capitán con una pierna de marfil y una sola idea: dar caza a la ballena blanca que se la arrancó. Tiene capítulos enteros sobre ballenas que puedes saltarte sin culpa, pero cuando habla Ahab no la sueltas.", p:"ro042", pa:"8491050205"},
+  {t:"El viaje", a:"Eloy Moreno", e:"Ediciones B", y:2026, f:"las dos", d:"Una novela para empezar sin saber de qué va. El autor y la editorial han preferido que cada lector la descubra por su cuenta.", kd:"B0H8JX79MC", au:"B0HRG3XYQQ", pa:"8466685383"},
+  {t:"La constelación del Perro", a:"Peter Heller", y:2012, f:"libro", d:"Un piloto, su perro y una avioneta vieja en un mundo casi vacío. Parece otra novela del fin del mundo y es justo lo contrario: va de seguir queriendo cosas. En 2026 la llevó al cine Ridley Scott.", p:"az008", kd:"B0H2YYSJRS", pa:"B0H21M9LS4"},
+  {t:"Moby Dick", a:"Herman Melville", y:1851, f:"libro", d:"Un capitán con una pierna de marfil y una sola idea: dar caza a la ballena blanca que se la arrancó. Tiene capítulos enteros sobre ballenas que puedes saltarte sin culpa, pero cuando habla Ahab no la sueltas.", p:"ro042", kd:"B00ZGWR9I8", pa:"8491050205"},
   {t:"Un chico y su perro en el fin del mundo", a:"C. A. Fletcher", y:2019, f:"libro", d:"Gris vive en una isla casi vacía con su familia y sus perros. Cuando un desconocido le roba uno, cruza lo que queda del mundo para recuperarlo. Y guarda una sorpresa que no ves venir.", p:"ve044", pa:"8445008315"},
   {t:"Dungeon Crawler Carl", a:"Matt Dinniman", y:2020, f:"audiolibro", d:"Se acaba el mundo y lo que queda es un concurso de televisión alienígena dentro de una mazmorra. Carl entra en calzoncillos y con la gata de su ex. Es salvaje, es absurdo y engancha como una serie.", p:"am050", au:"B0FG34FT1G"},
   {t:"Butcher's Crossing", a:"John Williams", y:1960, f:"libro", d:"Un chico de Harvard deja la ciudad para buscar el Oeste de los libros y acaba en una cacería de búfalos en lo alto de Colorado. Seca, bella y sin piedad. Del autor de Stoner.", p:"gr049", kd:"B00F9HP0KE"},
@@ -43,8 +44,12 @@ const HISTORIAS = [
   {t:"Todos los hermosos caballos", a:"Cormac McCarthy", y:1992, f:"libro", d:"Texas, 1949. John Grady Cole tiene dieciséis años y se va a caballo a México con su amigo Lacey, buscando un Oeste que ya no existe. McCarthy escribe paisajes que se te quedan pegados. Primera de la Trilogía de la frontera.", p:"am126", kd:"B01LWP2ZRF"},
   {t:"Odisea", a:"Homero", f:"libro", g:true, d:"El viaje de vuelta a casa más largo de la historia: diez años de tormentas, monstruos y dioses caprichosos. Casi tres mil años después sigue siendo una aventura de las buenas. Christopher Nolan la llevó al cine en 2026.", p:"nu126", kd:"B0H9ZGPSKL"},
   {t:"Hamnet", a:"Maggie O'Farrell", y:2020, f:"libro", d:"Shakespeare tuvo un hijo llamado Hamnet. Maggie O'Farrell imagina su casa de Stratford y, sobre todo, a su madre, Agnes, que entiende las plantas mejor que a la gente. Te parte el corazón con mucha delicadeza.", p:"nu105", kd:"B08VC47CK3"},
-  {t:"Cumbres borrascosas", a:"Emily Brontë", y:1847, f:"libro", d:"Heathcliff y Catherine se quieren de una forma tan salvaje que arrasan con todo lo que tienen alrededor. No es una novela romántica: es una tormenta en los páramos de Yorkshire. Emerald Fennell la llevó al cine en 2026.", p:"nu120", kd:"B0BR8N14C6"},
+  {t:"Cumbres borrascosas", a:"Emily Brontë", y:1847, f:"las dos", d:"Heathcliff y Catherine se quieren de una forma tan salvaje que arrasan con todo lo que tienen alrededor. No es una novela romántica: es una tormenta en los páramos de Yorkshire. Emerald Fennell la llevó al cine en 2026.", p:"nu120", kd:"B0BR8N14C6", au:"B08F5F1Q68"},
   {t:"Todo lo que nunca fuimos", a:"Alice Kellen", y:2019, f:"libro", d:"Leah lo ha perdido todo y ha dejado de pintar. Axel, el mejor amigo de su hermano, la acoge en su casa junto al mar, en Australia. Un romance de los que duelen. Este enlace trae también la segunda parte, Todo lo que somos juntos.", p:"gr087", kd:"B081TLDZMY"},
+  {t:"Dune", a:"Frank Herbert", y:1965, f:"las dos", d:"Un planeta de arena donde el agua vale más que el oro y una especia que todos quieren controlar. Paul Atreides llega siendo un chaval y el desierto lo cambia. Si viste las de Villeneuve, aquí está todo lo que no cabía.", p:"nu014", kd:"B072DYNZSQ", au:"B08L9NQ2HY", pa:"8466363408"},
+  {t:"Matadero cinco", a:"Kurt Vonnegut", e:"Blackie Books", y:1969, f:"libro", d:"Billy Pilgrim sobrevive al bombardeo de Dresde y, desde entonces, salta por su vida sin orden: la guerra, su boda, un planeta lejano. Vonnegut cuenta lo peor con una risa triste. Corta, rara y de las que no se olvidan.", kd:"B0BZZ23KMY", pa:"8418187743"},
+  {t:"La interna", a:"Marta Martín Girón", y:2025, f:"las dos", d:"Cay acepta un trabajo de interna y le avisan de que no se fíe. No hacía falta: ella no se fía de nadie, y cuando empieza a sospechar no para. Suspense a fuego lento, de los que te hacen dudar hasta de quien te abre la puerta.", kd:"B0F4RJYYZW", au:"B0GZLBVS5D"},
+  {t:"Enterrar el pasado", a:"Luis A. Santamaría", y:2026, f:"las dos", d:"Un cirujano de Chicago al que todo el mundo culpa de una muerte se esconde con su perro en un pueblo perdido de las montañas de Canadá. Su vecina tampoco quiere preguntas. Capítulos cortos y dos voces de las que no te fías.", kd:"B0GZHZ99GR", au:"B0HM4BHDJC", pa:"B0HCWDX4LX"},
 ];
 
 /* Audible y Kindle Unlimited, con el programa de afiliados de Amazon (decisión de Diego, 23 nov 2026: «quiero ser sincero
