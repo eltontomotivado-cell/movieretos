@@ -5,7 +5,7 @@
 // contadores nunca se pisan aunque jueguen muchas personas a la vez.
 
 import { DurableObject } from "cloudflare:workers";
-import { rankingPage } from "./ranking.js";
+import { rankingPage, parseFilms } from "./ranking.js";
 import { peliPage } from "./pelicula.js";
 import { usoLimpia, usoSuma, usoPage } from "./uso.js";
 
@@ -37,6 +37,38 @@ const PJ_SIZES = new Set([8, 16, 32, 64, 128, 256]);
 const PJ_KINDS = new Set(["g", "p"]); // g: ¿quién te gusta más? · p: ¿quién ganaría una pelea?
 const MBC_RID_RE = /^m[a-z0-9]{8,40}$/;
 const today = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- Presupuesto diario (plan gratuito de Cloudflare) ----------
+   La cuenta tiene, cada día (se vuelve a cero a las 00:00 UTC), unas 100.000 filas escritas de SQLite y 100.000 peticiones a
+   Durable Objects para TODO: votos, Reto, Personajes, salas y recuentos. Si se acaban, nada se guarda hasta el día siguiente.
+   El RankingStore lleva la cuenta (sus propias filas, medidas con rowsWritten, y las que le van diciendo las salas) y reparte el
+   cupo por partidas: cuando una partida se acaba, solo se para lo suyo, y lo esencial (los votos y el Reto) tiene su reserva.
+   Por encima del 95 % del total, el servidor solo lee. Medido en local (tools/medir.js, docs/fase-1.md). */
+const CUPO = { filas: 100000, peticiones: 100000 };
+const PARTIDAS = {          // filas al día de cada partida (suman 90.000: el resto es margen para alarmas y lo que no se ve)
+  votos: 40000,             // Batalla de películas: lo esencial
+  reto: 6000,               // resultados del Reto del día (dos o tres filas cada uno)
+  salas: 22000,             // estado de las salas (lo cuentan ellas y lo dicen de 20 en 20)
+  personajes: 14000,        // batallas de personajes y Matar, besar o casar
+  sistema: 8000,            // recuentos de uso, la foto del día, el presupuesto y los límites guardados
+};
+const SOLO_LECTURA = 0.95;  // parte del cupo total (filas o peticiones) a partir de la cual no se escribe nada
+
+/* Límites por fuente: la red de donde llega la petición (la IPv4 entera o el bloque /56 de IPv6; una casa suele tener un /56 y
+   antes se contaba el /64, así que con un /48 gratuito se tenían 65.536 fuentes). Se guardan en el RankingStore y sobreviven a que
+   Cloudflare lo reinicie (antes estaban solo en memoria y se ponían a cero al reiniciar). Los de «por película» no rechazan el voto:
+   lo guardan sin que cuente en la clasificación, así quien juega no nota nada y el cuadro sigue siendo suyo. */
+const LIM = {
+  duelosHora: 600,          // duelos nuevos + deshechos por hora (una batalla de 512 jugada sin conexión cabe)
+  duelosDia: 800,           // ídem por día: una de 512 y varias normales; una sola fuente gasta como mucho ~8.000 filas
+  deshacerHora: 60,         // duelos deshechos por hora: deshacer y rehacer sin parar escribía sin gastar nada
+  torneosHora: 30, torneosDia: 120,
+  victoriasPeliDia: 8,      // victorias de una misma película que cuentan para el Elo, por fuente y día
+  titulosDia: 10, titulosPeliDia: 2,   // títulos de campeona que cuentan, por fuente y día (y de una misma película)
+  mbcHora: 300, mbcDia: 600,
+  salasDia: 20,              // salas nuevas por fuente y día (volver a la propia sala no cuenta)
+  retoDia: 20,              // resultados del Reto por tipo, día y fuente (el «who» lo pone el móvil)
+};
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WHO_RE = /^[a-z0-9]{8,24}$/;
 // El Reto del día cambia a medianoche de España, igual que en el móvil.
@@ -119,6 +151,21 @@ async function route(request, env, ctx) {
       return new Response(usoPage(d.dias || [], d.hoy), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
     }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    // Medida (tools/medir.js y las pruebas): lo que ha gastado hoy el servidor y lo que ha escrito una sala. Solo en local.
+    if (LOCAL.has(url.hostname) && url.pathname === "/api/_gasto") return env.RANKING.get(env.RANKING.idFromName("global")).fetch("https://do/_gasto", request.method === "POST" ? { method: "POST", body: await request.text() } : undefined);
+    { const sf = LOCAL.has(url.hostname) && /^\/api\/sala\/([A-Z]{4})\/filas$/.exec(url.pathname); if (sf) return env.SALA.get(env.SALA.idFromName(sf[1])).fetch("https://do/filas"); }
+    // Restaurar una copia en una base de datos de prueba: solo en local (tools/copia.js restaura)
+    if (LOCAL.has(url.hostname) && url.pathname.startsWith("/api/_restaura") && request.method === "POST")
+      return env.RANKING.get(env.RANKING.idFromName("global")).fetch("https://do" + url.pathname.slice(4), { method: "POST", body: await request.text() });
+    // Copia de los datos (docs/recuperacion.md): solo con la clave de copias, que es un secreto del Worker (COPIA_CLAVE).
+    // Sin el secreto puesto, o con otra clave, responde como una dirección que no existe.
+    if (url.pathname === "/api/copia" || url.pathname.startsWith("/api/copia/")) {
+      const dada = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      if (request.method !== "GET" || !env.COPIA_CLAVE || String(env.COPIA_CLAVE).length < 20 || !dada || (await sha256(dada)) !== (await sha256(String(env.COPIA_CLAVE))))
+        return json({ error: "No encontrado" }, 404);
+      const r = await env.RANKING.get(env.RANKING.idFromName("global")).fetch("https://do" + url.pathname.slice(4) + url.search);
+      const out = new Response(r.body, r); out.headers.set("cache-control", "no-store"); out.headers.set("x-robots-tag", "noindex"); return out;
+    }
     // Otras webs no pueden mandar votos ni abrir salas desde el navegador de sus visitantes: los envíos tienen que venir de
     // esta misma web (cabecera Origin) y en JSON (con JSON el navegador pregunta antes a este servidor, que no le deja)
     const origin = request.headers.get("Origin");
@@ -130,12 +177,13 @@ async function route(request, env, ctx) {
       // Caché de 15 s en el borde: miles de visitas leen el ranking con una sola consulta.
       const cache = caches.default;
       const key = new Request(url.origin + "/api/ranking", { method: "GET" });
-      const hit = await cache.match(key);
+      const hit = LOCAL.has(url.hostname) ? null : await cache.match(key);   // en local, sin copia (pruebas y medidas)
       if (hit) return hit;
       const res = await stub.fetch("https://do/ranking");
       const out = new Response(res.body, res);
       if (!res.ok) return out;   // un error no se guarda 15 s en el borde
-      out.headers.set("cache-control", "public, max-age=15");
+      // Si el servidor va justo de cupo, la copia del borde dura 2 minutos: cada visita que llega al servidor es una petición menos
+      out.headers.set("cache-control", "public, max-age=" + (res.headers.get("x-nivel") && res.headers.get("x-nivel") !== "normal" ? 120 : 15));
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
     }
@@ -168,7 +216,7 @@ async function route(request, env, ctx) {
     if (sala) {
       if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Hace falta un WebSocket" }, 426);
       const h = new Headers(request.headers);
-      h.set("x-ip", (await sha256(ipKey(request.headers.get("cf-connecting-ip")) + "|movieretos")).slice(0, 16));
+      for (const [k, v] of Object.entries(await cabecerasFuente(request))) h.set(k, v);
       return env.SALA.get(env.SALA.idFromName(sala[1])).fetch(new Request(request.url, { headers: h }));
     }
     // Reto del día: GET /api/reto/2026-11-04 (resultados de ese día) y POST /api/reto (tu resultado)
@@ -187,18 +235,15 @@ async function route(request, env, ctx) {
     if (request.method === "POST" && url.pathname === "/api/uso") {
       const body = await readBody(request, 2048);
       if (body === null) return json({ error: "Demasiado grande" }, 413);
-      const ipHash = await sha256(ipKey(request.headers.get("cf-connecting-ip")) + "|movieretos");
-      return stub.fetch("https://do/uso", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
+      return stub.fetch("https://do/uso", { method: "POST", body, headers: await cabecerasFuente(request) });
     }
     if (request.method === "POST" && url.pathname === "/api/reto") {
       const body = await readBody(request, 1024);
       if (body === null) return json({ error: "Demasiado grande" }, 413);
       let day = "";
       try { day = String(JSON.parse(body).day || ""); } catch {}
-      const ip = ipKey(request.headers.get("cf-connecting-ip"));
-      const ipHash = await sha256(ip + "|movieretos");
-      const res = await stub.fetch("https://do/reto", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
-      if (res.ok && DAY_RE.test(day)) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/reto/" + day, { method: "GET" })));
+      const res = await stub.fetch("https://do/reto", { method: "POST", body, headers: await cabecerasFuente(request) });
+      if (res.ok && DAY_RE.test(day)) purga(ctx, url, "/api/reto/" + day, res);
       return res;
     }
     // Personajes (beta): clasificaciones de las dos batallas y de Matar, besar o casar
@@ -210,28 +255,24 @@ async function route(request, env, ctx) {
       const res = await stub.fetch("https://do/pj");
       const out = new Response(res.body, res);
       if (!res.ok) return out;   // un error no se guarda 15 s en el borde
-      out.headers.set("cache-control", "public, max-age=15");
+      out.headers.set("cache-control", "public, max-age=" + (res.headers.get("x-nivel") && res.headers.get("x-nivel") !== "normal" ? 120 : 15));
       ctx.waitUntil(cache.put(key, out.clone()));
       return out;
     }
     if (request.method === "POST" && (url.pathname === "/api/pj/torneo" || url.pathname === "/api/pj/mbc")) {
       const body = await readBody(request, MAX_BODY);
       if (body === null) return json({ error: "Demasiado grande" }, 413);
-      const ip = ipKey(request.headers.get("cf-connecting-ip"));
-      const ipHash = await sha256(ip + "|movieretos");
-      const res = await stub.fetch("https://do" + url.pathname.slice(4), { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
-      if (res.ok) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/pj", { method: "GET" })));
+      const res = await stub.fetch("https://do" + url.pathname.slice(4), { method: "POST", body, headers: await cabecerasFuente(request) });
+      if (res.ok) purga(ctx, url, "/api/pj", res);
       return res;
     }
     if (request.method === "POST" && url.pathname === "/api/torneo") {
       const body = await readBody(request, MAX_BODY);
       if (body === null) return json({ error: "Demasiado grande" }, 413);
       // Para limitar abusos se usa un resumen de la IP; la IP en sí no se guarda.
-      const ip = ipKey(request.headers.get("cf-connecting-ip"));
-      const ipHash = await sha256(ip + "|movieretos");
-      const res = await stub.fetch("https://do/torneo", { method: "POST", body, headers: { "x-ip": ipHash.slice(0, 16) } });
-      // Un voto nuevo: se borra la copia del ranking en caché para que se vea al momento.
-      if (res.ok) ctx.waitUntil(caches.default.delete(new Request(url.origin + "/api/ranking", { method: "GET" })));
+      const res = await stub.fetch("https://do/torneo", { method: "POST", body, headers: await cabecerasFuente(request) });
+      // Un voto nuevo: se borra la copia del ranking en caché para que se vea pronto (como mucho una vez cada 5 s)
+      if (res.ok) purga(ctx, url, "/api/ranking", res);
       return res;
     }
     return json({ error: "No encontrado" }, 404);
@@ -262,13 +303,38 @@ function sameHost(origin, url) {
 }
 
 // Para los límites por conexión: en IPv6 cada casa tiene un bloque /64 entero, así que se cuenta el bloque y no la dirección
-function ipKey(ip) {
-  ip = String(ip || "0");
-  if (!ip.includes(":")) return ip;
+function ipv6Grupos(ip) {
   const [head, tail] = ip.split("::");
   const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
   const full = tail === undefined ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill("0"), t);
-  return full.slice(0, 4).map(x => x.toLowerCase()).join(":") + "::/64";
+  return full.map(x => x.toLowerCase().padStart(4, "0"));
+}
+function ipKey(ip) {
+  ip = String(ip || "0");
+  if (!ip.includes(":")) return ip;
+  return ipv6Grupos(ip).slice(0, 4).map(x => x.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+// La «fuente» de los límites por día y por película: la IPv4 entera o el bloque /56 de IPv6 (los 56 primeros bits)
+function ipFuente(ip) {
+  ip = String(ip || "0");
+  if (!ip.includes(":")) return ip;
+  const g = ipv6Grupos(ip);
+  return g.slice(0, 3).join(":") + ":" + g[3].slice(0, 2) + "::/56";
+}
+// Las cabeceras que el Worker pone para el Durable Object (resúmenes: la IP en sí no se guarda ni se manda)
+async function cabecerasFuente(request) {
+  const ip = request.headers.get("cf-connecting-ip");
+  return { "x-ip": (await sha256(ipKey(ip) + "|movieretos")).slice(0, 16), "x-src": (await sha256(ipFuente(ip) + "|fuente")).slice(0, 16) };
+}
+// Borrar la copia del ranking en el borde con cada voto la anulaba con tráfico (cada visita llegaba al servidor): como mucho
+// una vez cada 5 s por instancia del Worker. Y si el servidor va justo de cupo (cabecera x-nivel), ni se borra.
+const PURGADO = new Map();
+function purga(ctx, url, path, res) {
+  if (res.headers.get("x-nivel") && res.headers.get("x-nivel") !== "normal") return;
+  const now = Date.now();
+  if (now - (PURGADO.get(path) || 0) < 5000) return;
+  PURGADO.set(path, now);
+  ctx.waitUntil(caches.default.delete(new Request(url.origin + path, { method: "GET" })));
 }
 // Lee el cuerpo de una petición sin pasar de «max» bytes (aunque no diga su tamaño): si se pasa, null
 async function readBody(request, max) {
@@ -327,17 +393,64 @@ function checkBracket(size, duels, valid = isFilm, sizes = SIZES) {
 export class RankingStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.sql = ctx.storage.sql;
-    this.hits = new Map(); // límite de peticiones por IP (en memoria)
+    this.db = ctx.storage.sql;
+    this.hits = new Map(); // límite de peticiones por minuto y conexión (en memoria: una ventana de un minuto no necesita más)
     ctx.blockConcurrencyWhile(async () => this.init());
   }
 
+  /* Toda consulta pasa por aquí: devuelve las filas y suma las que ha leído y escrito, que es lo que factura Cloudflare
+     (rowsRead y rowsWritten). Así el servidor sabe cuánto lleva gastado hoy y puede frenar antes de quedarse sin cupo. */
+  q(sql, ...args) {
+    const c = this.db.exec(sql, ...args);
+    const rows = c.toArray();
+    const g = this.gastoHoy();
+    g.w += c.rowsWritten; g.r += c.rowsRead;
+    return rows;
+  }
+  gastoHoy() {
+    const d = today();
+    if (!this.gasto || this.gasto.day !== d) this.gasto = { day: d, w: 0, r: 0, req: 0, p: {} };
+    return this.gasto;
+  }
+  // Escribe de una vez (una transacción: o se guarda todo o nada) y apunta las filas a su partida del presupuesto.
+  // Si algo falla a medias, se deshace en la base de datos y la memoria se vuelve a leer de ella, para que no se separen.
+  escribe(partida, fn) {
+    const g = this.gastoHoy(), w0 = g.w;
+    try {
+      return this.ctx.storage.transactionSync(fn);
+    } catch (e) {
+      this.cargaMemoria();
+      throw e;
+    } finally {
+      g.p[partida] = (g.p[partida] || 0) + (g.w - w0);
+      this.marca();
+    }
+  }
+  // Nivel de una partida: «normal», «agotada» (se ha gastado su parte del día) o «lectura» (casi todo el cupo: no se escribe nada)
+  nivel(partida) {
+    const g = this.gastoHoy();
+    if (g.w >= CUPO.filas * SOLO_LECTURA || g.req >= CUPO.peticiones * SOLO_LECTURA) return "lectura";
+    if (partida && (g.p[partida] || 0) >= PARTIDAS[partida]) return "agotada";
+    return "normal";
+  }
+  // Para el Worker (cabecera x-nivel): con más del 60 % del cupo gastado, las copias del borde duran más y no se borran
+  nivelGeneral() {
+    const g = this.gastoHoy(), u = Math.max(g.w / CUPO.filas, g.req / CUPO.peticiones);
+    return u >= SOLO_LECTURA ? "lectura" : u >= 0.6 ? "ahorro" : "normal";
+  }
+  // La respuesta cuando una partida está agotada: 503 con cuándo volver (el móvil guarda el voto y lo sube entonces)
+  degradado(nivel) {
+    const manana = Date.parse(today() + "T00:00:00Z") + 864e5, s = Math.max(60, Math.ceil((manana - Date.now()) / 1000));
+    return json({ error: "Hoy el servidor va justo: tu voto se queda guardado en el móvil y se sube solo más tarde.", degradado: true, nivel, reintentar: Math.min(s, 3600) }, 503, { "retry-after": String(Math.min(s, 3600)) });
+  }
+
   init() {
-    this.sql.exec(`
+    this.q(`
       CREATE TABLE IF NOT EXISTS torneos (id TEXT PRIMARY KEY, keyhash TEXT NOT NULL, at INTEGER, upd INTEGER,
         deck TEXT, size INTEGER, n INTEGER DEFAULT 0, champ TEXT, runner TEXT, done INTEGER DEFAULT 0);
       -- Índices pensados para gastar pocas filas por voto (cada índice que cambia es una fila escrita más): las últimas
-      -- campeonas, con un índice parcial que solo tiene los torneos terminados (antes cada voto movía torneos_done)
+      -- campeonas, con un índice parcial que solo tiene los torneos terminados (antes cada voto movía torneos_done).
+      -- done = 1: terminado y su campeona cuenta; done = 2: terminado, pero su campeona no cuenta (tope por fuente).
       DROP INDEX IF EXISTS torneos_done;
       CREATE INDEX IF NOT EXISTS torneos_hechos ON torneos(upd) WHERE done = 1;
       CREATE TABLE IF NOT EXISTS duelos (torneo TEXT NOT NULL, idx INTEGER NOT NULL, w TEXT NOT NULL, l TEXT NOT NULL,
@@ -360,22 +473,104 @@ export class RankingStore extends DurableObject {
       CREATE TABLE IF NOT EXISTS pj_mbc_rid (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS uso (day TEXT PRIMARY KEY, datos TEXT NOT NULL);
     `);
-    // Recuentos de uso: los de hoy van en memoria y se guardan como mucho cada 20 s, en una sola fila por día
-    this.uso = null; this.usoSucio = false; this.usoHits = new Map();
-    this.pjs = { g: new Map(), p: new Map() };
-    for (const r of this.sql.exec("SELECT kind, id, elo, w, l, titles FROM pj_stats")) if (this.pjs[r.kind]) this.pjs[r.kind].set(r.id, { id: r.id, elo: r.elo, w: r.w, l: r.l, titles: r.titles });
-    this.pjm = new Map();
-    for (const r of this.sql.exec("SELECT id, k, b, c FROM pj_mbc")) this.pjm.set(r.id, [r.k, r.b, r.c]);
-    this.stats = new Map();
-    for (const r of this.sql.exec("SELECT id, elo, w, l, titles, finals FROM stats")) this.stats.set(r.id, { ...r });
+    // Fase 1 (diciembre de 2026): cada duelo dice si cuenta para la clasificación (c = 1) o se guardó sin contar (c = 0, por el
+    // tope de una misma fuente o por ser una película retirada). Los duelos de antes cuentan todos (DEFAULT 1): no se reescribe
+    // ninguna fila, solo cambia el esquema.
+    for (const t of ["duelos", "pj_duelos"]) {
+      const cols = this.q(`PRAGMA table_info(${t})`);
+      if (!cols.some(c => c.name === "c")) this.q(`ALTER TABLE ${t} ADD COLUMN c INTEGER NOT NULL DEFAULT 1`);
+    }
     const m = {};
-    for (const r of this.sql.exec("SELECT k, v FROM meta")) m[r.k] = r.v;
+    for (const r of this.q("SELECT k, v FROM meta")) m[r.k] = r.v;
+    // El gasto de hoy y los límites por fuente, tal como se guardaron por última vez (cada minuto como mucho)
+    let g = null; try { g = m.gasto ? JSON.parse(m.gasto) : null; } catch {}
+    const ya = this.gasto;   // lo que han gastado ya las consultas de arriba
+    if (g && g.day === today()) this.gasto = { day: g.day, w: (+g.w || 0) + (ya ? ya.w : 0), r: (+g.r || 0) + (ya ? ya.r : 0), req: +g.req || 0, p: g.p && typeof g.p === "object" ? g.p : {} };
+    let l = null; try { l = m.limites ? JSON.parse(m.limites) : null; } catch {}
+    this.lim = { day: today(), f: new Map() };
+    if (l && l.day === today() && l.f && typeof l.f === "object") for (const [k, v] of Object.entries(l.f)) if (v && typeof v === "object") this.lim.f.set(k, v);
+    this.uso = null; this.usoSucio = false; this.usoHits = new Map();
+    this.cargaMemoria(m);
+  }
+  // Lo que vive en memoria (clasificaciones, totales, la foto del día), leído de la base de datos
+  cargaMemoria(m) {
+    if (!m) { m = {}; for (const r of this.q("SELECT k, v FROM meta")) m[r.k] = r.v; }
+    this.pjs = { g: new Map(), p: new Map() };
+    for (const r of this.q("SELECT kind, id, elo, w, l, titles FROM pj_stats")) if (this.pjs[r.kind]) this.pjs[r.kind].set(r.id, { id: r.id, elo: r.elo, w: r.w, l: r.l, titles: r.titles });
+    this.pjm = new Map();
+    for (const r of this.q("SELECT id, k, b, c FROM pj_mbc")) this.pjm.set(r.id, [r.k, r.b, r.c]);
+    this.stats = new Map();
+    for (const r of this.q("SELECT id, elo, w, l, titles, finals FROM stats")) this.stats.set(r.id, { ...r });
     // Los totales van en una sola fila («totales»); antes eran cuatro (duels, done, torneos, updated) y se escribían en cada voto
     let t = null; try { t = m.totales ? JSON.parse(m.totales) : null; } catch {}
     this.totals = t ? { duels: +t.duels || 0, done: +t.done || 0, torneos: +t.torneos || 0 } : { duels: +(m.duels || 0), done: +(m.done || 0), torneos: +(m.torneos || 0) };
     this.updated = t ? +t.updated || 0 : +(m.updated || 0);
     this.snapDate = m.snapDate || "";
-    this.snap = m.snap ? JSON.parse(m.snap) : [];
+    // Una foto del día estropeada ya no deja el objeto roto para siempre: se rehace al día siguiente
+    try { this.snap = m.snap ? JSON.parse(m.snap) : []; } catch { this.snap = []; this.snapDate = ""; }
+    if (!Array.isArray(this.snap)) this.snap = [];
+    this.derbi = null;
+  }
+
+  /* ----- El gasto y los límites se guardan como mucho una vez por minuto (una alarma), en dos filas de meta ----- */
+  marca() { this.memSucia = true; this.programa(); }
+  programa() {
+    if (this.alarmaPuesta) return;
+    this.alarmaPuesta = true;
+    (async () => {
+      if ((await this.ctx.storage.getAlarm()) == null) {
+        await this.ctx.storage.setAlarm(Date.now() + 60000);
+        const g = this.gastoHoy(); g.w++; g.p.sistema = (g.p.sistema || 0) + 1;   // cada alarma es una fila escrita
+      }
+    })().catch(() => { this.alarmaPuesta = false; });
+  }
+  async alarm() { this.alarmaPuesta = false; this.guardaMemoria(); }
+  guardaMemoria() {
+    const g = this.gastoHoy(), w0 = g.w;
+    if (this.nivel("sistema") === "normal") this.usoGuarda();
+    if (this.memSucia) {
+      this.memSucia = false;
+      this.setMeta("gasto", JSON.stringify(g));
+      let txt = JSON.stringify({ day: this.lim.day, f: Object.fromEntries(this.lim.f) });
+      if (txt.length > 1500000) { this.podaFuentes(0.5); txt = JSON.stringify({ day: this.lim.day, f: Object.fromEntries(this.lim.f) }); }
+      this.setMeta("limites", txt);
+    }
+    g.p.sistema = (g.p.sistema || 0) + (g.w - w0);
+  }
+  // La fuente de una petición, con sus recuentos de esta hora y de hoy (UTC)
+  fuente(src) {
+    const d = today();
+    if (this.lim.day !== d) this.lim = { day: d, f: new Map() };
+    let f = this.lim.f.get(src);
+    if (!f) {
+      f = { h: 0, hd: 0, hu: 0, hn: 0, hm: 0, d: 0, n: 0, t: 0, m: 0, s: 0, w: {}, ti: {}, rt: {} };
+      this.lim.f.set(src, f);
+      if (this.lim.f.size > 20000) this.podaFuentes(0.25);
+    }
+    const hora = Math.floor(Date.now() / 3600000);
+    if (f.h !== hora) { f.h = hora; f.hd = 0; f.hu = 0; f.hn = 0; f.hm = 0; }
+    f.a = Date.now();
+    return f;
+  }
+  // Demasiadas fuentes en memoria: se olvidan las que llevan más tiempo sin aparecer
+  podaFuentes(parte) {
+    const orden = [...this.lim.f.entries()].sort((x, y) => (x[1].a || 0) - (y[1].a || 0));
+    for (const [k] of orden.slice(0, Math.ceil(orden.length * parte))) this.lim.f.delete(k);
+  }
+
+  /* ----- El catálogo: solo cuentan películas y personajes que existen (antes valía cualquier az001–az128 de cualquier serie) ----- */
+  async catalogo() {
+    if (this.cat || (this.catAt && Date.now() - this.catAt < 60000)) return this.cat || null;
+    this.catAt = Date.now();
+    try {
+      const get = p => this.env.ASSETS.fetch(new Request("https://movieretos.com" + p, { method: "GET" })).then(r => (r.ok ? r.text() : ""));
+      const [pel, pj] = await Promise.all([get("/peliculas.js"), get("/personajes.js")]);
+      const { by, retired } = parseFilms(pel);
+      const pjs = new Set(), mbc = new Set();
+      for (const x of pj.matchAll(/^\["(p[sacthi]\d{3})",(?:"(?:[^"\\]|\\.)*",){3}\d+,"\w","\w",(\d)/gm)) { pjs.add(x[1]); if (x[2] === "1") mbc.add(x[1]); }
+      this.cat = by.size > 100 ? { films: new Set(by.keys()), retired, pjs: pjs.size > 50 ? pjs : null, mbc: mbc.size > 50 ? mbc : null } : null;
+    } catch { this.cat = null; }
+    return this.cat;
   }
 
   s(id) {
@@ -384,10 +579,10 @@ export class RankingStore extends DurableObject {
     return s;
   }
   saveStat(s) {
-    this.sql.exec("INSERT INTO stats (id, elo, w, l, titles, finals) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET elo=excluded.elo, w=excluded.w, l=excluded.l, titles=excluded.titles, finals=excluded.finals",
+    this.q("INSERT INTO stats (id, elo, w, l, titles, finals) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET elo=excluded.elo, w=excluded.w, l=excluded.l, titles=excluded.titles, finals=excluded.finals",
       s.id, s.elo, s.w, s.l, s.titles, s.finals);
   }
-  setMeta(k, v) { this.sql.exec("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v)); }
+  setMeta(k, v) { this.q("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v)); }
   saveTotals() { this.setMeta("totales", JSON.stringify({ ...this.totals, updated: this.updated })); }
   filmsArray(map) {
     const out = [];
@@ -400,45 +595,61 @@ export class RankingStore extends DurableObject {
     if (this.snapDate === d) return;
     this.snap = this.filmsArray(this.stats);
     this.snapDate = d;
-    this.setMeta("snapDate", d);
-    this.setMeta("snap", JSON.stringify(this.snap));
-    // Quién ha jugado cada reto solo hace falta unos días (para no contar dos veces)
-    this.sql.exec("DELETE FROM reto_who WHERE day < ?", madridDay(-4));
-    this.sql.exec("DELETE FROM pj_mbc_rid WHERE at < ?", Date.now() - 3 * 864e5);
+    this.escribe("sistema", () => {
+      this.setMeta("snapDate", d);
+      this.setMeta("snap", JSON.stringify(this.snap));
+      // Quién ha jugado cada reto solo hace falta unos días (para no contar dos veces)
+      this.q("DELETE FROM reto_who WHERE day < ?", madridDay(-4));
+      this.q("DELETE FROM pj_mbc_rid WHERE at < ?", Date.now() - 3 * 864e5);
+    });
   }
   eloPos(id) {
     const arr = [...this.stats.values()].filter(s => s.w + s.l > 0).sort((a, b) => b.elo - a.elo || b.w - a.w);
     return arr.findIndex(s => s.id === id);
   }
-  // Por hora y por conexión: como mucho 600 duelos nuevos y 30 torneos nuevos (una batalla de 512 jugada sin conexión cabe).
-  // Sin esto, un solo envío con un cuadro inventado de 511 duelos movería el ranking de golpe.
-  overBudget(ip, duels, isNew) {
-    const now = Date.now();
-    if (!this.budget) this.budget = new Map();
-    let b = this.budget.get(ip);
-    if (!b || now - b.t > 3600000) { b = { t: now, d: 0, n: 0 }; this.budget.set(ip, b); }
-    if (b.d + duels > 600 || (isNew && b.n + 1 > 30)) return true;
-    b.d += duels; if (isNew) b.n++;
-    if (this.budget.size > 5000) for (const [k, v] of this.budget) if (now - v.t > 3600000) this.budget.delete(k);
+  /* Presupuesto de una fuente para un cambio de torneo: duelos nuevos y deshechos (deshacer también escribe: antes no contaba
+     y deshacer y rehacer sin parar llenaba el cupo sin gastar nada) y torneos nuevos. Si cabe, lo apunta y devuelve null. */
+  cobraTorneo(f, quitar, poner, nuevo) {
+    const n = quitar + poner;
+    if (f.hu + quitar > LIM.deshacerHora) return "Has deshecho muchos votos seguidos. Sigue dentro de un rato.";
+    if (f.hd + n > LIM.duelosHora || f.d + n > LIM.duelosDia) return "Demasiados votos en poco tiempo. Sigue dentro de un rato.";
+    if (nuevo && (f.hn + 1 > LIM.torneosHora || f.n + 1 > LIM.torneosDia)) return "Demasiadas partidas en poco tiempo. Sigue dentro de un rato.";
+    f.hu += quitar; f.hd += n; f.d += n;
+    if (nuevo) { f.hn++; f.n++; }
+    this.marca();
+    return null;
+  }
+  // ¿Cuenta esta victoria para la clasificación? No si alguna película está retirada o si esta fuente ya le ha dado hoy
+  // todas las que caben a la ganadora. El duelo se guarda igual (es parte del cuadro de quien juega), pero sin mover nada.
+  cuenta(f, w, l, cat, pjKind) {
+    if (cat && !pjKind && (cat.retired.has(w) || cat.retired.has(l))) return false;
+    const k = (pjKind || "") + w;
+    if ((f.w[k] || 0) >= LIM.victoriasPeliDia) return false;
+    f.w[k] = (f.w[k] || 0) + 1;
+    return true;
+  }
+  devuelve(f, w, pjKind) { const k = (pjKind || "") + w; if (f.w[k] > 0) f.w[k]--; }
+  // ¿Cuenta este título? Solo si la final contó y la fuente no ha coronado hoy demasiadas (ni a esta demasiadas veces)
+  cuentaTitulo(f, champ, finalCuenta, pjKind) {
+    const k = (pjKind || "") + champ;
+    if (!finalCuenta || f.t >= LIM.titulosDia || (f.ti[k] || 0) >= LIM.titulosPeliDia) return false;
+    f.t++; f.ti[k] = (f.ti[k] || 0) + 1;
+    return true;
+  }
+  devuelveTitulo(f, champ, pjKind) { const k = (pjKind || "") + champ; if (f.t > 0) f.t--; if (f.ti[k] > 0) f.ti[k]--; }
+  // Matar, besar o casar: como mucho 300 rondas por hora y 600 al día por fuente (sin tope, se podía inflar a un personaje)
+  mbcCapped(f) {
+    if (f.hm + 1 > LIM.mbcHora || f.m + 1 > LIM.mbcDia) return true;
+    f.hm++; f.m++; this.marca();
     return false;
   }
-  // Matar, besar o casar: como mucho 300 rondas por hora y conexión (sin tope, se podía inflar a un personaje)
-  mbcCapped(ip) {
-    const now = Date.now();
-    if (!this.mbcIp) this.mbcIp = new Map();
-    let b = this.mbcIp.get(ip);
-    if (!b || now - b.t > 3600000) { b = { t: now, n: 0 }; this.mbcIp.set(ip, b); }
-    if (++b.n > 300) return true;
-    if (this.mbcIp.size > 5000) for (const [k, x] of this.mbcIp) if (now - x.t > 3600000) this.mbcIp.delete(k);
+  // Reto: como mucho 20 resultados por tipo, día y fuente (el «who» lo pone el móvil y se podría inventar). Antes se vaciaba
+  // entero al pasar de 20.000 claves, y con eso cualquiera ponía a cero los topes de todos.
+  retoCapped(f, day, kind) {
+    const k = day + "|" + kind, n = (f.rt[k] || 0) + 1;
+    if (n > LIM.retoDia) return true;
+    f.rt[k] = n; this.marca();
     return false;
-  }
-  // Reto: como mucho 20 resultados por tipo, día y conexión (el «who» lo pone el móvil y se podría inventar)
-  retoCapped(ip, day, kind) {
-    if (!this.retoIp) this.retoIp = new Map();
-    const k = ip + "|" + day + "|" + kind, n = (this.retoIp.get(k) || 0) + 1;
-    if (this.retoIp.size > 20000) this.retoIp.clear();
-    this.retoIp.set(k, n);
-    return n > 20;
   }
   /* ----- Uso anónimo (src/uso.js): una fila por día con los totales ----- */
   usoHoy() {
@@ -446,14 +657,14 @@ export class RankingStore extends DurableObject {
     if (this.uso && this.uso.day === day) return this.uso;
     this.usoGuarda();   // al cambiar de día, lo de ayer se guarda antes de empezar el nuevo
     let d = { c: {}, e: {} };
-    const row = [...this.sql.exec("SELECT datos FROM uso WHERE day = ?", day)][0];
+    const row = this.q("SELECT datos FROM uso WHERE day = ?", day)[0];
     if (row) { try { const j = JSON.parse(row.datos); if (j && typeof j === "object") d = { c: j.c || {}, e: j.e || {} }; } catch {} }
     this.uso = { day, c: d.c, e: d.e };
     return this.uso;
   }
   usoGuarda() {
     if (!this.uso || !this.usoSucio) return;
-    this.sql.exec("INSERT INTO uso (day, datos) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET datos = excluded.datos", this.uso.day, JSON.stringify({ c: this.uso.c, e: this.uso.e }));
+    this.q("INSERT INTO uso (day, datos) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET datos = excluded.datos", this.uso.day, JSON.stringify({ c: this.uso.c, e: this.uso.e }));
     this.usoSucio = false;
   }
   async postUso(request) {
@@ -464,25 +675,29 @@ export class RankingStore extends DurableObject {
     if (list.length > 30) return json({ error: "Demasiadas peticiones seguidas" }, 429);
     let b;
     try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    // Con el presupuesto del sistema gastado, los recuentos se dejan de sumar (se contesta bien, para que el móvil no reintente)
+    if (this.nivel("sistema") !== "normal") return json({ ok: true, contado: false });
     const limpio = usoLimpia(b);
     if (!Object.keys(limpio.e).length && !limpio.x.length) return json({ ok: true });
     usoSuma(this.usoHoy(), limpio);
-    if (!this.usoSucio) {
-      this.usoSucio = true;
-      // Se guarda dentro de 20 s (antes de que el objeto pueda dormirse y perder lo que tiene en memoria)
-      try { if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(now + 20000); } catch { this.usoGuarda(); }
-    }
+    // Se guarda con la alarma de la memoria (como mucho una vez por minuto; antes, cada 20 s)
+    if (!this.usoSucio) { this.usoSucio = true; this.programa(); }
     return json({ ok: true });
   }
-  async alarm() { this.usoGuarda(); }
   getUso() {
     const hoy = this.usoHoy(); this.usoGuarda();
     const dias = [];
-    for (const r of this.sql.exec("SELECT day, datos FROM uso ORDER BY day DESC LIMIT 40")) {
+    for (const r of this.q("SELECT day, datos FROM uso ORDER BY day DESC LIMIT 40")) {
       try { const j = JSON.parse(r.datos); dias.push({ day: r.day, c: j.c || {}, e: j.e || {} }); } catch {}
     }
     if (!dias.some(d => d.day === hoy.day)) dias.unshift({ day: hoy.day, c: hoy.c, e: hoy.e });
-    return json({ hoy: hoy.day, dias });
+    return json({ hoy: hoy.day, dias, servidor: this.resumenGasto() });
+  }
+  // Lo que ha gastado hoy el servidor, para /uso y para las pruebas
+  resumenGasto() {
+    const g = this.gastoHoy();
+    return { day: g.day, w: g.w, r: g.r, req: g.req, p: g.p, nivel: this.nivelGeneral(), cupo: CUPO, partidas: PARTIDAS, fuentes: this.lim.f.size,
+      agotadas: Object.keys(PARTIDAS).filter(p => this.nivel(p) !== "normal") };
   }
 
   rateLimited(ip) {
@@ -496,7 +711,29 @@ export class RankingStore extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
-    this.rollDay();
+    if (url.pathname === "/_gasto") {
+      // Solo en local (el Worker no deja llegar aquí desde fuera): las pruebas suman o restan gasto para ver la degradación
+      if (request.method === "POST") {
+        const b = await request.json().catch(() => ({})), g = this.gastoHoy(), p = String(b.p || "");
+        const w = Math.trunc(+b.w || 0);
+        if (p in PARTIDAS) { g.p[p] = Math.max(0, (g.p[p] || 0) + w); g.w = Math.max(0, g.w + w); }
+      }
+      return json(this.resumenGasto());
+    }
+    this.gastoHoy().req++;
+    try {
+      this.rollDay();
+      const res = await this.ruta(url, request);
+      res.headers.set("x-nivel", this.nivelGeneral());
+      return res;
+    } catch (e) {
+      // Un fallo no deja a medias ni la base de datos (transacción) ni la memoria (se vuelve a leer): se contesta 503 en JSON
+      // para que el móvil guarde lo suyo y lo reintente
+      console.error("[ranking]", e && e.stack || e);
+      return json({ error: "El servidor ha fallado. Lo que has jugado se queda en tu móvil y se subirá solo." }, 503, { "retry-after": "60" });
+    }
+  }
+  ruta(url, request) {
     if (url.pathname === "/uso" && request.method === "POST") return this.postUso(request);
     if (url.pathname === "/uso") return this.getUso();
     if (url.pathname === "/ranking") return this.getRanking();
@@ -508,15 +745,79 @@ export class RankingStore extends DurableObject {
     if (url.pathname === "/pj" && request.method === "GET") return this.getPj();
     if (url.pathname === "/pj/torneo" && request.method === "POST") return this.postPjTorneo(request);
     if (url.pathname === "/pj/mbc" && request.method === "POST") return this.postPjMbc(request);
+    if (url.pathname === "/sala" && request.method === "POST") return this.postSala(request);
+    if (url.pathname.startsWith("/copia")) return this.copia(url);
+    if (url.pathname.startsWith("/_restaura")) return this.restaura(url, request);
     return json({ error: "No encontrado" }, 404);
   }
 
+  /* ----- Copias (Fase 1, diciembre de 2026; ver docs/recuperacion.md) -----
+     El Worker solo deja llegar aquí con la clave de copias (secreto COPIA_CLAVE) o, para restaurar, desde local.
+     /copia                      → las tablas y cuántas filas tiene cada una
+     /copia/tabla?t=X&desde=N    → hasta 2.000 filas de la tabla X con rowid > N (y el rowid para seguir)
+     /copia/marca?t=FECHA        → el «marcador» de la base de datos en esa fecha (para una vuelta atrás; solo lee) */
+  tablasCopia() {
+    return this.q("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE '\\_\\_%' ESCAPE '\\' ORDER BY name").map(r => r.name);
+  }
+  async copia(url) {
+    const tablas = this.tablasCopia();
+    if (url.pathname === "/copia") return json({ v: 1, at: Date.now(), tablas: tablas.map(t => ({ t, filas: this.q(`SELECT COUNT(*) AS n FROM "${t}"`)[0].n })) });
+    if (url.pathname === "/copia/tabla") {
+      const t = url.searchParams.get("t") || "";
+      if (!tablas.includes(t)) return json({ error: "Tabla desconocida" }, 404);
+      const desde = Math.max(0, Math.floor(+url.searchParams.get("desde") || 0));
+      const filas = this.q(`SELECT rowid AS _rowid, * FROM "${t}" WHERE rowid > ? ORDER BY rowid LIMIT 2000`, desde);
+      return json({ t, filas, siguiente: filas.length === 2000 ? filas[filas.length - 1]._rowid : null });
+    }
+    if (url.pathname === "/copia/marca") {
+      const t = Date.parse(url.searchParams.get("t") || "");
+      if (!(t > Date.now() - 30 * 864e5 && t <= Date.now())) return json({ error: "Fecha fuera de los últimos 30 días" }, 400);
+      try { return json({ t: new Date(t).toISOString(), marca: await this.ctx.storage.getBookmarkForTime(t) }); }
+      catch (e) { return json({ error: "Este servidor no tiene vuelta atrás en el tiempo (en local no existe)" }, 501); }
+    }
+    return json({ error: "No encontrado" }, 404);
+  }
+  // Solo en local (el Worker no deja llegar desde fuera): carga una copia en una base de datos de prueba.
+  // POST /_restaura {t, filas, vaciar}; POST /_restaura/fin vuelve a leer la memoria desde las tablas.
+  async restaura(url, request) {
+    if (request.method !== "POST") return json({ error: "No encontrado" }, 404);
+    if (url.pathname === "/_restaura/fin") { this.cargaMemoria(); return json({ ok: true, totals: this.totals }); }
+    const b = await request.json().catch(() => null), tablas = this.tablasCopia();
+    if (!b || !tablas.includes(b.t) || !Array.isArray(b.filas)) return json({ error: "Datos no válidos" }, 400);
+    const cols = new Set(this.q(`PRAGMA table_info("${b.t}")`).map(c => c.name));
+    this.ctx.storage.transactionSync(() => {
+      if (b.vaciar) this.q(`DELETE FROM "${b.t}"`);
+      for (const f of b.filas) {
+        const ks = Object.keys(f).filter(k => cols.has(k));
+        if (ks.length) this.q(`INSERT OR REPLACE INTO "${b.t}" (${ks.map(k => `"${k}"`).join(",")}) VALUES (${ks.map(() => "?").join(",")})`, ...ks.map(k => f[k]));
+      }
+    });
+    return json({ ok: true, n: b.filas.length });
+  }
+
+  /* Las salas (otro Durable Object) escriben en el mismo cupo: dicen aquí cuánto han escrito (de 20 en 20) y piden permiso
+     para abrirse. Cada aviso es una petición: unas pocas por partida. */
+  async postSala(request) {
+    let b; try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
+    const g = this.gastoHoy();
+    const w = Math.max(0, Math.min(5000, Math.floor(+b.w || 0))), req = Math.max(0, Math.min(5000, Math.floor(+b.req || 0)));
+    g.w += w; g.req += req; g.p.salas = (g.p.salas || 0) + w;
+    if (w || req) this.marca();
+    const nivel = this.nivel("salas");
+    if (!b.nueva) return json({ ok: true, nivel });
+    if (nivel !== "normal") return json({ ok: false, nivel, error: "cupo" });
+    const f = this.fuente(request.headers.get("x-src") || "0");
+    if (f.s + 1 > LIM.salasDia) return json({ ok: false, nivel, error: "cupo" });
+    f.s++; this.marca();
+    return json({ ok: true, nivel });
+  }
+
   getRanking() {
-    const champs = [...this.sql.exec("SELECT champ, size, deck, upd FROM torneos WHERE done = 1 ORDER BY upd DESC LIMIT 10")]
+    const champs = this.q("SELECT champ, size, deck, upd FROM torneos WHERE done = 1 ORDER BY upd DESC LIMIT 10")
       .map(r => [r.champ, r.size, r.deck, r.upd]);
     // Cuántas personas han terminado hoy el Reto del día (para la tarjeta del inicio)
     const rd = madridDay(0);
-    const rn = [...this.sql.exec("SELECT COALESCE(SUM(n), 0) AS n FROM reto WHERE day = ? AND kind = 'neon'", rd)][0];
+    const rn = this.q("SELECT COALESCE(SUM(n), 0) AS n FROM reto WHERE day = ? AND kind = 'neon'", rd)[0];
     return json({
       v: 1, updated: this.updated, totals: this.totals,
       films: this.filmsArray(this.stats),
@@ -534,8 +835,8 @@ export class RankingStore extends DurableObject {
   // Bestia negra (quien más veces le ha ganado), víctima favorita (a quien más ha ganado) y sus derbis (rivales con más
   // duelos, sumando las dos direcciones: [rival, ganados, perdidos])
   filmPairs(id) {
-    const won = [...this.sql.exec("SELECT l AS id, c FROM pairs WHERE w = ? AND c > 0", id)];
-    const lost = [...this.sql.exec("SELECT w AS id, c FROM pairs WHERE l = ? AND c > 0", id)];
+    const won = this.q("SELECT l AS id, c FROM pairs WHERE w = ? AND c > 0", id);
+    const lost = this.q("SELECT w AS id, c FROM pairs WHERE l = ? AND c > 0", id);
     const top = list => list.reduce((a, r) => (!a || r.c > a.c ? r : a), null);
     const m = new Map();
     for (const r of won) m.set(r.id, [r.id, r.c, 0]);
@@ -549,7 +850,7 @@ export class RankingStore extends DurableObject {
   derbiMap() {
     if (this.derbi) return this.derbi;
     this.derbi = new Map();
-    for (const r of this.sql.exec("SELECT w, l, c FROM pairs WHERE c > 0")) this.derbiAdd(r.w, r.l, r.c);
+    for (const r of this.q("SELECT w, l, c FROM pairs WHERE c > 0")) this.derbiAdd(r.w, r.l, r.c);
     return this.derbi;
   }
   derbiAdd(w, l, n) {
@@ -566,7 +867,7 @@ export class RankingStore extends DurableObject {
   retoData(day) {
     const duel = [0, 0], hist = {};
     let n = 0;
-    for (const r of this.sql.exec("SELECT kind, val, n FROM reto WHERE day = ?", day)) {
+    for (const r of this.q("SELECT kind, val, n FROM reto WHERE day = ?", day)) {
       if (r.kind === "duel" && (r.val === 0 || r.val === 1)) duel[r.val] = r.n;
       else if (r.kind === "neon") { hist[r.val] = r.n; n += r.n; }
     }
@@ -580,7 +881,7 @@ export class RankingStore extends DurableObject {
 
   // Un resultado por persona y día: los puntos del Neón (0–60) o el voto del duelo (0 o 1).
   async postReto(request) {
-    const ip = request.headers.get("x-ip") || "0";
+    const ip = request.headers.get("x-ip") || "0", src = request.headers.get("x-src") || ip;
     if (this.rateLimited(ip)) return json({ error: "Demasiadas peticiones seguidas" }, 429);
     let b;
     try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
@@ -592,11 +893,15 @@ export class RankingStore extends DurableObject {
     if (kind === "duel") { if (val !== 0 && val !== 1) return json({ error: "Voto no válido" }, 422); }
     else if (kind === "neon") { if (!Number.isInteger(val) || val < 0 || val > 60) return json({ error: "Puntos no válidos" }, 422); }
     else return json({ error: "Tipo no válido" }, 422);
-    const dup = [...this.sql.exec("SELECT val FROM reto_who WHERE day = ? AND kind = ? AND who = ?", day, kind, who)][0];
-    if (!dup && this.retoCapped(ip, day, kind)) return json({ error: "Demasiados resultados desde esta conexión" }, 429);
+    const dup = this.q("SELECT val FROM reto_who WHERE day = ? AND kind = ? AND who = ?", day, kind, who)[0];
     if (!dup) {
-      this.sql.exec("INSERT INTO reto_who (day, kind, who, val) VALUES (?,?,?,?)", day, kind, who, val);
-      this.sql.exec("INSERT INTO reto (day, kind, val, n) VALUES (?,?,?,1) ON CONFLICT(day, kind, val) DO UPDATE SET n = n + 1", day, kind, val);
+      const nivel = this.nivel("reto");
+      if (nivel !== "normal") return this.degradado(nivel);
+      if (this.retoCapped(this.fuente(src), day, kind)) return json({ error: "Demasiados resultados desde esta conexión" }, 429);
+      this.escribe("reto", () => {
+        this.q("INSERT INTO reto_who (day, kind, who, val) VALUES (?,?,?,?)", day, kind, who, val);
+        this.q("INSERT INTO reto (day, kind, val, n) VALUES (?,?,?,1) ON CONFLICT(day, kind, val) DO UPDATE SET n = n + 1", day, kind, val);
+      });
     }
     return json({ ok: true, dup: !!dup, ...this.retoData(day) });
   }
@@ -618,7 +923,7 @@ export class RankingStore extends DurableObject {
   }
   // Batalla de personajes: el mismo cuadro de eliminatorias que el de películas, con su propia clasificación por modalidad
   async postPjTorneo(request) {
-    const ip = request.headers.get("x-ip") || "0";
+    const ip = request.headers.get("x-ip") || "0", src = request.headers.get("x-src") || ip;
     if (this.rateLimited(ip)) return json({ error: "Demasiados votos seguidos. Respira y sigue en un minuto." }, 429);
     let b;
     try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
@@ -629,72 +934,109 @@ export class RankingStore extends DurableObject {
     const duels = Array.isArray(b.duels) ? b.duels : [];
     const err = checkBracket(size, duels, isPj, PJ_SIZES);
     if (err) return json({ error: err }, 422);
+    const cat = await this.catalogo();
+    if (cat && cat.pjs && duels.some(d => d.split(">").some(x => !cat.pjs.has(x)))) return json({ error: "Personaje desconocido" }, 422);
     const now = Date.now();
     const at = Math.min(+b.at || now, now);
     const keyhash = await sha256(key);
-    const row = [...this.sql.exec("SELECT kind, keyhash, size, champ, done FROM pj_torneos WHERE id = ?", id)][0];
+    // Desde aquí, todo seguido (sin esperas): ninguna otra petición se cuela entre la lectura y la escritura
+    const row = this.q("SELECT kind, keyhash, size, champ, done FROM pj_torneos WHERE id = ?", id)[0];
     if (row && row.keyhash !== keyhash) return json({ error: "Este torneo es de otra persona" }, 403);
     if (row && (row.size !== size || row.kind !== kind)) return json({ error: "No se puede cambiar el torneo" }, 422);
-    const old = [...this.sql.exec("SELECT idx, w, l, k FROM pj_duelos WHERE torneo = ? ORDER BY idx", id)];
+    const old = this.q("SELECT idx, w, l, k, c FROM pj_duelos WHERE torneo = ? ORDER BY idx", id);
     let common = 0;
     while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
     // El móvil reenvía el torneo tal cual (por ejemplo, al reintentar): no hay nada que escribir
     if (row && common === old.length && common === duels.length) return json({ ok: true, n: duels.length });
-    if (this.overBudget(ip, duels.length - common, !row)) return json({ error: "Demasiados votos en poco tiempo. Sigue dentro de un rato." }, 429);
-    const touched = new Map();
-    const touch = s => touched.set(s.id, s);
-    if (row && row.done && row.champ) { const c = this.pjS(kind, row.champ); c.titles--; touch(c); }
-    for (let i = old.length - 1; i >= common; i--) {
-      const d = old[i];
-      const W = this.pjS(kind, d.w), L = this.pjS(kind, d.l);
-      W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
-      this.sql.exec("DELETE FROM pj_duelos WHERE torneo = ? AND idx = ?", id, d.idx);
-    }
-    for (let i = common; i < duels.length; i++) {
-      const [w, l] = duels[i].split(">");
-      const W = this.pjS(kind, w), L = this.pjS(kind, l);
-      const ew = 1 / (1 + Math.pow(10, (L.elo - W.elo) / 400));
-      const k = K * (1 - ew);
-      W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
-      this.sql.exec("INSERT INTO pj_duelos (torneo, idx, w, l, k) VALUES (?,?,?,?,?)", id, i, w, l, k);
-    }
-    const done = duels.length === size - 1 && duels.length > 0;
-    const champ = done ? duels[duels.length - 1].split(">")[0] : null;
-    if (champ) { const c = this.pjS(kind, champ); c.titles++; touch(c); }
-    this.sql.exec(`INSERT INTO pj_torneos (id, kind, keyhash, at, upd, size, n, champ, done) VALUES (?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET upd=excluded.upd, n=excluded.n, champ=excluded.champ, done=excluded.done`,
-      id, kind, keyhash, at, now, size, duels.length, champ, done ? 1 : 0);
-    for (const s of touched.values()) {
-      this.sql.exec("INSERT INTO pj_stats (kind, id, elo, w, l, titles) VALUES (?,?,?,?,?,?) ON CONFLICT(kind, id) DO UPDATE SET elo=excluded.elo, w=excluded.w, l=excluded.l, titles=excluded.titles",
-        kind, s.id, s.elo, s.w, s.l, s.titles);
-    }
+    const nivel = this.nivel("personajes");
+    if (nivel !== "normal") return this.degradado(nivel);
+    const f = this.fuente(src);
+    const no = this.cobraTorneo(f, old.length - common, duels.length - common, !row);
+    if (no) return json({ error: no }, 429);
+    this.escribe("personajes", () => {
+      const touched = new Map();
+      const touch = s => touched.set(s.id, s);
+      if (row && row.done === 1 && row.champ) { const c = this.pjS(kind, row.champ); c.titles--; touch(c); this.devuelveTitulo(f, row.champ, kind); }
+      for (let i = old.length - 1; i >= common; i--) {
+        const d = old[i];
+        if (d.c) {
+          const W = this.pjS(kind, d.w), L = this.pjS(kind, d.l);
+          W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
+          this.devuelve(f, d.w, kind);
+        }
+        this.q("DELETE FROM pj_duelos WHERE torneo = ? AND idx = ?", id, d.idx);
+      }
+      let ultimaCuenta = false;
+      for (let i = common; i < duels.length; i++) {
+        const [w, l] = duels[i].split(">");
+        const c = this.cuenta(f, w, l, null, kind);
+        let k = 0;
+        if (c) {
+          const W = this.pjS(kind, w), L = this.pjS(kind, l);
+          const ew = 1 / (1 + Math.pow(10, (L.elo - W.elo) / 400));
+          k = K * (1 - ew);
+          W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
+        }
+        ultimaCuenta = c;
+        this.q("INSERT INTO pj_duelos (torneo, idx, w, l, k, c) VALUES (?,?,?,?,?,?)", id, i, w, l, k, c ? 1 : 0);
+      }
+      const terminado = duels.length === size - 1 && duels.length > 0;
+      const champ = terminado ? duels[duels.length - 1].split(">")[0] : null;
+      let done = 0;
+      if (champ) {
+        done = this.cuentaTitulo(f, champ, ultimaCuenta, kind) ? 1 : 2;
+        if (done === 1) { const c = this.pjS(kind, champ); c.titles++; touch(c); }
+      }
+      this.q(`INSERT INTO pj_torneos (id, kind, keyhash, at, upd, size, n, champ, done) VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET upd=excluded.upd, n=excluded.n, champ=excluded.champ, done=excluded.done`,
+        id, kind, keyhash, at, now, size, duels.length, champ, done);
+      for (const s of touched.values()) {
+        this.q("INSERT INTO pj_stats (kind, id, elo, w, l, titles) VALUES (?,?,?,?,?,?) ON CONFLICT(kind, id) DO UPDATE SET elo=excluded.elo, w=excluded.w, l=excluded.l, titles=excluded.titles",
+          kind, s.id, s.elo, s.w, s.l, s.titles);
+      }
+    });
     return json({ ok: true, n: duels.length });
   }
   // Matar, besar o casar: una ronda = tres personajes distintos, en ese orden (a quién matas, a quién besas, con quién te casas)
   async postPjMbc(request) {
-    const ip = request.headers.get("x-ip") || "0";
+    const ip = request.headers.get("x-ip") || "0", src = request.headers.get("x-src") || ip;
     if (this.rateLimited(ip)) return json({ error: "Demasiadas peticiones seguidas" }, 429);
     let b;
     try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
     const rid = String((b && b.rid) || ""), v = b && b.v;
     if (!MBC_RID_RE.test(rid)) return json({ error: "Identificador no válido" }, 400);
     if (!Array.isArray(v) || v.length !== 3 || !v.every(isMbcPj) || new Set(v).size !== 3) return json({ error: "Ronda no válida" }, 422);
-    const dup = [...this.sql.exec("SELECT rid FROM pj_mbc_rid WHERE rid = ?", rid)][0];
-    if (!dup && this.mbcCapped(ip)) return json({ error: "Demasiadas rondas en poco tiempo. Sigue dentro de un rato." }, 429);
+    // Solo personajes que salen en Matar, besar o casar (antes valía cualquier id con forma de personaje, también los menores)
+    const cat = await this.catalogo();
+    if (cat && cat.mbc && !v.every(id => cat.mbc.has(id))) return json({ error: "Ronda no válida" }, 422);
+    const dup = this.q("SELECT rid FROM pj_mbc_rid WHERE rid = ?", rid)[0];
     if (!dup) {
-      this.sql.exec("INSERT INTO pj_mbc_rid (rid, at) VALUES (?, ?)", rid, Date.now());
-      v.forEach((id, r) => {
-        const c = this.pjm.get(id) || [0, 0, 0];
-        c[r]++;
-        this.pjm.set(id, c);
-        this.sql.exec("INSERT INTO pj_mbc (id, k, b, c) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET k=excluded.k, b=excluded.b, c=excluded.c", id, c[0], c[1], c[2]);
+      const nivel = this.nivel("personajes");
+      if (nivel !== "normal") return this.degradado(nivel);
+      if (this.mbcCapped(this.fuente(src))) return json({ error: "Demasiadas rondas en poco tiempo. Sigue dentro de un rato." }, 429);
+      this.escribe("personajes", () => {
+        this.q("INSERT INTO pj_mbc_rid (rid, at) VALUES (?, ?)", rid, Date.now());
+        v.forEach((id, r) => {
+          const c = this.pjm.get(id) || [0, 0, 0];
+          c[r]++;
+          this.pjm.set(id, c);
+          this.q("INSERT INTO pj_mbc (id, k, b, c) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET k=excluded.k, b=excluded.b, c=excluded.c", id, c[0], c[1], c[2]);
+        });
       });
     }
     return json({ ok: true, dup: !!dup, m: v.map(id => [id, ...(this.pjm.get(id) || [0, 0, 0])]) });
   }
 
+  /* Un torneo de películas: el móvil manda el cuadro entero cada vez que cambia y aquí se aplica la diferencia con lo guardado.
+     Qué se garantiza sin pedir registro (docs/fase-1.md):
+     - solo quien tiene la clave del torneo lo puede cambiar, y solo con un cuadro de eliminatorias real de películas que existen;
+     - reenviar lo mismo no escribe nada ni cuenta dos veces, y deshacer resta exactamente lo que sumó cada duelo (columna k);
+     - todo el cambio se guarda en una transacción: o entero o nada;
+     - cada fuente (la IP o su bloque /56) tiene un tope de lo que puede escribir y de lo que puede mover la clasificación:
+       pasado el tope por película o de títulos, el voto se guarda, pero no cuenta.
+     Lo que NO se puede garantizar sin registro: quien use muchas IP distintas multiplica su influencia por el número de IP. */
   async postTorneo(request) {
-    const ip = request.headers.get("x-ip") || "0";
+    const ip = request.headers.get("x-ip") || "0", src = request.headers.get("x-src") || ip;
     if (this.rateLimited(ip)) return json({ error: "Demasiados votos seguidos. Respira y sigue en un minuto." }, 429);
     let b;
     try { b = JSON.parse(await request.text()); } catch { return json({ error: "JSON no válido" }, 400); }
@@ -705,17 +1047,20 @@ export class RankingStore extends DurableObject {
     const duels = Array.isArray(b.duels) ? b.duels : [];
     const err = checkBracket(size, duels);
     if (err) return json({ error: err }, 422);
+    const cat = await this.catalogo();
+    if (cat && duels.some(d => d.split(">").some(x => !cat.films.has(x)))) return json({ error: "Película desconocida" }, 422);
     const deck = String(b.deck || "").slice(0, 40).replace(/[^a-z+]/g, "");
     const now = Date.now();
     const at = Math.min(+b.at || now, now);
     const keyhash = await sha256(key);
 
-    const row = [...this.sql.exec("SELECT keyhash, size, n, champ, runner, done FROM torneos WHERE id = ?", id)][0];
+    // Desde aquí, todo seguido (sin esperas): ninguna otra petición se cuela entre la lectura y la escritura
+    const row = this.q("SELECT keyhash, size, n, champ, runner, done FROM torneos WHERE id = ?", id)[0];
     if (row && row.keyhash !== keyhash) return json({ error: "Este torneo es de otra persona" }, 403);
     if (row && row.size !== size) return json({ error: "No se puede cambiar el tamaño" }, 422);
 
     // Duelos ya guardados de este torneo
-    const old = [...this.sql.exec("SELECT idx, w, l, k FROM duelos WHERE torneo = ? ORDER BY idx", id)];
+    const old = this.q("SELECT idx, w, l, k, c FROM duelos WHERE torneo = ? ORDER BY idx", id);
     let common = 0;
     while (common < old.length && common < duels.length && old[common].w + ">" + old[common].l === duels[common]) common++;
     const lastWinner = duels.length ? duels[duels.length - 1].split(">")[0] : null;
@@ -725,56 +1070,74 @@ export class RankingStore extends DurableObject {
       const total = [...this.stats.values()].filter(s => s.w + s.l > 0).length;
       return json({ ok: true, n: duels.length, last: lastWinner ? { id: lastWinner, prev: pos, pos, total } : null });
     }
-    if (this.overBudget(ip, duels.length - common, !row)) return json({ error: "Demasiados votos en poco tiempo. Sigue dentro de un rato." }, 429);
+    const nivel = this.nivel("votos");
+    if (nivel !== "normal") return this.degradado(nivel);
+    const f = this.fuente(src);
+    const no = this.cobraTorneo(f, old.length - common, duels.length - common, !row);
+    if (no) return json({ error: no }, 429);
 
     const before = lastWinner ? this.eloPos(lastWinner) : -1;
-    const touched = new Map();
-    const touch = s => touched.set(s.id, s);
-
-    // 1) Deshacer lo que ya no está (botón «Deshacer» del juego)
-    if (row && row.done) {
-      const c = this.s(row.champ); c.titles--; c.finals--; touch(c);
-      if (row.runner) { const r = this.s(row.runner); r.finals--; touch(r); }
-      this.totals.done--;
-    }
-    for (let i = old.length - 1; i >= common; i--) {
-      const d = old[i];
-      const W = this.s(d.w), L = this.s(d.l);
-      W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
-      this.sql.exec("UPDATE pairs SET c = c - 1 WHERE w = ? AND l = ?", d.w, d.l);
-      this.derbiAdd(d.w, d.l, -1);
-      this.sql.exec("DELETE FROM duelos WHERE torneo = ? AND idx = ?", id, d.idx);
-      this.totals.duels--;
-    }
-    // 2) Aplicar los duelos nuevos
-    for (let i = common; i < duels.length; i++) {
-      const [w, l] = duels[i].split(">");
-      const W = this.s(w), L = this.s(l);
-      const ew = 1 / (1 + Math.pow(10, (L.elo - W.elo) / 400));
-      const k = K * (1 - ew);
-      W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
-      this.sql.exec("INSERT INTO duelos (torneo, idx, w, l, k) VALUES (?,?,?,?,?)", id, i, w, l, k);
-      this.sql.exec("INSERT INTO pairs (w, l, c) VALUES (?,?,1) ON CONFLICT(w, l) DO UPDATE SET c = c + 1", w, l);
-      this.derbiAdd(w, l, 1);
-      this.totals.duels++;
-    }
-    // 3) ¿Torneo terminado?
-    const done = duels.length === size - 1 && duels.length > 0;
-    let champ = null, runner = null;
-    if (done) {
-      const [w, l] = duels[duels.length - 1].split(">");
-      champ = w; runner = l;
-      const c = this.s(champ); c.titles++; c.finals++; touch(c);
-      const r = this.s(runner); r.finals++; touch(r);
-      this.totals.done++;
-    }
-    if (!row) this.totals.torneos++;
-    this.sql.exec(`INSERT INTO torneos (id, keyhash, at, upd, deck, size, n, champ, runner, done) VALUES (?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET upd=excluded.upd, n=excluded.n, champ=excluded.champ, runner=excluded.runner, done=excluded.done`,
-      id, keyhash, at, now, deck, size, duels.length, champ, runner, done ? 1 : 0);
-    for (const s of touched.values()) this.saveStat(s);
-    this.updated = now;
-    this.saveTotals();
+    this.escribe("votos", () => {
+      const touched = new Map();
+      const touch = s => touched.set(s.id, s);
+      // 1) Deshacer lo que ya no está (botón «Deshacer» del juego)
+      if (row && row.done === 1) {
+        const c = this.s(row.champ); c.titles--; c.finals--; touch(c);
+        if (row.runner) { const r = this.s(row.runner); r.finals--; touch(r); }
+        this.totals.done--;
+        this.devuelveTitulo(f, row.champ);
+      }
+      for (let i = old.length - 1; i >= common; i--) {
+        const d = old[i];
+        if (d.c) {
+          const W = this.s(d.w), L = this.s(d.l);
+          W.elo -= d.k; L.elo += d.k; W.w--; L.l--; touch(W); touch(L);
+          this.q("UPDATE pairs SET c = c - 1 WHERE w = ? AND l = ?", d.w, d.l);
+          this.derbiAdd(d.w, d.l, -1);
+          this.totals.duels--;
+          this.devuelve(f, d.w);
+        }
+        this.q("DELETE FROM duelos WHERE torneo = ? AND idx = ?", id, d.idx);
+      }
+      // 2) Aplicar los duelos nuevos (los que pasan del tope se guardan sin contar: k = 0, c = 0). Si el torneo termina, la final
+      //    es siempre uno de ellos (un torneo que ya estaba terminado y no cambia se contesta antes, sin escribir)
+      let ultimaCuenta = false;
+      for (let i = common; i < duels.length; i++) {
+        const [w, l] = duels[i].split(">");
+        const c = this.cuenta(f, w, l, cat);
+        let k = 0;
+        if (c) {
+          const W = this.s(w), L = this.s(l);
+          const ew = 1 / (1 + Math.pow(10, (L.elo - W.elo) / 400));
+          k = K * (1 - ew);
+          W.elo += k; L.elo -= k; W.w++; L.l++; touch(W); touch(L);
+          this.q("INSERT INTO pairs (w, l, c) VALUES (?,?,1) ON CONFLICT(w, l) DO UPDATE SET c = c + 1", w, l);
+          this.derbiAdd(w, l, 1);
+          this.totals.duels++;
+        }
+        ultimaCuenta = c;
+        this.q("INSERT INTO duelos (torneo, idx, w, l, k, c) VALUES (?,?,?,?,?,?)", id, i, w, l, k, c ? 1 : 0);
+      }
+      // 3) ¿Torneo terminado? Su campeona cuenta (done = 1) solo si la final contó y la fuente no ha pasado su tope de títulos
+      const terminado = duels.length === size - 1 && duels.length > 0;
+      let champ = null, runner = null, done = 0;
+      if (terminado) {
+        [champ, runner] = duels[duels.length - 1].split(">");
+        done = this.cuentaTitulo(f, champ, ultimaCuenta) ? 1 : 2;
+        if (done === 1) {
+          const c = this.s(champ); c.titles++; c.finals++; touch(c);
+          const r = this.s(runner); r.finals++; touch(r);
+          this.totals.done++;
+        }
+      }
+      if (!row) this.totals.torneos++;
+      this.q(`INSERT INTO torneos (id, keyhash, at, upd, deck, size, n, champ, runner, done) VALUES (?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET upd=excluded.upd, n=excluded.n, champ=excluded.champ, runner=excluded.runner, done=excluded.done`,
+        id, keyhash, at, now, deck, size, duels.length, champ, runner, done);
+      for (const s of touched.values()) this.saveStat(s);
+      this.updated = now;
+      this.saveTotals();
+    });
 
     const after = lastWinner ? this.eloPos(lastWinner) : -1;
     const total = [...this.stats.values()].filter(s => s.w + s.l > 0).length;
@@ -877,10 +1240,42 @@ export class Sala extends DurableObject {
     // Creativo: los trazos del dibujo del turno actual solo viven en memoria
     this.strokes = []; this.strokesId = null; this.strokePts = 0; this.lastGuess = new Map(); this.lastAct = new Map(); this.priv = null;
     this.rate = new WeakMap(); // mensajes por conexión, solo en memoria
+    // Gasto de la sala (auditoría de diciembre de 2026): filas escritas y mensajes, para avisar al RankingStore, que lleva el
+    // presupuesto de toda la web. Las escrituras van con un cubo de fichas: 30 de reserva y una nueva cada 4 s; sin fichas,
+    // el estado se guarda en cuanto haya una (lo de la sala llega a todos al momento por el WebSocket igualmente).
+    this.filas = { put: 0, alarm: 0, del: 0, msgs: 0 }; this.debe = { w: 0, req: 0 };
+    this.fichas = 30; this.fichasT = Date.now(); this.fichasCada = 4000; this.hoy = today(); this.hoyW = 0;
+  }
+
+  // Una escritura de verdad: la apunta y, cada 20, se lo cuenta al RankingStore (que contesta cómo va el cupo de las salas)
+  apunta(tipo) {
+    this.filas[tipo]++; this.debe.w++;
+    const d = today(); if (d !== this.hoy) { this.hoy = d; this.hoyW = 0; }
+    this.hoyW++;
+    if (this.debe.w >= 20) this.informa().catch(() => {});
+  }
+  async informa(extra) {
+    const body = { w: this.debe.w, req: Math.ceil(this.debe.req / 20), ...(extra || {}) };
+    this.debe = { w: 0, req: this.debe.req % 20 };
+    const r = await this.env.RANKING.get(this.env.RANKING.idFromName("global")).fetch("https://do/sala", {
+      method: "POST", body: JSON.stringify(body), headers: extra && extra.src ? { "x-src": extra.src } : {},
+    });
+    const j = await r.json().catch(() => ({}));
+    // Cerca del límite, o con mucho gasto hoy en esta sala, se guarda mucho más despacio (una vez por minuto)
+    this.fichasCada = j.nivel && j.nivel !== "normal" ? 60000 : 4000;
+    return j;
+  }
+  // Cuánto falta para la siguiente ficha (0 si hay); la ficha se gasta al escribir, en flush
+  ficha(gasta) {
+    const now = Date.now(), cada = this.hoyW > 2000 ? 60000 : this.fichasCada;
+    this.fichas = Math.min(30, this.fichas + (now - this.fichasT) / cada); this.fichasT = now;
+    if (gasta) { this.fichas = Math.max(-1, this.fichas - 1); return 0; }
+    return this.fichas >= 1 ? 0 : Math.ceil((1 - this.fichas) * cada);
   }
 
   async fetch(request) {
-    const now = Date.now(), ip = request.headers.get("x-ip") || "0";
+    const now = Date.now(), ip = request.headers.get("x-ip") || "0", src = request.headers.get("x-src") || "0";
+    if (new URL(request.url).pathname === "/filas") return Response.json({ ...this.filas, fichas: Math.floor(this.fichas), hoy: this.hoyW });
     // Quien se conecta y en 10 s no dice quién es (hello) se va: si no, 40 conexiones vacías dejaban la sala sin sitio
     for (const { ws, att } of this.sockets()) if (!att.role && now - (att.at || 0) > 10000) { try { ws.close(4001, "hola"); } catch (e) {} }
     const open = this.sockets();
@@ -895,7 +1290,7 @@ export class Sala extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ role: null, at: now, ip });
+    server.serializeAttachment({ role: null, at: now, ip, src });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -906,7 +1301,7 @@ export class Sala extends DurableObject {
   async save(light) {
     const txt = JSON.stringify(this.st);
     if (txt !== this.savedTxt) {
-      const wait = 1000 - (Date.now() - this.savedAt);
+      const wait = Math.max(1000 - (Date.now() - this.savedAt), this.flushT ? 0 : this.ficha());
       if (wait <= 0) await this.flush(txt);
       else if (!this.flushT) this.flushT = setTimeout(() => { this.flushT = null; this.flush().catch(() => {}); }, wait);
     }
@@ -914,6 +1309,7 @@ export class Sala extends DurableObject {
     if (light) return;
     const st = this.st, timed = !!(st.open && st.deadline), at = timed ? st.deadline : Date.now() + ROOM_TTL;
     if (timed ? this.alarmAt !== at : (!this.alarmAt || this.alarmTimed || at - this.alarmAt > 1800000)) {
+      this.apunta("alarm");
       await this.ctx.storage.setAlarm(at); this.alarmAt = at; this.alarmTimed = timed;
     }
   }
@@ -921,6 +1317,7 @@ export class Sala extends DurableObject {
     txt = txt || JSON.stringify(this.st);
     if (txt === this.savedTxt) return;
     this.savedTxt = txt; this.savedAt = Date.now();
+    this.ficha(true); this.apunta("put");
     await this.ctx.storage.put("st", this.st);
   }
 
@@ -931,8 +1328,10 @@ export class Sala extends DurableObject {
       if (st.mode === "mbc") this.closeMbc(); else if (st.duel && st.duel.mixed) { st.phoneClosed = true; st.deadline = 0; } else this.closeVoting();
       await this.save(); this.broadcast(); return;
     }
-    if (this.ctx.getWebSockets().length) { this.alarmAt = Date.now() + ROOM_TTL; this.alarmTimed = false; await this.ctx.storage.setAlarm(this.alarmAt); return; }
+    if (this.ctx.getWebSockets().length) { this.apunta("alarm"); this.alarmAt = Date.now() + ROOM_TTL; this.alarmTimed = false; await this.ctx.storage.setAlarm(this.alarmAt); return; }
+    this.apunta("del");
     await this.ctx.storage.deleteAll();
+    if (this.debe.w || this.debe.req) await this.informa().catch(() => {});
     // Lo de la memoria también: si no, una conexión antes de que se apague la sala la volvía a guardar tal cual (con su anfitrión)
     this.st = EMPTY_ROOM(); this.savedTxt = JSON.stringify(this.st); this.alarmAt = null; this.priv = null;
     this.strokes = []; this.strokesId = null; this.strokePts = 0;
@@ -1072,6 +1471,7 @@ export class Sala extends DurableObject {
     if (typeof raw !== "string" || raw.length > 8192) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
+    this.filas.msgs++; this.debe.req++;
     const att = ws.deserializeAttachment() || {};
     const st = this.st;
     const err = (e, close) => { try { ws.send(JSON.stringify({ t: "error", e })); if (close) ws.close(4000, e); } catch (x) {} };
@@ -1095,11 +1495,16 @@ export class Sala extends DurableObject {
         if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) return err("clave", true);
         const h = await sha256(key);
         if (st.hostHash && st.hostHash !== h) return err("ocupada", true);
+        // Una sala nueva pide permiso al presupuesto: como mucho 6 al día por conexión, y ninguna con el cupo de las salas agotado
+        if (!st.hostHash) {
+          const ok = await this.informa({ nueva: true, src: att.src || "0" }).catch(() => ({ ok: true }));
+          if (!ok.ok) return err("cupo", true);
+        }
         const hn = cleanName(m.name);
         if (st.hostHash !== h || (hn && hn !== st.hostName)) changed = true;
         st.hostHash = h;
         if (hn) st.hostName = hn;
-        ws.serializeAttachment({ role: "host", ip: att.ip });
+        ws.serializeAttachment({ role: "host", ip: att.ip, src: att.src });
       } else {
         const pid = String(m.pid || "");
         const name = cleanName(m.name);
@@ -1117,7 +1522,7 @@ export class Sala extends DurableObject {
         if (low === (st.hostName || "").toLowerCase() || this.connectedPlayers().some(o => o !== pid && (st.names[o] || "").toLowerCase() === low)) return err("nombre", true);
         if (st.names[pid] !== name) changed = true;
         st.names[pid] = name;
-        ws.serializeAttachment({ role: "player", pid, ip: att.ip });
+        ws.serializeAttachment({ role: "player", pid, ip: att.ip, src: att.src });
       }
       if (changed) await this.save();
       this.broadcast();

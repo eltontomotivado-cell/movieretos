@@ -1,0 +1,137 @@
+TAP version 13
+# Subtest: una partida legítima de 16 termina y cuenta entera
+ok 1 - una partida legítima de 16 termina y cuenta entera
+  ---
+  duration_ms: 417.218627
+  type: 'test'
+  ...
+# Subtest: reenviar el mismo torneo no escribe ni cambia nada (reintentos, doble envío)
+ok 2 - reenviar el mismo torneo no escribe ni cambia nada (reintentos, doble envío)
+  ---
+  duration_ms: 179.849966
+  type: 'test'
+  ...
+# Subtest: deshacer devuelve el Elo exacto y rehacer lo vuelve a poner
+ok 3 - deshacer devuelve el Elo exacto y rehacer lo vuelve a poner
+  ---
+  duration_ms: 147.515599
+  type: 'test'
+  ...
+# Subtest: solo quien tiene la clave puede tocar su torneo
+ok 4 - solo quien tiene la clave puede tocar su torneo
+  ---
+  duration_ms: 91.476152
+  type: 'test'
+  ...
+# Subtest: deshacer gasta presupuesto: una fuente no puede deshacer y rehacer sin fin (SRV-2)
+not ok 5 - deshacer gasta presupuesto: una fuente no puede deshacer y rehacer sin fin (SRV-2)
+  ---
+  duration_ms: 1781.875873
+  type: 'test'
+  location: '<repo>/tools/pruebas/servidor.test.js:100:1'
+  failureType: 'testCodeFailure'
+  error: 'a partir de unas 60 vueltas por hora se corta (se cortó en 0)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (<repo>/tools/pruebas/servidor.test.js:109:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: una fuente no puede amañar el ranking: topes de victorias y títulos por película y día (SEC-1)
+not ok 6 - una fuente no puede amañar el ranking: topes de victorias y títulos por película y día (SEC-1)
+  ---
+  duration_ms: 1015.302779
+  type: 'test'
+  location: '<repo>/tools/pruebas/servidor.test.js:112:1'
+  failureType: 'testCodeFailure'
+  error: 'como mucho 8 victorias al día de una fuente (fueron 36)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (<repo>/tools/pruebas/servidor.test.js:120:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: una película que no existe se rechaza (no basta con un cuadro coherente)
+ok 7 - una película que no existe se rechaza (no basta con un cuadro coherente)
+  ---
+  duration_ms: 9.5696
+  type: 'test'
+  ...
+# Subtest: las películas retiradas no suben en la clasificación
+not ok 8 - las películas retiradas no suben en la clasificación
+  ---
+  duration_ms: 126.936877
+  type: 'test'
+  location: '<repo>/tools/pruebas/servidor.test.js:131:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    6 !== 3
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 3
+  actual: 6
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tools/pruebas/servidor.test.js:136:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: envíos simultáneos del mismo torneo no duplican nada
+ok 9 - envíos simultáneos del mismo torneo no duplican nada
+  ---
+  duration_ms: 87.686777
+  type: 'test'
+  ...
+# Subtest: invariantes del ranking: el Elo suma cero y ganadas = perdidas = duelos
+ok 10 - invariantes del ranking: el Elo suma cero y ganadas = perdidas = duelos
+  ---
+  duration_ms: 7.685608
+  type: 'test'
+  ...
+# Subtest: cerca del límite diario, los votos esperan (503 con cuándo volver) y la clasificación se sigue viendo
+ok 11 - cerca del límite diario, los votos esperan (503 con cuándo volver) y la clasificación se sigue viendo # SKIP este servidor no tiene presupuesto por partidas
+  ---
+  duration_ms: 7.064133
+  type: 'test'
+  ...
+# Subtest: una misma fuente no puede abrir salas sin fin
+not ok 12 - una misma fuente no puede abrir salas sin fin
+  ---
+  duration_ms: 341.013712
+  type: 'test'
+  location: '<repo>/tools/pruebas/servidor.test.js:175:1'
+  failureType: 'testCodeFailure'
+  error: 'a partir de la sala 21 del día se dice que no: ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok,ok'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (<repo>/tools/pruebas/servidor.test.js:187:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 7
+# fail 4
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 14284.135253

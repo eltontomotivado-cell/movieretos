@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - name: Comprobación rápida (código y datos)
         run: node tools/check.js
+      - name: Títulos del Reto con todo el catálogo y calendario
+        run: npm run test:unidad
       - name: Navegador para las pruebas
         run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Web y servidor en local
@@ -38,6 +40,8 @@ jobs:
           curl -s -o /dev/null -w "Portada: %{http_code}\n" http://127.0.0.1:8787/
       - name: Prueba completa con varios móviles
         run: node tools/test.js
+      - name: Servidor (presupuesto, deshacer, amaños, concurrencia y salas; solo en local)
+        run: npm run test:servidor
       - name: Registro del servidor si algo falla
         if: failure()
         run: tail -n 60 wrangler.log

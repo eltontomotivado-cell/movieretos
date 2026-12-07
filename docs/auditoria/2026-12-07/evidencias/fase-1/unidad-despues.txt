@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: diciembre de 2026 y enero de 2027: un reto cada día, con películas en juego
+ok 1 - diciembre de 2026 y enero de 2027: un reto cada día, con películas en juego
+  ---
+  duration_ms: 1.105707
+  type: 'test'
+  ...
+# Subtest: el día cambia a medianoche de España, también en Nochevieja
+ok 2 - el día cambia a medianoche de España, también en Nochevieja
+  ---
+  duration_ms: 13.048517
+  type: 'test'
+  ...
+# Subtest: lo que queda para el reto nuevo, con días de 23 y 25 horas (cambio de hora)
+ok 3 - lo que queda para el reto nuevo, con días de 23 y 25 horas (cambio de hora)
+  ---
+  duration_ms: 0.426569
+  type: 'test'
+  ...
+# Subtest: cada película se acierta con su título (también en mayúsculas, sin tildes y sin signos)
+ok 4 - cada película se acierta con su título (también en mayúsculas, sin tildes y sin signos)
+  ---
+  duration_ms: 48.061424
+  type: 'test'
+  ...
+# Subtest: el título exacto de otra película nunca vale (todas contra todas)
+ok 5 - el título exacto de otra película nunca vale (todas contra todas)
+  ---
+  duration_ms: 9374.273792
+  type: 'test'
+  ...
+# Subtest: una errata pequeña en un título largo vale
+ok 6 - una errata pequeña en un título largo vale
+  ---
+  duration_ms: 1234.774925
+  type: 'test'
+  ...
+# Subtest: casos concretos: comas, siglas, números, subtítulos, cortos y parecidos
+ok 7 - casos concretos: comas, siglas, números, subtítulos, cortos y parecidos
+  ---
+  duration_ms: 27.326592
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10758.651921

@@ -1,0 +1,155 @@
+{
+  "base": "http://127.0.0.1:8794",
+  "fecha": "2026-12-07T10:09:14.550Z",
+  "res": [
+    {
+      "nombre": "Batalla de 16 (15 votos, como el móvil: el cuadro entero cada vez)",
+      "filasEscritas": 154,
+      "filasLeidas": 161,
+      "peticionesDO": 15,
+      "ms": 225,
+      "latenciaMediaMs": 13.2,
+      "respuestas": {
+        "200": 15
+      }
+    },
+    {
+      "nombre": "Reenviar el mismo torneo (reintento)",
+      "filasEscritas": 0,
+      "filasLeidas": 16,
+      "peticionesDO": 1,
+      "ms": 22,
+      "status": 200
+    },
+    {
+      "nombre": "Deshacer el último voto (la final)",
+      "filasEscritas": 6,
+      "filasLeidas": 22,
+      "peticionesDO": 1,
+      "ms": 28,
+      "status": 200
+    },
+    {
+      "nombre": "Volver a votar la final",
+      "filasEscritas": 8,
+      "filasLeidas": 20,
+      "peticionesDO": 1,
+      "ms": 21,
+      "status": 200
+    },
+    {
+      "nombre": "Reto del día: un resultado",
+      "filasEscritas": 4,
+      "filasLeidas": 1,
+      "peticionesDO": 1,
+      "ms": 35,
+      "status": 200
+    },
+    {
+      "nombre": "Matar, besar o casar: una ronda",
+      "filasEscritas": 8,
+      "filasLeidas": 0,
+      "peticionesDO": 1,
+      "ms": 27,
+      "status": 200
+    },
+    {
+      "nombre": "Batalla de personajes de 8 (7 votos)",
+      "filasEscritas": 44,
+      "filasLeidas": 39,
+      "peticionesDO": 7,
+      "ms": 103,
+      "respuestas": {
+        "200": 7
+      }
+    },
+    {
+      "nombre": "Abuso: deshacer y rehacer 120 veces desde una conexión",
+      "filasEscritas": 947,
+      "filasLeidas": 2713,
+      "peticionesDO": 135,
+      "ms": 1426,
+      "respuestas": {
+        "200": 120
+      },
+      "nota": "cambia de IP cada 39 envíos para no chocar con el límite de 40 por minuto, que en producción se esquiva esperando"
+    },
+    {
+      "nombre": "Abuso: 30 torneos amañados para la misma película desde una conexión",
+      "filasEscritas": 3996,
+      "filasLeidas": 5737,
+      "peticionesDO": 452,
+      "ms": 5114,
+      "respuestas": {
+        "200": 450
+      },
+      "objetivo_antes": [
+        1500,
+        0,
+        0,
+        0
+      ],
+      "objetivo_despues": [
+        2041,
+        120,
+        0,
+        30
+      ],
+      "nota": "15 IPs distintas (2 torneos cada una)"
+    },
+    {
+      "nombre": "Abuso: lo mismo desde UNA sola IP, a ritmo de 39 por minuto (60 votos)",
+      "filasEscritas": 491,
+      "filasLeidas": 784,
+      "peticionesDO": 62,
+      "ms": 93993,
+      "respuestas": {
+        "200": 60
+      },
+      "objetivo_antes": [
+        1523.7,
+        5,
+        5,
+        0
+      ],
+      "objetivo_despues": [
+        1633.6,
+        13,
+        5,
+        2
+      ]
+    },
+    {
+      "nombre": "Sala: batalla de 16 con 3 móviles votando",
+      "filasEscritas": -175,
+      "filasLeidas": -276,
+      "peticionesDO": -21,
+      "ms": 21947,
+      "escriturasSala": 22,
+      "detalle": {
+        "put": 21,
+        "alarm": 1,
+        "del": 0,
+        "msgs": 95,
+        "fichas": -16,
+        "hoy": 22
+      }
+    },
+    {
+      "nombre": "Abuso: sala con el anfitrión mandando «idle» distinto 5 veces por segundo durante 20 s",
+      "filasEscritas": 18,
+      "filasLeidas": 78,
+      "peticionesDO": 6,
+      "ms": 22611,
+      "escriturasSala": 22,
+      "detalle": {
+        "put": 21,
+        "alarm": 1,
+        "del": 0,
+        "msgs": 101,
+        "fichas": -16,
+        "hoy": 22
+      }
+    }
+  ]
+}

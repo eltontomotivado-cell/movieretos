@@ -2459,13 +2459,13 @@ fetch("/reto.json").then(r => r.ok ? r.json() : null).then(d => {
   if(d && Array.isArray(d.neon) && Array.isArray(d.duel)) RETO.plan = d;
 }).catch(() => {}).finally(() => { RETO.loading = false; if(S.view === "reto") render(true); });
 let MADRID_FMT = null;
-function madridNow(){
+function madridNow(ahora){
   try{
     if(!MADRID_FMT) MADRID_FMT = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
-    const o = {}; MADRID_FMT.formatToParts(new Date()).forEach(p => { o[p.type] = p.value; });
+    const o = {}; MADRID_FMT.formatToParts(new Date(ahora || Date.now())).forEach(p => { o[p.type] = p.value; });
     return {day:o.year + "-" + o.month + "-" + o.day, h:(+o.hour) % 24, m:+o.minute};
   }catch(e){
-    const d = new Date();
+    const d = new Date(ahora || Date.now());
     return {day:d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"), h:d.getHours(), m:d.getMinutes()};
   }
 }
@@ -2478,6 +2478,7 @@ const rtTotal = f => [...f.t.toUpperCase()].filter(isLetter).length;
 function retoFor(day){
   const i = retoNum(day) - 1, p = RETO.plan;
   let film = p && i >= 0 ? p.neon[i] : null, duel = p && i >= 0 ? p.duel[i] : null;
+  const src = film && BY_ID[film] ? "plan" : "azar";
   // Sin calendario (sin conexión la primera vez) o calendario agotado: se elige con el día como semilla
   if(!film || !BY_ID[film]){
     const pool = deckIds("all").filter(id => { const L = rtTotal(BY_ID[id]); return L >= 4 && L <= 34; }).sort();
@@ -2488,15 +2489,21 @@ function retoFor(day){
     const a = hashN(day + "|a") % ids.length; let b = hashN(day + "|b") % ids.length; if(b === a) b = (a + 1) % ids.length;
     duel = [ids[a], ids[b]];
   }
-  return {day, num:i + 1, film, duel};
+  return {day, num:i + 1, film, duel, src};
 }
 function retoState(){
   const day = madridNow().day;
   let r = lsGet("mr.reto", null);
-  if(!r || r.day !== day || !BY_ID[r.film] || !Array.isArray(r.duel)){
+  /* Un reto elegido al azar porque no había llegado el calendario (sin conexión) se cambia por el de todo el mundo en
+     cuanto llega, si aún no se ha empezado a jugar (antes se quedaba el de azar todo el día: Fase 1, diciembre de 2026) */
+  const sinEmpezar = r && !r.pos && !(r.tries && r.tries.length) && !r.done && r.vote == null;
+  const cambia = r && r.day === day && r.src === "azar" && sinEmpezar && RETO.plan && retoFor(day).src === "plan";
+  if(!r || r.day !== day || !BY_ID[r.film] || !Array.isArray(r.duel) || cambia){
     if(RETO.loading) return null;
     const t = retoFor(day);
-    r = {day, num:t.num, film:t.film, duel:t.duel, pos:0, lives:3, tries:[], done:false, won:false, pts:0, shown:0, vote:null};
+    const nuevo = !cambia;
+    r = {day, num:t.num, film:t.film, duel:t.duel, src:t.src, pos:0, lives:3, tries:[], done:false, won:false, pts:0, shown:0, vote:null};
+    if(!nuevo){ lsSet("mr.reto", r); return r; }
     lsSet("mr.reto", r);
     cuenta("reto.inicio");   // el reto de hoy se abre por primera vez en este móvil
   }
@@ -2521,19 +2528,42 @@ function retoRecargo(){
 }
 function retoStreak(){ const h = retoHist(); let d = madridNow().day; if(!h[d]) d = addDays(d, -1); let n = 0; while(h[d]){ n++; d = addDays(d, -1); } return n; }
 function retoBest(){ let best = 0, run = 0, prev = null; for(const d of Object.keys(retoHist()).sort()){ run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; } return best; }
-function retoLeftMins(){ const n = madridNow(); return 24*60 - (n.h*60 + n.m); }
+/* Minutos que faltan para la medianoche de España. Con el cambio de hora el día dura 23 o 25 horas: antes se contaba
+   siempre 24 (Fase 1, diciembre de 2026) */
+function madridOffset(t){
+  try{
+    if(!MADRID_FMT) madridNow();
+    const o = {}; MADRID_FMT.formatToParts(new Date(t)).forEach(p => { o[p.type] = p.value; });
+    return Date.UTC(+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute) - Math.floor(t / 60000) * 60000;
+  }catch(e){ return -new Date(t).getTimezoneOffset() * 60000; }
+}
+function retoLeftMins(ahora){
+  const now = ahora || Date.now(), n = madridNow(now), man = dayMs(addDays(n.day, 1));
+  let t = man - madridOffset(now); t = man - madridOffset(t - 1);
+  return Math.max(1, Math.ceil((t - now) / 60000));
+}
 function retoNextIn(){ const mins = retoLeftMins(); const h = Math.floor(mins/60), m = mins % 60; return h ? `${h} h ${m} min` : `${m} min`; }
 const ptsWord = n => n + " " + (n === 1 ? "punto" : "puntos");
 
 /* Comprobar el título que escribe la persona: sin tildes, mayúsculas, artículos ni signos, y con margen para erratas */
 const ROMAN = {i:"1", ii:"2", iii:"3", iv:"4", v:"5", vi:"6", vii:"7", viii:"8", ix:"9"};
+// Las cifras escritas con letra cuentan como la cifra: «Terminator dos» = «Terminator 2» (Fase 1, diciembre de 2026)
+const NUMS = {uno:"1", dos:"2", tres:"3", cuatro:"4", cinco:"5", seis:"6", siete:"7", ocho:"8", nueve:"9", diez:"10"};
 const ARTS = new Set(["el","la","los","las","lo","un","una","the"]);
 const FILLER = new Set(["parte","episodio","capitulo"]);
-function normTitle(t){
+/* Nombres cortos con los que se conoce una película y que valen como respuesta (alias autorizados). Van por id, que no
+   cambia nunca. Sirven para los títulos con coma, que no se pueden partir solos («El bueno, el feo y el malo» no es
+   «El bueno»), y para siglas. Valen igual que el título: con erratas pequeñas, pero nunca si son el nombre de otra
+   película. Para añadir uno, ponlo aquí y ejecuta tools/pruebas (la batería prueba todo el catálogo). */
+const ALIAS_TITULO = {
+  ro082:["Alien"], in006:["Gru"], in078:["Gru 2"], az031:["ET"], az073:["Ace Ventura"], am128:["Torrente"],
+  in015:["Babe"], in108:["Hachiko", "Siempre a tu lado"],
+};
+function normTitle(t, sinNums){
   const w = String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/(?:[a-z0-9]\.){2,}/g, m => m.replace(/\./g, ""))   // siglas: «E.T.» → «et»
     .replace(/&/g, " y ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean)
-    .map(x => ROMAN[x] || x).filter(x => !FILLER.has(x));
+    .map(x => ROMAN[x] || (!sinNums && NUMS[x]) || x).filter(x => !FILLER.has(x));
   while(w.length > 1 && ARTS.has(w[0])) w.shift();
   return w.join(" ");
 }
@@ -2557,25 +2587,63 @@ function closeEnough(g, t){
   return Math.abs(a.length - b.length) <= tol && lev(a, b) <= tol;
 }
 function splitTitle(t){ const m = /^(.*?)(?:\s*:\s*|\s+[-–—]\s+)(.+)$/.exec(t); return m ? [m[1], m[2]] : [t.split(/\s*\(/)[0], ""]; }
-let TITULOS = null;
+/* Todos los nombres de cada película (el título, la parte antes de los dos puntos, el subtítulo y sus alias), ya
+   normalizados: para no dar por buena una respuesta que es, o se parece más a, el nombre de otra película («Alien» no vale
+   por «Aliens: El regreso»; antes sí, por la errata permitida) */
+let TITULOS = null, TITULOS_ENTEROS = null, TITULOS_DE = null;
+function titulosIdx(){
+  if(TITULOS) return TITULOS;
+  TITULOS_ENTEROS = new Map();
+  for(const x of FILMS){ const n = normTitle(x.t); if(!TITULOS_ENTEROS.has(n)) TITULOS_ENTEROS.set(n, new Set()); TITULOS_ENTEROS.get(n).add(x.id); }
+  const nombres = new Map();   // nombre → ids
+  TITULOS_DE = new Map();   // id → sus nombres
+  const pon = (n, id) => { if(!n) return; if(!nombres.has(n)) nombres.set(n, new Set()); nombres.get(n).add(id);
+    if(!TITULOS_DE.has(id)) TITULOS_DE.set(id, new Set()); TITULOS_DE.get(id).add(n); };
+  for(const x of FILMS){
+    const [m, sub] = splitTitle(x.t);
+    pon(normTitle(x.t), x.id); pon(normTitle(m), x.id);
+    if(sub && normTitle(sub).length >= 8) pon(normTitle(sub), x.id);
+    for(const a of ALIAS_TITULO[x.id] || []) pon(normTitle(a), x.id);
+  }
+  return TITULOS = nombres;
+}
+// ¿Es la respuesta el nombre de otra película, o se parece más a uno de otra que al que ha valido?
+function deOtra(g, id, d){
+  for(const [n, ids] of titulosIdx()){
+    if(ids.has(id)) continue;
+    if(n === g) return true;
+    if(d > 0 && Math.abs(n.length - g.length) < d && lev(g, n) < d) return true;
+  }
+  return false;
+}
 function matchTitle(guess, id){
   const f = BY_ID[id], g = normTitle(guess);
   if(!g) return "empty";
   const full = normTitle(f.t);
   if(g === full) return "ok";
-  if(!TITULOS) TITULOS = new Set(FILMS.map(x => normTitle(x.t)));
-  if(TITULOS.has(g)) return "no";
-  if(closeEnough(g, full)) return "ok";
+  const idx = titulosIdx(), mios = [...(TITULOS_DE.get(id) || [])];
+  if(idx.has(g) && !idx.get(g).has(id)) return "no";
+  // El título completo de otra película nunca vale, aunque coincida con un trozo de esta («Maverick» no es «Top Gun: Maverick»)
+  if(TITULOS_ENTEROS.has(g) && !TITULOS_ENTEROS.get(g).has(id) && g !== full) return "no";
+  const vale = n => !deOtra(g, id, lev(g.replace(/ /g, ""), n.replace(/ /g, "")));
   const [m, sub] = splitTitle(f.t), main = normTitle(m);
-  // «Piratas del Caribe» vale por «Piratas del Caribe: La maldición…» si ninguna otra película empieza igual
+  const alias = (ALIAS_TITULO[id] || []).map(normTitle);
+  // El título entero, con erratas pequeñas (un trozo del principio va por la regla de «se ha quedado corto»)
+  if(!(full + " ").startsWith(g + " ") && closeEnough(g, full)) return vale(full) ? "ok" : "no";
+  // …también con la errata dentro de una cifra escrita con letra («Seis días y xiete noches»)
+  { const g2 = normTitle(guess, true), f2 = normTitle(f.t, true);
+    if(f2 !== full && !(f2 + " ").startsWith(g2 + " ") && closeEnough(g2, f2)) return vale(full) ? "ok" : "no"; }
+  // Los alias autorizados valen como el título
+  for(const a of alias) if(closeEnough(g, a)) return vale(a) ? "ok" : "no";
+  // «Piratas del Caribe» vale por «Piratas del Caribe: La maldición…» si ninguna otra película en juego empieza igual
   if(main !== full && main.length >= 4 && closeEnough(g, main)){
-    const others = FILMS.some(x => x.t.toLowerCase() !== f.t.toLowerCase() && (normTitle(x.t) + " ").startsWith(main + " "));
-    return others ? "ambig" : "ok";
+    const others = FILMS.some(x => x.id !== id && !(typeof RETIRED !== "undefined" && RETIRED.has(x.id)) && x.t.toLowerCase() !== f.t.toLowerCase() && (normTitle(x.t) + " ").startsWith(main + " "));
+    return others ? "ambig" : vale(main) ? "ok" : "no";
   }
   // …y el subtítulo solo también: «En busca del arca perdida»
-  if(sub && normTitle(sub).length >= 8 && closeEnough(g, normTitle(sub))) return "ok";
+  if(sub && normTitle(sub).length >= 8 && closeEnough(g, normTitle(sub))) return vale(normTitle(sub)) ? "ok" : "no";
   // Va por buen camino pero se ha quedado corto («Star Wars»): no gasta intento
-  if(g.includes(" ") && (full + " ").startsWith(g + " ")) return "ambig";
+  if(g.includes(" ") && mios.some(n => (n + " ").startsWith(g + " "))) return "ambig";
   return "no";
 }
 
@@ -2900,7 +2968,7 @@ function salaConnect(){
     if(SALA.ws !== ws) return;
     SALA.ws = null;
     if(!SALA.code) return;
-    if(SALA.err && SALA.role === "player" && JOIN_ERR[SALA.err]){ salaRefresh(); return; }
+    if(SALA.err && (SALA.role === "player" || SALA.err === "cupo") && JOIN_ERR[SALA.err]){ salaRefresh(); return; }
     SALA.timer = setTimeout(salaConnect, Math.min(8000, 400 * Math.pow(2, SALA.retry++)));
     salaRefresh();
     vigilarEstados("sala");
@@ -3057,6 +3125,7 @@ function salaPanelHTML(on){
   if(!(on === undefined ? S.setup.room : on) || SALA.role !== "host" || !SALA.code) return `<div id="sala-panel"></div>`;
   ensureQR();
   const link = salaLink(SALA.code);
+  if(SALA.err === "cupo") return `<div id="sala-panel" class="sala-panel"><p class="hint">${esc(JOIN_ERR.cupo)}</p></div>`;
   return `<div id="sala-panel" class="sala-panel">${!salaOpen() && SALA.retry >= 2 ? netNoteHTML("No llegamos al servidor de la sala. Seguimos intentándolo.") : ""}
     <div><span class="field-label">Tu nombre</span><input id="sala-name" class="big-input name" maxlength="18" autocomplete="off" placeholder="Anfitrión" value="${esc(lsGet("mr.name", "") || "")}"><p class="hint" style="margin-top:6px">Tú también votas, como uno más. Los demás escriben el suyo al entrar.</p></div>
     <div class="sala-code-row">
@@ -3073,6 +3142,7 @@ function voteBarHTML(){
   const g = S.game;
   if(!g || !g.sala) return `<div id="votebar"></div>`;
   const st = SALA.state;
+  if(SALA.err === "cupo") return `<div id="votebar" class="votebar"><span class="hint">${esc(JOIN_ERR.cupo)}</span></div>`;
   if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span>${SALA.retry >= 2 ? ` <button class="link" data-act="net-why">¿Por qué?</button>` : ""}</div>`;
   const players = st.players || [];
   const live = st.duel && st.duel.id === duelKey(g);
@@ -3302,7 +3372,8 @@ function salaTimerTick(){
 
 const JOIN_ERR = {noexiste:"Esa sala no existe o ya se ha cerrado. Revisa el código.", llena:"La sala está llena.", datos:"Escribe tu nombre para entrar.",
   nombre:"Ya hay alguien con ese nombre en la sala. Entra con otro, por ejemplo con tu inicial.",
-  fuera:"Te han sacado de la sala. Puedes volver a entrar con el código."};
+  fuera:"Te han sacado de la sala. Puedes volver a entrar con el código.",
+  cupo:"Hoy no se pueden abrir más salas. Jugad en un solo móvil y probad mañana."};
 /* ---------- Jugador: entrar en una sala ---------- */
 VIEWS.join = {
   top: () => topBack("Unirse a una sala", "Jugar desde tu móvil"),
@@ -4086,6 +4157,7 @@ function pjCoin(){
 /* Barra de votos de la sala en la pantalla principal (duelo de personajes y Matar, besar o casar) */
 function pjVoteBarHTML(liveId, kind){
   const st = SALA.state;
+  if(SALA.err === "cupo") return `<div id="votebar" class="votebar"><span class="hint">${esc(JOIN_ERR.cupo)}</span></div>`;
   if(!salaOpen() || !st) return `<div id="votebar" class="votebar"><span class="hint">Reconectando la sala ${esc(SALA.code || "")}…</span>${SALA.retry >= 2 ? ` <button class="link" data-act="net-why">¿Por qué?</button>` : ""}</div>`;
   const players = st.players || [];
   const live = kind === "mbc" ? !!(st.mbc && st.mbc.id === liveId) : !!(st.duel && st.duel.id === liveId);
@@ -5161,7 +5233,7 @@ function libroLinksHTML(b){
 function openLibro(i){
   const b = HIST[i]; if(!b) return;
   cuenta("libros.abre");
-  const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null;
+  const f = libroPeli(b);
   openSheet(`<div class="lb-escena">${libro3dHTML(b)}</div>
     <p class="hint lb-pista" aria-hidden="true">Toca el libro para abrirlo</p>
     <h2 class="lb-titulo">${esc(b.t)}</h2>
@@ -5259,7 +5331,7 @@ VIEWS.historias = {
     setTimeout(() => { if(S.view === "historias" && !$("#layer").innerHTML) openLibro(i); }, reduceMotion() ? 0 : 450);
   },
   body(){
-    const lista = HIST.map((b, i) => { const f = b.p && BY_ID[b.p] && !RETIRED.has(b.p) ? BY_ID[b.p] : null; return `<li class="hist" id="libro-${i}" tabindex="-1">
+    const lista = HIST.map((b, i) => { const f = libroPeli(b); return `<li class="hist" id="libro-${i}" tabindex="-1">
       <button class="hist-abre" data-act="libro-abre" data-i="${i}" aria-label="Abrir el libro «${esc(b.t)}»">${libroHTML(b, 92)}<span aria-hidden="true">Ábrelo</span></button>
       <div class="hist-txt"><h3>${esc(b.t)}</h3><p class="hist-a">${[b.a, b.e, b.y].filter(Boolean).map(esc).join(" · ")}</p>
         <p class="hist-f">${b.f === "audiolibro" || b.f === "las dos" ? I.audio : I.book}<span>${esc(HIST_FMT[b.f] || "Libro")}</span></p>
@@ -5359,8 +5431,13 @@ document.addEventListener("keydown", e => {
 /* La nota del dependiente (23 nov 2026, pedido por Diego: «que el acceso a los libros sea más claro, en una posición
    destacada, incluso cerca del título»): debajo de Partida rápida, como las tarjetas escritas a mano que dejaban en los
    videoclubs. Papel crema y torcida, para que no compita con el único botón naranja del inicio. Solo con libros. */
+/* La película de «Si te gustó…» de un libro. Nunca una de toda la familia: la página de los libros lleva enlaces de
+   afiliado y Amazon no admite nada dirigido a menores de 13 años (Fase 1, diciembre de 2026) */
+function libroPeli(b){ const f = b && b.p && BY_ID[b.p]; return f && !RETIRED.has(b.p) && !f.g.includes("fam") ? f : null; }
+/* Con el mazo Infantil elegido en el inicio, ni la nota del dependiente ni la tarjeta de los libros: llevan a una página
+   con enlaces de afiliado (Fase 1, diciembre de 2026) */
 function notaDepHTML(){
-  if(!HIST.length) return "";
+  if(!HIST.length || S.homeAud === "fam") return "";
   return `<button class="nota-dep" data-act="libros" data-from="nota"><span class="nota-k">El dependiente recomienda</span>
     <span class="nota-t">${I.book}<b>Historias que no se pueden perder</b></span>
     <span class="nota-s">Los libros detrás de las películas, y otros que me han atrapado</span></button>`;
@@ -5379,7 +5456,7 @@ function libroDeHTML(f){
 }
 function historiasHTML(){
   // Sin libros, solo si hay Audible y Kindle (AMAZON.tag): entonces lo dice así, sin prometer libros que aún no hay
-  if(!HIST.length && !AMZ) return "";
+  if((!HIST.length && !AMZ) || S.homeAud === "fam") return "";
   const sub = HIST.length ? `Libros y audiolibros que me han atrapado${AMZ ? ". Con prueba gratis en Audible y Kindle" : ""}` : "Audiolibros y libros con prueba gratis en Audible y Kindle";
   return `<button class="hist-card" data-act="go" data-to="historias"><span class="hist-ico" aria-hidden="true">${I.book}</span>
     <span class="multi-txt"><b>¿Te gustan las historias?</b><span>${sub}</span></span>${I.chev}</button>`;
@@ -5852,6 +5929,8 @@ const A = {
     if(res === "empty"){ err.textContent = "Escribe un título"; err.hidden = false; inp.focus(); return; }
     if(res === "ambig"){ err.textContent = "Casi: escribe el título completo."; err.hidden = false; inp.focus(); return; }
     if(res === "ok"){ retoFinish(true); return; }
+    // La misma respuesta equivocada otra vez no gasta otro intento (un doble toque o volver a mandarla sin querer)
+    if(r.tries.some(t => normTitle(t) === normTitle(g))){ err.textContent = "Esa ya la has probado: no es."; err.hidden = false; inp.select(); return; }
     r.lives--; r.tries.push(g.slice(0, 40)); lsSet("mr.reto", r); vibrate([30, 40, 30]);
     if(r.lives <= 0){ retoFinish(false); return; }
     sfx("wrong"); closeSheet(); toast(`No es esa. Te ${r.lives === 1 ? "queda 1 intento" : "quedan " + r.lives + " intentos"}`); render(true);
