@@ -17,6 +17,6 @@ Son los scripts con los que se comprobaron los hallazgos. Se conservan tal cual 
 | `evidencias/motor/` | `h.js` carga del commit auditado las funciones del sorteo y del Reto (`mixPick`, `mixDeck`, `matchTitle`, `rtOrder`) en una máquina virtual de Node. Cada prueba: <br>• `t4.js`: títulos con coma (GAME-1: «Alien» y «Gru» dan `no`) <br>• `t5.js`: la regla del triple (3,00 en 20.000 sorteos) <br>• `t1`–`t3` y `t6`: duplicados en el sorteo, el calendario del Reto y los enlaces de compatibilidad <br>• `dead.js`: busca código sin usar |
 | `evidencias/datos/` | Recuentos del catálogo, de Personajes y de los libros: retiradas, núcleo, Descubrimientos dentro del núcleo (DATA-2), Matar, besar o casar e ISBN |
 | `evidencias/rendimiento/` | `m.js`: carga en un móvil emulado (CPU ×4, 1,6 Mbps, 150 ms), con LCP, CLS y el tiempo hasta `body[data-view]`. `r.js`: lo que pesa cada archivo que baja la portada. Medido contra `wrangler dev` en local, no en producción |
-| `evidencias/prueba-completa-24.log` | Salida de `node tools/test.js` sobre el commit auditado: 24 de 24 |
+| `evidencias/prueba-completa-24.txt` | Salida de `node tools/test.js` sobre el commit auditado: 24 de 24 |
 
 Las pruebas que reproducen los fallos y comprueban los arreglos ya no son scripts sueltos: están en `tools/pruebas/` y se ejecutan con `npm test`.
