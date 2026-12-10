@@ -63,7 +63,8 @@ const LIM = {
   duelosDia: 800,           // ídem por día: una de 512 y varias normales; una sola fuente gasta como mucho ~8.000 filas
   deshacerHora: 60,         // duelos deshechos por hora: deshacer y rehacer sin parar escribía sin gastar nada
   torneosHora: 30, torneosDia: 120,
-  victoriasPeliDia: 8,      // victorias de una misma película que cuentan para el Elo, por fuente y día
+  victoriasPeliDia: 10,     // victorias de una misma película que cuentan para el Elo, por fuente y día (en una batalla de 512 la
+                            // campeona gana 9 duelos: con menos de 9, su final y su título no contaban nunca)
   titulosDia: 10, titulosPeliDia: 2,   // títulos de campeona que cuentan, por fuente y día (y de una misma película)
   mbcHora: 300, mbcDia: 600,
   salasDia: 20,              // salas nuevas por fuente y día (volver a la propia sala no cuenta)
@@ -567,7 +568,8 @@ export class RankingStore extends DurableObject {
       const [pel, pj] = await Promise.all([get("/peliculas.js"), get("/personajes.js")]);
       const { by, retired } = parseFilms(pel);
       const pjs = new Set(), mbc = new Set();
-      for (const x of pj.matchAll(/^\["(p[sacthi]\d{3})",(?:"(?:[^"\\]|\\.)*",){3}\d+,"\w","\w",(\d)/gm)) { pjs.add(x[1]); if (x[2] === "1") mbc.add(x[1]); }
+      // Bando y género pueden ir vacíos (los de Infantil no tienen género): con "\w" se quedaban fuera los 261 y sus batallas se rechazaban
+      for (const x of pj.matchAll(/^\["(p[sacthi]\d{3})",(?:"(?:[^"\\]|\\.)*",){3}\d+,"\w*","\w*",(\d)/gm)) { pjs.add(x[1]); if (x[2] === "1") mbc.add(x[1]); }
       this.cat = by.size > 100 ? { films: new Set(by.keys()), retired, pjs: pjs.size > 50 ? pjs : null, mbc: mbc.size > 50 ? mbc : null } : null;
     } catch { this.cat = null; }
     return this.cat;
@@ -1495,7 +1497,7 @@ export class Sala extends DurableObject {
         if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) return err("clave", true);
         const h = await sha256(key);
         if (st.hostHash && st.hostHash !== h) return err("ocupada", true);
-        // Una sala nueva pide permiso al presupuesto: como mucho 6 al día por conexión, y ninguna con el cupo de las salas agotado
+        // Una sala nueva pide permiso al presupuesto: como mucho LIM.salasDia (20) al día por fuente, y ninguna con el cupo de las salas agotado
         if (!st.hostHash) {
           const ok = await this.informa({ nueva: true, src: att.src || "0" }).catch(() => ({ ok: true }));
           if (!ok.ok) return err("cupo", true);

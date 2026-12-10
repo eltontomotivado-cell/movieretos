@@ -35,7 +35,7 @@ Toma como referencia la auditoría del 7 de diciembre de 2026 ([`2026-12-07/info
 |---|---|---|---|
 | SRV-1 | Una sala guardaba su estado hasta una vez por segundo sin límite (unas 86.000 filas al día por sala) | Cubo de fichas por sala: 30 de reserva y una cada 4 s; con más de 2.000 escrituras en el día, o con la partida de salas gastada, una por minuto. Lo de la sala sigue llegando al momento por el WebSocket. Cada sala cuenta sus escrituras al RankingStore y pide permiso para abrirse (como mucho 20 nuevas al día por fuente) | `Sala` en `src/worker.js` |
 | SRV-2 | Deshacer no se cobraba: deshacer y rehacer sin fin escribía gratis | Deshacer gasta presupuesto: 60 por hora y fuente, y cuenta en los topes de duelos (300 por hora y 800 al día) | `cobraTorneo` |
-| SEC-1 | Una sola persona podía amañar el ranking con cuadros coherentes | Por fuente y día: 8 victorias que cuentan para una misma película, 10 títulos y 2 de una misma película. Fuente = IPv4 o bloque IPv6 /56, resumida con SHA-256. Los votos de más se guardan con `c = 0` y `k = 0` (no mueven nada) y los títulos, con `done = 2` | `cuenta`, `cuentaTitulo`, `ipFuente` |
+| SEC-1 | Una sola persona podía amañar el ranking con cuadros coherentes | Por fuente y día: 10 victorias que cuentan para una misma película (en una batalla de 512 la campeona gana 9), 10 títulos y 2 de una misma película. Fuente = IPv4 o bloque IPv6 /56, resumida con SHA-256. Los votos de más se guardan con `c = 0` y `k = 0` (no mueven nada) y los títulos, con `done = 2` | `cuenta`, `cuentaTitulo`, `ipFuente` |
 | — | Valía cualquier id con forma de película (`az001`–`az128` de cualquier serie) | El servidor lee el catálogo de `peliculas.js` y `personajes.js`. Un id que no existe → 422. Una película retirada se guarda pero no cuenta. Matar, besar o casar solo admite personajes marcados para ese juego | `catalogo` |
 | ARQ-3 | Los límites vivían solo en memoria y se ponían a cero al reiniciar el objeto | Gasto y límites en dos filas de `meta`, guardadas con una alarma como mucho cada minuto | `guardaMemoria` |
 | SRV-4 | Cada voto borraba la copia del ranking en el borde: con tráfico, la caché no servía | Como mucho un borrado cada 5 s por instancia. Cerca del límite no se borra y la copia dura 2 minutos | `purga` |
@@ -58,7 +58,7 @@ Toma como referencia la auditoría del 7 de diciembre de 2026 ([`2026-12-07/info
 - Reenviar el mismo torneo no cambia nada.
 - Deshacer devuelve el punto exacto.
 - Cada envío se escribe entero o no se escribe.
-- Lo que una fuente puede mover está acotado: 8 victorias por película y día y 2 títulos por película y día.
+- Lo que una fuente puede mover está acotado: 10 victorias por película y día y 2 títulos por película y día.
 
 **No se garantiza:**
 
@@ -91,7 +91,7 @@ Lo legítimo cuesta lo mismo. El gasto y los límites se guardan aparte, como mu
 
 | Abuso | Antes | Después |
 |---|---|---|
-| Una sola IP, 60 votos amañados a 39 por minuto | +16 victorias y +4 títulos para la película elegida | +8 victorias y +2 títulos (los topes por fuente) |
+| Una sola IP, 60 votos amañados a 39 por minuto | +16 victorias y +4 títulos para la película elegida | +8 victorias y +2 títulos (medido con el tope de 8; con el de 10, hasta +10) |
 | Deshacer y rehacer desde una fuente | Sin límite (947 filas en 120 vueltas, todas aceptadas) | Se corta a las 60 por hora (prueba `servidor.test.js`, 5) |
 | Una sala con el anfitrión mandando cambios sin parar | 1 escritura por segundo: unas 86.000 al día | 30 de reserva y 1 cada 4 s; tras 2.000 en el día, 1 por minuto. Unas 3.400 al día como máximo por sala |
 | Salas nuevas desde una fuente | Sin límite | 20 al día |
@@ -201,3 +201,9 @@ No se ha cambiado ninguna configuración de producción.
   - El código anterior ignora la columna `c` y las filas `gasto` y `limites`, así que no hace falta tocar la base de datos.
   - **Un torneo de los de `done = 2`** no sale como campeona en ninguna de las dos versiones.
   - **Un cuidado:** el código anterior no sabe que un duelo no contó. Si alguien deshace con la versión anterior un duelo de esos (`c = 0`, guardado mientras estuvo la nueva), le restaría a esas películas una victoria y una derrota que nunca se sumaron. Lo mismo con el título de un torneo `done = 2`. Solo afecta a duelos que pasaron de un tope (abusos) y a quien los deshaga justo después de volver atrás. Se puede ver con `SELECT COUNT(*) FROM duelos WHERE c = 0`.
+
+## Correcciones de la revisión (10 de diciembre de 2026)
+
+- **Personajes de Infantil rechazados:** el servidor leía el catálogo de `personajes.js` exigiendo un género de una letra, y los 261 de Infantil lo tienen vacío. Toda batalla con uno de ellos recibía un 422 y el móvil la borraba de su cola sin avisar. Ahora acepta bando y género vacíos. Prueba: «las batallas de personajes de Infantil se aceptan».
+- **Batallas de 512 sin título:** con el tope de 8 victorias por película y día, la campeona de una batalla de 512 (9 duelos) perdía siempre la final y el título. El tope pasa a 10. Prueba: «en una batalla de 512 la campeona gana sus 9 duelos y el título».
+- Las dos pruebas fallan con el código de antes y pasan con el de ahora (en local, `wrangler dev`).

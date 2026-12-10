@@ -117,8 +117,28 @@ test("una fuente no puede amañar el ranking: topes de victorias y títulos por 
   }
   const despues = await ranking();
   const w = despues.of(favorita).w - antes.of(favorita).w, t = despues.of(favorita).titles - antes.of(favorita).titles;
-  assert.ok(w <= 8, "como mucho 8 victorias al día de una fuente (fueron " + w + ")");
+  assert.ok(w <= 10, "como mucho 10 victorias al día de una fuente (fueron " + w + ")");
   assert.ok(t <= 2, "como mucho 2 títulos al día de una fuente (fueron " + t + ")");
+});
+
+test("en una batalla de 512 la campeona gana sus 9 duelos y el título", async () => {
+  const ids = baraja(VIVAS, 512), antes = await ranking();
+  const r = await post("/api/torneo", { id: TID(), key: KEY(), at: Date.now(), deck: "all", size: 512, duels: cuadro(ids) }, ip4());
+  assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+  const despues = await ranking(), c = ids[0];
+  assert.strictEqual(despues.of(c).w - antes.of(c).w, 9, "las 9 victorias de la campeona cuentan");
+  assert.strictEqual(despues.of(c).titles - antes.of(c).titles, 1, "y su título también");
+});
+
+test("las batallas de personajes de Infantil se aceptan (no tienen género)", async () => {
+  const pjsrc = fs.readFileSync(path.join(__dirname, "..", "..", "public", "personajes.js"), "utf8");
+  const inf = [...pjsrc.matchAll(/^\["(pi\d{3})"/gm)].map(x => x[1]);
+  assert.ok(inf.length >= 8, "hay personajes de Infantil");
+  const ids = baraja(inf, 8);
+  const r = await post("/api/pj/torneo", { id: TID(), key: KEY(), at: Date.now(), kind: "g", size: 8, duels: cuadro(ids) }, ip4());
+  assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+  const p = await post("/api/pj/torneo", { id: TID(), key: KEY(), at: Date.now(), kind: "g", size: 8, duels: cuadro(["pi999", ...ids.slice(1)]) }, ip4());
+  assert.strictEqual(p.status, 422, "un personaje que no existe sigue rechazándose");
 });
 
 test("una película que no existe se rechaza (no basta con un cuadro coherente)", async () => {

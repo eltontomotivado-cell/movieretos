@@ -61,12 +61,12 @@ Detalle, medidas y riesgos en `docs/auditoria/fase-1.md`; la auditoría que lo m
   - **Al 95 % del total** (`SOLO_LECTURA`), todo a solo lectura.
   - **Con más del 60 %:** la copia del ranking en el borde dura 2 minutos y no se borra (cabecera `x-nivel`).
 - **Topes por fuente** (`LIM`). La fuente es la IPv4 o el bloque IPv6 /56 (`ipFuente`), resumida con SHA-256 en la cabecera `x-src`; el límite de 40 por minuto sigue siendo por conexión (`x-ip`, IPv6 /64).
-  - **Duelos:** 300 por hora y 800 al día. **Deshacer:** 60 por hora, y deshacer también cuenta como duelo.
+  - **Duelos:** 600 por hora y 800 al día. **Deshacer:** 60 por hora, y deshacer también cuenta como duelo.
   - **Torneos:** 30 por hora y 120 al día.
-  - **Victorias que cuentan para una misma película:** 8 al día. **Títulos que cuentan:** 10 al día, 2 de una misma película.
+  - **Victorias que cuentan para una misma película:** 10 al día (no menos de 9: en una batalla de 512 la campeona gana 9 duelos y, con 8, perdía la final y el título). **Títulos que cuentan:** 10 al día, 2 de una misma película.
   - **Matar, besar o casar:** 300 rondas por hora y 600 al día. **Salas nuevas:** 20 al día. **Reto:** 20 resultados por tipo y día.
   - Lo que pasa de un tope de victorias o títulos se guarda (el cuadro sigue siendo de quien juega) pero no mueve nada: duelos con `c = 0` y `k = 0` (columna `c` en `duelos` y `pj_duelos`, 1 por defecto) y torneos con `done = 2`. Las películas retiradas igual.
-- **El catálogo:** el `RankingStore` lee `peliculas.js` y `personajes.js` con `env.ASSETS` (`catalogo`). Un id que no existe da 422. Si no puede leerlos, acepta como antes y lo reintenta cada minuto.
+- **El catálogo:** el `RankingStore` lee `peliculas.js` y `personajes.js` con `env.ASSETS` (`catalogo`). Un id que no existe da 422 (y el móvil tira ese envío sin avisar: si el patrón de `catalogo` deja fuera personajes válidos, sus votos se pierden; los de Infantil no tienen género y por eso el patrón acepta campos vacíos). Si no puede leerlos, acepta como antes y lo reintenta cada minuto.
 - **Gasto y límites** se guardan en `meta` (`gasto`, `limites`) con una alarma como mucho cada minuto (`marca`, `guardaMemoria`). Si el objeto se duerme antes, se pierde el recuento del último minuto (cuenta de menos, nunca de más).
 - **Salas:**
   - Cuentan sus escrituras y las mandan al `RankingStore` cada 20 (`informa`, `POST /sala`).
