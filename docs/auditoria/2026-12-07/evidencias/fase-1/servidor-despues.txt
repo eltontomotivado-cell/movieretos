@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: una partida legítima de 16 termina y cuenta entera
+ok 1 - una partida legítima de 16 termina y cuenta entera
+  ---
+  duration_ms: 248.463625
+  type: 'test'
+  ...
+# Subtest: reenviar el mismo torneo no escribe ni cambia nada (reintentos, doble envío)
+ok 2 - reenviar el mismo torneo no escribe ni cambia nada (reintentos, doble envío)
+  ---
+  duration_ms: 157.443612
+  type: 'test'
+  ...
+# Subtest: deshacer devuelve el Elo exacto y rehacer lo vuelve a poner
+ok 3 - deshacer devuelve el Elo exacto y rehacer lo vuelve a poner
+  ---
+  duration_ms: 137.268757
+  type: 'test'
+  ...
+# Subtest: solo quien tiene la clave puede tocar su torneo
+ok 4 - solo quien tiene la clave puede tocar su torneo
+  ---
+  duration_ms: 86.607708
+  type: 'test'
+  ...
+# Subtest: deshacer gasta presupuesto: una fuente no puede deshacer y rehacer sin fin (SRV-2)
+ok 5 - deshacer gasta presupuesto: una fuente no puede deshacer y rehacer sin fin (SRV-2)
+  ---
+  duration_ms: 1332.94107
+  type: 'test'
+  ...
+# Subtest: una fuente no puede amañar el ranking: topes de victorias y títulos por película y día (SEC-1)
+ok 6 - una fuente no puede amañar el ranking: topes de victorias y títulos por película y día (SEC-1)
+  ---
+  duration_ms: 813.565271
+  type: 'test'
+  ...
+# Subtest: una película que no existe se rechaza (no basta con un cuadro coherente)
+ok 7 - una película que no existe se rechaza (no basta con un cuadro coherente)
+  ---
+  duration_ms: 7.518115
+  type: 'test'
+  ...
+# Subtest: las películas retiradas no suben en la clasificación
+ok 8 - las películas retiradas no suben en la clasificación
+  ---
+  duration_ms: 91.035144
+  type: 'test'
+  ...
+# Subtest: envíos simultáneos del mismo torneo no duplican nada
+ok 9 - envíos simultáneos del mismo torneo no duplican nada
+  ---
+  duration_ms: 104.113791
+  type: 'test'
+  ...
+# Subtest: invariantes del ranking: el Elo suma cero y ganadas = perdidas = duelos
+ok 10 - invariantes del ranking: el Elo suma cero y ganadas = perdidas = duelos
+  ---
+  duration_ms: 11.686418
+  type: 'test'
+  ...
+# Subtest: cerca del límite diario, los votos esperan (503 con cuándo volver) y la clasificación se sigue viendo
+ok 11 - cerca del límite diario, los votos esperan (503 con cuándo volver) y la clasificación se sigue viendo
+  ---
+  duration_ms: 53.615662
+  type: 'test'
+  ...
+# Subtest: una misma fuente no puede abrir salas sin fin
+ok 12 - una misma fuente no puede abrir salas sin fin
+  ---
+  duration_ms: 377.42091
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13479.544232

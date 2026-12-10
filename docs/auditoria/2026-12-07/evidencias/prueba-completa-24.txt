@@ -1,0 +1,26 @@
+✓ Inicio en el móvil y en el ordenador
+✓ Sin cinta-vhs.js (portada antigua guardada) el inicio y el duelo no se rompen
+✓ Si la web no arranca, nunca queda una pantalla vacía: sale el aviso con /reparar y el error
+✓ /reparar borra la copia sin conexión y deja las partidas y la racha
+✓ Bloqueo: con el móvil sin conexión, la web abre desde su copia y se puede jugar
+✓ Bloqueo: sin servidor, el inicio avisa y explica, y /reparar no borra la copia
+✓ Cada juego con su fondo (y el inicio con el de siempre)
+✓ Sorteo y pegatinas: una popular sale el triple, y los descubrimientos llevan su pegatina (nunca al votar)
+✓ «Atrás» con una hoja abierta en el inicio la cierra sin salir
+✓ Partida rápida de 16 hasta la campeona
+✓ Servidor: los envíos solo valen desde la propia web y en JSON
+✓ Ranking: la clasificación como página (/ranking), para buscadores y para compartir
+✓ El videoclub: la lista en directo se coloca sola, con las cintas de cartón; recomendadas, descubrimientos y géneros
+✓ ¿Te gustan las historias?: sale solo si hay libros, con su portada real (gastada si es antiguo), sin enlaces, y «Si te gustó…» abre la película
+✓ Buscador: con erratas, por director, libros de la estantería, nunca las retiradas, y «Pídenosla» si no está
+✓ Batalla con sala: el cartel cerrado con Esc no atasca y los votos llegan
+✓ Creativo con sala: turno en el móvil, mano alzada y validación
+✓ Cartelera: el rótulo se enciende
+✓ Reto del día: abre el letrero
+✓ Personajes: batalla de 8 y una ronda de Matar, besar o casar
+✓ ¿Cuántas has visto?: una tanda de 20, la cifra, el carné y las listas
+✓ ¿Sois compatibles?: el test viaja en el enlace y sale el porcentaje en los dos móviles
+✓ ¿Qué vemos esta noche?: salen los pendientes, queda una y lleva «Dónde verla»
+✓ Para enganchar: derbis, la página de cada película, Rebobinar, el álbum de cromos y el recargo
+
+✓ 24 pruebas superadas.

@@ -7,7 +7,10 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "node tools/check.js",
-    "test": "node tools/check.js && node tools/test.js"
+    "test": "node tools/check.js && npm run test:unidad && node tools/test.js && npm run test:servidor",
+    "test:unidad": "node --test tools/pruebas/titulos.test.js tools/pruebas/reto.test.js",
+    "test:servidor": "node --test tools/pruebas/servidor.test.js",
+    "medir": "node tools/medir.js"
   },
   "devDependencies": {
     "wrangler": "^4.157.0"
