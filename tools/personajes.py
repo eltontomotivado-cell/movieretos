@@ -75,6 +75,7 @@ SIN_MBC = {
     "pa155": "Jacob Black es un adolescente",
     "pa158": "Mikaela Banes va al instituto",
     "pc135": "Alex DeLarge es un adolescente",
+    "ph056": "Jesús Quintana: en la película es un condenado por delitos sexuales contra un menor",
 }
 BANDO = {"Héroe": "b", "Antihéroe": "b", "Villano": "m", "Rival": "r", "Ambiguo": "r"}
 SEXO = {"Hombre": "h", "Mujer": "m", "Sin género": "x"}
