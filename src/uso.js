@@ -29,7 +29,7 @@ export const USO_CLAVES = [
   ["libros.busca", "Entradas a los libros desde el buscador"], ["libros.abre", "Libros abiertos (el libro en 3D)"], ["buscar", "Veces que se abre el buscador"], ["buscar.falta", "Películas pedidas desde el buscador (no estaban)"],
   ["ayuda.idea", "Toques en «Mándame una idea»"], ["ayuda.peli", "Toques en «Falta una película»"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
-  ["compartir", "Toques en compartir"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
+  ["compartir", "Toques en compartir"], ["reto.prorroga", "Prórrogas del Reto pedidas (el reto de ayer, para salvar la racha)"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
   ["instalar", "Instalaciones en la pantalla de inicio"],
   ["error", "Errores"],
 ];

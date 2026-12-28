@@ -774,6 +774,23 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       { [ago(2)]: { n: 1, p: 5, w: 1, l: 2 }, [ago(3)]: { n: 1, p: 4, w: 1, l: 1 } });
     await p.goto(BASE + "/"); await wait(800);
     ok(await p.$(".reto-card .recargo") && /Recargo por retraso/.test(await text(p, ".reto-card")), "no sale el recargo por retraso en la tarjeta del Reto");
+    // Prórroga: el reto de ayer salva la racha, una vez por semana
+    ok(/prórroga/.test(await text(p, ".reto-card")), "la tarjeta del Reto no ofrece la prórroga");
+    const pr = await mk("prorroga");
+    await pr.goto(BASE + "/");
+    await pr.evaluate(h => localStorage.setItem("mr.retohist", JSON.stringify(h)), { [ago(2)]: { n: 1, p: 5, w: 1, l: 2 }, [ago(3)]: { n: 1, p: 4, w: 1, l: 1 } });
+    await pr.goto(BASE + "/?reto"); await pr.click('[data-act="rt-pro"]'); await pr.waitForSelector(".marq .rt-c");
+    for (let i = 0; i < 60 && !(await pr.$('#layer [data-act="rt-giveup"]')); i++) { await pr.click('[data-act="rt-letter"]:not([disabled])'); await wait(40); }
+    await pr.click('#layer [data-act="rt-giveup"]'); await pr.waitForSelector(".reto-res", { timeout: 5000 });
+    ok(/Racha salvada.*3 días seguidos/i.test(await text(pr, ".reto-res")), "la prórroga no salva la racha");
+    const hh = await pr.evaluate(() => JSON.parse(localStorage.getItem("mr.retohist")));
+    ok(hh[ago(1)] && hh[ago(1)].x === 1 && !hh[today], "la prórroga no apunta el día de ayer");
+    await pr.click('[data-act="go"][data-to="reto"]'); await pr.waitForSelector(".marq .rt-c");
+    ok((await pr.$$(".rt-c:not(.off)")).length === 0 && !(await pr.$('[data-act="rt-pro"]')), "la prórroga toca el reto de hoy o se ofrece otra vez");
+    // Otro día perdido en la misma semana ya no tiene prórroga
+    await pr.evaluate(h => localStorage.setItem("mr.retohist", JSON.stringify(h)), { [ago(2)]: { p: 5 }, [ago(3)]: { p: 4 }, [ago(4)]: { p: 4, x: 1 } });
+    await pr.goto(BASE + "/?reto"); await pr.waitForSelector(".marq .rt-c");
+    ok(!(await pr.$('[data-act="rt-pro"]')), "se ofrecen dos prórrogas en la misma semana");
     await p.goto(BASE + "/?vistas"); await wait(600);
     ok(await p.$(".carne .carne-sello"), "el carné no lleva el sello de devolución tardía");
     // El álbum: un cromo pegado (Máximo), su hueco lleno y los demás vacíos

@@ -959,6 +959,14 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .marq-count b{font-weight:800;color:var(--texto)}
 @media (prefers-reduced-motion:reduce){.marq-frame{animation:none}.rt-c.on{animation:none}}
 .marq-in{line-height:1.38;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.24em .62em}
+/* Prórroga del alquiler: el aviso para salvar la racha con el reto de ayer */
+.rt-prorroga{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:14px;text-align:left;background:var(--sala-3);border:1.5px dashed var(--oro)}
+.rt-prorroga>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--texto-2)}
+.rt-prorroga b{font-size:16px;color:var(--texto)}
+.rt-prorroga svg{width:20px;height:20px;flex:none;color:var(--oro)}
+.rt-pro-sello{flex:none;padding:4px 7px;border:2px solid var(--oro);border-radius:5px;color:var(--oro);font:900 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;transform:rotate(-8deg)}
+/* En móviles bajos, solo la frase principal: el letrero manda */
+@media (max-height:660px){.reto-play .rt-prorroga{padding:8px 12px}.reto-play .rt-pro-sello,.reto-play .rt-prorroga b+span{display:none}}
 /* Vocal o consonante: los dos botones para pedir letra, con las que quedan de cada clase */
 .rt-pide .btn{flex-direction:column;gap:2px;line-height:1.1}
 .rt-pide small{font-size:13px;font-weight:600;letter-spacing:0;color:var(--texto-2)}

@@ -351,7 +351,7 @@ function needFichas(){
   fetch("/fichas.json").then(r => r.ok ? r.json() : null).then(d => {
     if(!d || typeof d !== "object"){ fichasSt = 0; fichasOtra = Date.now() + 60000; return; }
     FICHAS = d; fichasSt = 2;
-    if((S.view === "duel" && !S.busy) || S.view === "reto" || ((S.view === "vistas" || S.view === "compat") && !$("#layer").innerHTML) || (S.view === "videoclub" && VC.tab === "desc")) render(true);
+    if((S.view === "duel" && !S.busy) || S.view === "reto" || S.view === "retop" || ((S.view === "vistas" || S.view === "compat") && !$("#layer").innerHTML) || (S.view === "videoclub" && VC.tab === "desc")) render(true);
   }).catch(() => { fichasSt = 0; fichasOtra = Date.now() + 60000; });
 }
 const fichaOf = id => { const x = FICHAS[id]; return x && typeof x.d === "string" ? x : null; };
@@ -688,7 +688,7 @@ function salaPjNow(){
 /* Un fondo para cada juego (elegidos por Diego): Batalla rojo cine, Cartelera azul noche de neón, Creativo ocre del dado,
    Reto azul marquesina y Personajes «neón turquesa». Solo cambian los tonos oscuros (--sala…, en style.css con data-mode / data-pj);
    textos, naranja y carátulas son los de siempre. En la sala, el móvil de cada jugador lleva el fondo del juego que se está jugando. */
-const MODE_OF = {btsetup:"bt", duel:"bt", champ:"bt", nesetup:"ne", ne:"ne", crsetup:"cr", cr:"cr", reto:"rt"};
+const MODE_OF = {btsetup:"bt", duel:"bt", champ:"bt", nesetup:"ne", ne:"ne", crsetup:"cr", cr:"cr", reto:"rt", retop:"rt"};
 const MODE_C = {bt:"#1c0809", ne:"#0d0b14", cr:"#17130a", rt:"#0a0f1c", pj:"#0a1416"};
 function salaMode(){
   const st = typeof SALA !== "undefined" && SALA.state;
@@ -724,7 +724,7 @@ const MAQUINAS = {
     libre: true,
     lee: () => S.view,
     estados: {home:"Inicio", btsetup:"Preparar la Batalla", duel:"Duelo de la Batalla", champ:"Campeona de la Batalla", ranking:"Clasificación",
-      reglas:"Cómo se juega", crsetup:"Preparar Creativo", cr:"Creativo", nesetup:"Preparar Cartelera", ne:"Cartelera", reto:"Reto del día",
+      reglas:"Cómo se juega", crsetup:"Preparar Creativo", cr:"Creativo", nesetup:"Preparar Cartelera", ne:"Cartelera", reto:"Reto del día", retop:"Prórroga: el reto de ayer, para salvar la racha",
       join:"Unirse a una sala", sala:"Móvil de un jugador en una sala", pj:"Personajes", pjsetup:"Preparar la batalla de personajes",
       pjduel:"Duelo de personajes", pjchamp:"Personaje campeón", pjrank:"Clasificación de personajes", mbcsetup:"Preparar Matar, besar o casar", mbc:"Matar, besar o casar",
       vistas:"¿Cuántas has visto?", compat:"¿Sois compatibles?", videoclub:"El videoclub: la clasificación en directo, recomendadas, descubrimientos y géneros",
@@ -847,7 +847,7 @@ const MAQUINAS = {
 };
 /* MAQUINAS-FIN */
 /* Qué máquina describe la pantalla en la que estás (para <body data-fase>) */
-const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala", vistas:"vistas", compat:"compat"};
+const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", retop:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala", vistas:"vistas", compat:"compat"};
 const EST = {now:{}, log:[], avisos:[]};
 function vigilarEstados(por){
   for(const k in MAQUINAS){
@@ -2457,7 +2457,7 @@ const RETO_START = "2026-11-04";
 const RETO = { plan:null, loading:true, stats:null, statsAt:0 };
 fetch("/reto.json").then(r => r.ok ? r.json() : null).then(d => {
   if(d && Array.isArray(d.neon) && Array.isArray(d.duel)) RETO.plan = d;
-}).catch(() => {}).finally(() => { RETO.loading = false; if(S.view === "reto") render(true); });
+}).catch(() => {}).finally(() => { RETO.loading = false; if(S.view === "reto" || S.view === "retop") render(true); });
 let MADRID_FMT = null;
 function madridNow(ahora){
   try{
@@ -2512,6 +2512,7 @@ function retoState(){
 /* El reto que se está jugando. Si ha pasado la medianoche con el letrero en pantalla, lo que se toca era del reto de ayer:
    se enseña el de hoy sin gastar intentos ni letras (antes un título escrito a las 23:59 se comprobaba con la película nueva) */
 function rtCur(){
+  if(S.view === "retop"){ const p = retoPro(); if(!p && !RETO.loading){ closeSheet(); toast("La prórroga era hasta medianoche"); go("reto"); } return p; }
   const r = retoState(); if(!r) return null;
   if(S.view === "reto" && S.rtDay && r.day !== S.rtDay){ S.rtDay = r.day; closeSheet(); toast("Ha empezado el reto de hoy: es otra película"); render(); return null; }
   return r;
@@ -2525,6 +2526,32 @@ function retoRecargo(){
   if(h[hoy] || h[ayer]) return 0;
   let n = 0, d = addDays(hoy, -2); while(h[d]){ n++; d = addDays(d, -1); }
   return n >= 2 ? n : 0;
+}
+/* Prórroga del alquiler (diciembre de 2026): si ayer se te pasó el Reto y llevabas 2 días o más, puedes salvar la racha
+   jugando hoy el de ayer, antes o después del de hoy. Solo un día salvado por semana (queda marcado con «x» en mr.retohist).
+   Como en el Reto normal, lo que cuenta para la racha es jugarlo, no acertarlo. Devuelve los días que se salvan, o 0. */
+function retoProrroga(){
+  const h = retoHist(), ayer = addDays(madridNow().day, -1);
+  if(h[ayer]) return 0;
+  let n = 0, d = addDays(ayer, -1); while(h[d]){ n++; d = addDays(d, -1); }
+  if(n < 2) return 0;
+  for(let i = 1; i < 7; i++) if((h[addDays(ayer, -i)] || {}).x) return 0;
+  return n;
+}
+// El reto de ayer que se juega en la prórroga (mr.retop), o null si no hay o ya ha pasado
+function retoPro(){
+  const ayer = addDays(madridNow().day, -1), r = lsGet("mr.retop", null);
+  if(r && r.day === ayer && BY_ID[r.film] && Array.isArray(r.tries)) return r;
+  if(RETO.loading || !retoProrroga()) return null;
+  const t = retoFor(ayer), p = {day:ayer, num:t.num, film:t.film, src:t.src, pro:1, pos:0, ord:[], lives:3, tries:[], done:false, won:false, pts:0, shown:0};
+  lsSet("mr.retop", p); cuenta("reto.prorroga");
+  return p;
+}
+const rtGuarda = r => lsSet(r.pro ? "mr.retop" : "mr.reto", r);
+const diasTxt = n => n + (n === 1 ? " día" : " días");
+function retoProHTML(){
+  const n = retoProrroga(); if(!n) return "";
+  return `<button class="rt-prorroga" data-act="rt-pro"><span class="rt-pro-sello" aria-hidden="true">Prórroga</span><span><b>Salva tu racha de ${diasTxt(n)}</b><span>Ayer se te pasó. Juega el reto de ayer y no la pierdes.</span></span>${I.chev}</button>`;
 }
 function retoStreak(){ const h = retoHist(); let d = madridNow().day; if(!h[d]) d = addDays(d, -1); let n = 0; while(h[d]){ n++; d = addDays(d, -1); } return n; }
 function retoBest(){ let best = 0, run = 0, prev = null; for(const d of Object.keys(retoHist()).sort()){ run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; } return best; }
@@ -2764,11 +2791,11 @@ function retoPctText(r, v){
   return `Mejor que el ${Math.round(100 * below / v.n)} % de las ${v.n} personas que han jugado hoy.`;
 }
 function retoFinish(won){
-  const r = retoState(); if(!r || r.done) return;
+  const r = S.view === "retop" ? retoPro() : retoState(); if(!r || r.done) return;
   const total = rtTotal(BY_ID[r.film]);
   r.ord = rtOrd(r); r.shown = r.pos; r.done = true; r.won = won; r.pts = won ? total - r.pos : 0; r.pos = total;
-  lsSet("mr.reto", r);
-  const h = retoHist(); h[r.day] = {n:r.num, p:r.pts, w:won ? 1 : 0, l:r.lives};
+  rtGuarda(r);
+  const h = retoHist(); h[r.day] = {n:r.num, p:r.pts, w:won ? 1 : 0, l:r.lives, ...(r.pro ? {x:1} : {})};
   const keys = Object.keys(h).sort(); while(keys.length > 400) delete h[keys.shift()];   // un año entero, para Rebobinar
   lsSet("mr.retohist", h);
   retoSend({day:r.day, kind:"neon", v:r.pts});
@@ -2795,11 +2822,13 @@ function retoShareText(r){
 function retoCardHTML(){
   const now = madridNow(), num = retoNum(now.day);
   if(num < 1) return "";
-  const r = lsGet("mr.reto", null), today = !!(r && r.day === now.day), done = today && !!r.done, st = retoStreak(), ppl = retoPlayersToday(), rec = done ? 0 : retoRecargo();
+  const r = lsGet("mr.reto", null), today = !!(r && r.day === now.day), done = today && !!r.done, st = retoStreak(), ppl = retoPlayersToday(), rec = done ? 0 : retoRecargo(), pro = retoProrroga();
   /* Lo primero, lo que te toca hacer; después, la racha (con prisa si quedan menos de 6 h); y si no hay racha, la gente que lo ha jugado */
-  const sub = done
+  const sub = done && pro ? `Tu racha de ${diasTxt(pro)} aún se puede salvar: pide una prórroga.`
+    : done
     ? (r.vote == null ? "Te falta votar el duelo del día." : `${ppl >= LIVE_MIN.reto ? `Hoy lo han jugado ${ppl} personas. ` : ""}Nuevo reto en ${retoNextIn()}.`)
     : today && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.`
+    : rec && pro ? `Recargo por retraso: ayer no devolviste la cinta. Pide una prórroga y salva tu racha de ${diasTxt(pro)}.`
     : rec ? `Recargo por retraso: ayer no devolviste la cinta y tu racha de ${rec} días vuelve a cero. Empieza otra hoy.`
     : st >= 2 && retoLeftMins() <= 360 ? `Te quedan ${retoNextIn()} para no perder tu racha.`
     : st >= 2 ? `Llevas ${st} días seguidos. Juégalo hoy para no perder la racha.`
@@ -2850,6 +2879,7 @@ function retoDoneHTML(r){
       <div><b>${retoBest()}</b><span>mejor racha</span></div>
       <div><b>${played}</b><span>${played === 1 ? "reto jugado" : "retos jugados"}</span></div>
     </div>
+    ${retoProHTML()}
     <button class="btn gold" data-act="rt-share">Compartir mi resultado</button>
     ${shareBarHTML("reto", "O mándalo por")}
     <div class="panel reto-duel">
@@ -2864,6 +2894,28 @@ function retoDoneHTML(r){
   </section>`;
 }
 const rtPide = (v, txt, n) => `<button class="btn secondary pide-${v}" data-act="rt-letter" data-v="${v}"${n ? "" : " disabled"}><span>${txt}</span><small>${n ? (n === 1 ? "queda 1" : "quedan " + n) : "no quedan"}</small></button>`;
+// El letrero con sus botones: el del reto de hoy y el de la prórroga
+function retoPlayHTML(r){
+  const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, q = rtQuedan(r);
+  const hint = r.tries.length
+    ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
+    : r.pos === 0 && !r.pro && retoProrroga()
+      ? retoProHTML()
+      : r.pos === 0
+      ? `<p class="reto-help">${r.pro ? "Es el reto de ayer. Juégalo y tu racha sigue viva, aciertes o no." : "La misma película para todo el mundo. Pide vocales o consonantes hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos."}</p>`
+      : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"} si aciertas ahora</p>`;
+  return `<section class="cr reto-play">
+    <div class="reto-bar">
+      <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
+      <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
+      <span class="score on">Vale <b>${left}</b></span>
+    </div>
+    ${retoBoard(f, rtOrd(r), S.rtAnim, r.num)}
+    ${hint}
+    ${left <= 1 ? `<button class="btn secondary" data-act="rt-letter">Me rindo</button>` : `<div class="btn-row rt-pide">${rtPide("v", "Vocal", q.v)}${rtPide("c", q.num ? "Consonante o nº" : "Consonante", q.c)}</div>`}
+    <button class="btn neonb" data-act="rt-guess">¡La sé!</button>
+  </section>`;
+}
 VIEWS.reto = {
   get fixed(){ const r = lsGet("mr.reto", null); return !(r && r.done && r.day === madridNow().day); },
   top(){
@@ -2876,29 +2928,43 @@ VIEWS.reto = {
     if(r) S.rtDay = r.day;
     if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Montando el letrero…</p></div></section>`;
     if(r.done) return retoDoneHTML(r);
-    const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, q = rtQuedan(r);
-    const hint = r.tries.length
-      ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
-      : r.pos === 0
-        ? `<p class="reto-help">La misma película para todo el mundo. Pide vocales o consonantes hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
-        : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"} si aciertas ahora</p>`;
-    return `<section class="cr reto-play">
-      <div class="reto-bar">
-        <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
-        <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
-        <span class="score on">Vale <b>${left}</b></span>
-      </div>
-      ${retoBoard(f, rtOrd(r), S.rtAnim, r.num)}
-      ${hint}
-      ${left <= 1 ? `<button class="btn secondary" data-act="rt-letter">Me rindo</button>` : `<div class="btn-row rt-pide">${rtPide("v", "Vocal", q.v)}${rtPide("c", q.num ? "Consonante o nº" : "Consonante", q.c)}</div>`}
-      <button class="btn neonb" data-act="rt-guess">¡La sé!</button>
-    </section>`;
+    return retoPlayHTML(r);
   },
   mount(){
     S.rtAnim = -1;
     const r = lsGet("mr.reto", null);
     if(r && r.done && r.day === madridNow().day){ retoFlush(); retoFetchStats(r.day); }
     if(r && r.done) caja3dMount($(".reto-film .c3d"), "r" + r.day);
+  }
+};
+/* La prórroga: el reto de ayer, sin duelo ni compartir. Al terminar, la racha salvada y el paso al reto de hoy */
+VIEWS.retop = {
+  get fixed(){ const r = lsGet("mr.retop", null); return !(r && r.done); },
+  top(){ const r = retoPro(); return topBack("Prórroga", r ? `El reto de ayer · nº ${r.num}` : "El reto de ayer") + helpBtn("rt"); },
+  body(){
+    const r = retoPro();
+    if(!r) return RETO.loading ? `<section class="cr"><div class="cr-center"><p class="neon-hint">Montando el letrero…</p></div></section>`
+      : `<section class="cr"><div class="cr-center"><p class="cr-lead">La prórroga era hasta medianoche.</p><button class="btn primary" data-act="go" data-to="reto">Jugar el reto de hoy</button></div></section>`;
+    if(!r.done) return retoPlayHTML(r);
+    const f = BY_ID[r.film], hoy = !!retoHist()[madridNow().day];
+    return `<section class="reto">
+      <div class="reto-res">
+        <p class="neon-hint">Cinta devuelta · ${r.won ? ptsWord(r.pts) : "sin puntos"}</p>
+        <h2 class="cr-big">Racha salvada</h2>
+        <p class="cr-lead">Llevas ${diasTxt(retoStreak())} seguidos. ${hoy ? "Mañana, más." : "Ahora, el reto de hoy."}</p>
+      </div>
+      <div class="reto-film c3">
+        ${caja3dHTML(f, [`Reto nº ${r.num}`, r.won ? "Acertada" : "Era esta"], "reto-cover")}
+        <div><h3 class="reto-name">${esc(f.t)}</h3><p class="hint">${f.y} · ${esc(f.d)}</p></div>
+      </div>
+      <button class="btn primary" data-act="go" data-to="reto">${hoy ? "Ver el reto de hoy" : "Jugar el reto de hoy"}</button>
+      <p class="hint" style="text-align:center">Puedes pedir una prórroga por semana.</p>
+    </section>`;
+  },
+  mount(){
+    S.rtAnim = -1;
+    const r = lsGet("mr.retop", null);
+    if(r && r.done){ retoFlush(); caja3dMount($(".reto-film .c3d"), "p" + r.day); }
   }
 };
 
@@ -2932,6 +2998,7 @@ VIEWS.reglas = {
         <li>Pide letras de una en una: tú eliges si vocal o consonante, y todas cuestan lo mismo. El sitio donde caen es igual para todo el mundo. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
         <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
+        <li><strong>Prórroga:</strong> si un día se te pasa y llevabas dos o más seguidos, al día siguiente puedes jugar el reto de ayer y salvar la racha. Una vez por semana.</li>
       </ol>
       <div><h2>Tu videoclub</h2></div>
       <ol>
@@ -5937,13 +6004,14 @@ const A = {
   "rt-letter"(el){
     const r = rtCur(); if(!r || r.done) return;
     if(rtTotal(BY_ID[r.film]) - r.pos <= 1){
-      openSheet(`<h2>¿Te rindes?</h2><p class="lead">Se enciende la última letra y el reto de hoy se queda sin puntos.</p>
+      openSheet(`<h2>¿Te rindes?</h2><p class="lead">Se enciende la última letra y el reto se queda sin puntos.</p>
         <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="rt-giveup">Me rindo</button></div>`);
       return;
     }
     const k = rtNext(r, el.dataset.v === "v"); if(k < 0) return;
-    r.ord = [...rtOrd(r), k]; r.pos = r.ord.length; lsSet("mr.reto", r); S.rtAnim = k; sfx("letter"); vibrate(8); render(true);
+    r.ord = [...rtOrd(r), k]; r.pos = r.ord.length; rtGuarda(r); S.rtAnim = k; sfx("letter"); vibrate(8); render(true);
   },
+  "rt-pro"(){ if(retoProrroga()) go("retop"); else render(); },
   "rt-giveup"(){ if(!rtCur()) return; retoFinish(false); },
   "rt-guess"(){
     const r = rtCur(); if(!r || r.done) return;
@@ -5964,7 +6032,7 @@ const A = {
     if(res === "ok"){ retoFinish(true); return; }
     // La misma respuesta equivocada otra vez no gasta otro intento (un doble toque o volver a mandarla sin querer)
     if(r.tries.some(t => normTitle(t) === normTitle(g))){ err.textContent = "Esa ya la has probado: no es."; err.hidden = false; inp.select(); return; }
-    r.lives--; r.tries.push(g.slice(0, 40)); lsSet("mr.reto", r); vibrate([30, 40, 30]);
+    r.lives--; r.tries.push(g.slice(0, 40)); rtGuarda(r); vibrate([30, 40, 30]);
     if(r.lives <= 0){ retoFinish(false); return; }
     sfx("wrong"); closeSheet(); toast(`No es esa. Te ${r.lives === 1 ? "queda 1 intento" : "quedan " + r.lives + " intentos"}`); render(true);
   },

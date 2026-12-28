@@ -48,6 +48,7 @@ En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del m
 | `nesetup` | Preparar Cartelera | cualquiera |
 | `ne` | Cartelera | cualquiera |
 | `reto` | Reto del día | cualquiera |
+| `retop` | Prórroga: el reto de ayer, para salvar la racha | cualquiera |
 | `join` | Unirse a una sala | cualquiera |
 | `sala` | Móvil de un jugador en una sala | cualquiera |
 | `pj` | Personajes | cualquiera |
