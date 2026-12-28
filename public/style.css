@@ -963,7 +963,9 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 .rt-pide .btn{flex-direction:column;gap:2px;line-height:1.1}
 .rt-pide small{font-size:13px;font-weight:600;letter-spacing:0;color:var(--texto-2)}
 .rt-pide .btn.pide-v{border-color:#f4b41a99}.rt-pide .btn.pide-c{border-color:#5aa9ff99}
-@media (max-height:660px){.marq-sign{display:none}}
+/* En móviles bajos el letrero se estrecha (las letras van en % de su ancho) para que quepan también los títulos de cuatro filas */
+@media (max-height:740px){.marq-sign{display:none}}
+@media (max-height:680px){.reto-play{gap:8px}.reto-play .marq{gap:6px}.reto-play .marq-frame{max-width:min(100%,38vh)}.reto-play .marq-count{font-size:12px;letter-spacing:.03em}.reto-play .reto-help{font-size:13px;line-height:1.3}}
 
 /* Cartelera: la letra arranca como un tubo de neón, con temblor y parpadeos hasta fijarse */
 @keyframes tremble{
