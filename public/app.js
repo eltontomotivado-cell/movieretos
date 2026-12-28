@@ -963,7 +963,7 @@ const MODE_HELP = {
     ["Puntos", "Suma un punto quien la adivina y, con tres jugadores o más, también quien la representa. Gana quien llega antes a los puntos acordados."]]],
   rt:["Reto del día", [
     ["Una película escondida", "La misma para todo el mundo, en el letrero. Cambia cada día a medianoche."],
-    ["Pon letras", "Ve poniendo letras de una en una. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título (da igual una tilde o una errata)."],
+    ["¿Vocal o consonante?", "Tú eliges qué letra pides, y todas cuestan un punto. Cada palabra va en su tablilla. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título (da igual una tilde o una errata)."],
     ["Puntos e intentos", "Ganas tantos puntos como letras quedaban por poner. Tienes tres intentos. Después, vota el duelo del día y mira qué ha votado la gente."]]]
 };
 const helpBtn = k => `<button class="icon-btn" data-act="mode-help" data-v="${k}" aria-label="Cómo se juega"><b class="q">?</b></button>`;
@@ -2658,32 +2658,61 @@ function rtOrder(f, day){
   const rank = new Array(n); idx.forEach((k, j) => { rank[k] = j; });   // rank[k] = en qué turno se pone la letra k
   return rank;
 }
+/* Vocal o consonante: quien juega elige la clase y el letrero pone la primera de esa clase según el orden del día, así que
+   quien elige lo mismo ve lo mismo. r.ord guarda qué letras se han puesto (el número de letra dentro del título) y en qué
+   orden. Un reto empezado antes de este cambio no lo tiene: salían en el orden del día, y de ahí se saca. */
+const esVocal = c => /[AEIOU]/.test(c.normalize("NFD"));
+const rtLetras = f => [...f.t.toUpperCase()].filter(isLetter);
+function rtOrd(r){
+  if(Array.isArray(r.ord) && r.ord.length === r.pos) return r.ord;
+  const rank = rtOrder(BY_ID[r.film], r.day), o = [];
+  rank.forEach((t, k) => { if(t < r.pos) o[t] = k; });
+  return o;
+}
+// La siguiente letra de esa clase (o -1 si ya están todas puestas)
+function rtNext(r, vocal){
+  const f = BY_ID[r.film], L = rtLetras(f), rank = rtOrder(f, r.day), ya = new Set(rtOrd(r));
+  let k = -1;
+  L.forEach((c, i) => { if(!ya.has(i) && esVocal(c) === vocal && (k < 0 || rank[i] < rank[k])) k = i; });
+  return k;
+}
+// Cuántas quedan sin poner de cada clase (los números van con las consonantes)
+function rtQuedan(r){
+  const ya = new Set(rtOrd(r)), q = {v:0, c:0, num:false};
+  rtLetras(BY_ID[r.film]).forEach((c, i) => { if(ya.has(i)) return; if(esVocal(c)) q.v++; else { q.c++; if(/\p{N}/u.test(c)) q.num = true; } });
+  return q;
+}
 /* Tamaño de las letras del letrero: las más grandes en las que caben las palabras y las filas (medidas en % del ancho del panel) */
+const RT_GAP = .62;   // hueco entre palabras, en letras (el column-gap de .marq-in)
 function boardFit(t){
-  const words = t.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w].reduce((a, c) => a + (isLetter(c) ? .82 : .42), 0));
+  const words = t.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w].reduce((a, c) => a + (isLetter(c) ? .82 : .42), .2));
   for(let fs = 19; fs > 4.5; fs -= .5){
     const cap = 100 / fs; let rows = 1, cur = 0, ok = true;
-    for(const w of words){ if(w > cap){ ok = false; break; } const need = cur ? cur + .5 + w : w; if(need <= cap) cur = need; else { rows++; cur = w; } }
-    if(ok && rows * 1.4 * fs <= 80) return fs;
+    for(const w of words){ if(w > cap){ ok = false; break; } const need = cur ? cur + RT_GAP + w : w; if(need <= cap) cur = need; else { rows++; cur = w; } }
+    if(ok && rows * 1.62 * fs <= 84) return fs;
   }
   return 4.5;
 }
-function retoBoard(f, lit, anim, day, num){
-  const rank = rtOrder(f, day), total = rank.length;
-  let k = 0, html = "", word = "", words = 0;
-  const flush = () => { if(word){ html += `<span class="rt-w">${word}</span>`; word = ""; words++; } };
-  for(const c of [...f.t.toUpperCase()]){
-    if(c === " "){ flush(); html += " "; continue; }
-    if(isLetter(c)){
-      word += rank[k] < lit ? `<span class="rt-c${rank[k] === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="rt-c off"></span>`;
-      k++;
-    }else word += `<span class="rt-p">${esc(c)}</span>`;
-  }
-  flush();
+/* Cada palabra va en su propia tablilla, con un hueco para cada letra, y debajo del letrero cuántas letras tiene cada una,
+   como en las definiciones de los crucigramas: «2 palabras (4, 7)» */
+function retoBoard(f, ord, anim, num){
+  const lit = new Set(ord), largos = [];
+  let k = 0;
+  const html = f.t.toUpperCase().split(/\s+/).filter(Boolean).map(w => {
+    let n = 0;
+    const cs = [...w].map(c => {
+      if(!isLetter(c)) return `<span class="rt-p">${esc(c)}</span>`;
+      const i = k++; n++;
+      return lit.has(i) ? `<span class="rt-c${i === anim ? " on" : ""}">${esc(c)}</span>` : `<span class="rt-c off"></span>`;
+    }).join("");
+    if(n) largos.push(n);
+    return `<span class="rt-w${n ? "" : " solo"}">${cs}</span>`;
+  }).join(" ");
+  const p = largos.length;
   return `<div class="marq">
     <div class="marq-sign" aria-hidden="true">Reto nº ${num}</div>
     <div class="marq-frame"><div class="marq-panel"><div class="marq-in" style="font-size:${boardFit(f.t)}cqw">${html}</div></div></div>
-    <p class="marq-count"><b>${words}</b> ${words === 1 ? "palabra" : "palabras"} · <b>${total}</b> letras · puestas <b>${lit}</b></p>
+    <p class="marq-count">${p === 1 ? `<b>1</b> palabra de <b>${k}</b> letras` : `<b>${p}</b> palabras <b>(${largos.join(", ")})</b>`} · puestas <b>${ord.length}</b></p>
   </div>`;
 }
 function retoMeter(shown, total){
@@ -2737,7 +2766,7 @@ function retoPctText(r, v){
 function retoFinish(won){
   const r = retoState(); if(!r || r.done) return;
   const total = rtTotal(BY_ID[r.film]);
-  r.shown = r.pos; r.done = true; r.won = won; r.pts = won ? total - r.pos : 0; r.pos = total;
+  r.ord = rtOrd(r); r.shown = r.pos; r.done = true; r.won = won; r.pts = won ? total - r.pos : 0; r.pos = total;
   lsSet("mr.reto", r);
   const h = retoHist(); h[r.day] = {n:r.num, p:r.pts, w:won ? 1 : 0, l:r.lives};
   const keys = Object.keys(h).sort(); while(keys.length > 400) delete h[keys.shift()];   // un año entero, para Rebobinar
@@ -2751,9 +2780,13 @@ function retoFinish(won){
 function retoShareText(r){
   const f = BY_ID[r.film], total = rtTotal(f), shown = r.shown;
   const n = Math.min(total, 15), lit = Math.round(shown / total * n);
+  /* Tu jugada, en orden: amarillo si pediste vocal y azul si consonante (en los títulos largos, resumida a 15 cuadros) */
+  const L = rtLetras(f), ord = Array.isArray(r.ord) && r.ord.length === shown ? r.ord : null, voc = ord ? ord.filter(k => esVocal(L[k])).length : 0;
+  const jugada = Array.from({length:lit}, (_, i) => !ord || esVocal(L[ord[Math.floor(i * shown / lit)]]) ? "🟨" : "🟦").join("");
   const lines = [`movieRetos · Reto del día nº ${r.num}`,
     r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el letrero me ha ganado",
-    "🟨".repeat(lit) + "⬛".repeat(n - lit) + "  " + "❤️".repeat(r.lives) + "🖤".repeat(3 - r.lives)];
+    jugada + "⬛".repeat(n - lit) + "  " + "❤️".repeat(r.lives) + "🖤".repeat(3 - r.lives)];
+  if(r.won && ord && shown) lines.push(`🟨 ${voc} ${voc === 1 ? "vocal" : "vocales"} · 🟦 ${shown - voc} ${shown - voc === 1 ? "consonante" : "consonantes"}`);
   const st = retoStreak(); if(st > 1) lines.push(`🔥 ${st} días seguidos`);
   if(r.vote != null) lines.push("⚔️ Ya he votado el duelo del día");
   lines.push(location.origin + "/?reto");
@@ -2830,6 +2863,7 @@ function retoDoneHTML(r){
     <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn primary" data-act="bt-quick">Jugar una batalla</button></div>
   </section>`;
 }
+const rtPide = (v, txt, n) => `<button class="btn secondary pide-${v}" data-act="rt-letter" data-v="${v}"${n ? "" : " disabled"}><span>${txt}</span><small>${n ? (n === 1 ? "queda 1" : "quedan " + n) : "no quedan"}</small></button>`;
 VIEWS.reto = {
   get fixed(){ const r = lsGet("mr.reto", null); return !(r && r.done && r.day === madridNow().day); },
   top(){
@@ -2842,11 +2876,11 @@ VIEWS.reto = {
     if(r) S.rtDay = r.day;
     if(!r) return `<section class="cr"><div class="cr-center"><p class="neon-hint">Montando el letrero…</p></div></section>`;
     if(r.done) return retoDoneHTML(r);
-    const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos;
+    const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, q = rtQuedan(r);
     const hint = r.tries.length
       ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
       : r.pos === 0
-        ? `<p class="reto-help">La misma película para todo el mundo. Pon letras en el letrero hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
+        ? `<p class="reto-help">La misma película para todo el mundo. Pide vocales o consonantes hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos.</p>`
         : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"} si aciertas ahora</p>`;
     return `<section class="cr reto-play">
       <div class="reto-bar">
@@ -2854,12 +2888,10 @@ VIEWS.reto = {
         <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
         <span class="score on">Vale <b>${left}</b></span>
       </div>
-      ${retoBoard(f, r.pos, S.rtAnim, r.day, r.num)}
+      ${retoBoard(f, rtOrd(r), S.rtAnim, r.num)}
       ${hint}
-      <div class="btn-row">
-        <button class="btn secondary" data-act="rt-letter">${left <= 1 ? "Me rindo" : "Otra letra"}</button>
-        <button class="btn neonb" data-act="rt-guess">¡La sé!</button>
-      </div>
+      ${left <= 1 ? `<button class="btn secondary" data-act="rt-letter">Me rindo</button>` : `<div class="btn-row rt-pide">${rtPide("v", "Vocal", q.v)}${rtPide("c", q.num ? "Consonante o nº" : "Consonante", q.c)}</div>`}
+      <button class="btn neonb" data-act="rt-guess">¡La sé!</button>
     </section>`;
   },
   mount(){
@@ -2896,8 +2928,8 @@ VIEWS.reglas = {
       </ol>
       <div><h2>Reto del día</h2></div>
       <ol>
-        <li>Cada día hay una película escondida en un letrero de cine: ves cuántas palabras y letras tiene, como en el ahorcado. Es la misma para todo el mundo y cambia a medianoche.</li>
-        <li>Pon letras de una en una, en un orden mezclado. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
+        <li>Cada día hay una película escondida en un letrero de cine: ves cuántas palabras tiene y cuántas letras hay en cada una, como en el ahorcado. Es la misma para todo el mundo y cambia a medianoche.</li>
+        <li>Pide letras de una en una: tú eliges si vocal o consonante, y todas cuestan lo mismo. El sitio donde caen es igual para todo el mundo. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
         <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
       </ol>
@@ -5902,14 +5934,15 @@ const A = {
       <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="ne-end">Terminar</button></div>`);
   },
   "ne-end"(){ clearInterval(neTimer); closeSheet(); S.ne.phase = "end"; keepAwake(false); render(); },
-  "rt-letter"(){
+  "rt-letter"(el){
     const r = rtCur(); if(!r || r.done) return;
     if(rtTotal(BY_ID[r.film]) - r.pos <= 1){
       openSheet(`<h2>¿Te rindes?</h2><p class="lead">Se enciende la última letra y el reto de hoy se queda sin puntos.</p>
         <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="rt-giveup">Me rindo</button></div>`);
       return;
     }
-    r.pos++; lsSet("mr.reto", r); S.rtAnim = r.pos - 1; sfx("letter"); vibrate(8); render(true);
+    const k = rtNext(r, el.dataset.v === "v"); if(k < 0) return;
+    r.ord = [...rtOrd(r), k]; r.pos = r.ord.length; lsSet("mr.reto", r); S.rtAnim = k; sfx("letter"); vibrate(8); render(true);
   },
   "rt-giveup"(){ if(!rtCur()) return; retoFinish(false); },
   "rt-guess"(){

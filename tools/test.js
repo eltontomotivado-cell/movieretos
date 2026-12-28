@@ -507,10 +507,25 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const p = await mk("reto");
     await p.goto(BASE + "/?reto"); await wait(1200);
     ok(await p.$('[data-act="rt-letter"], [data-act="rt-vote"], .reto-done, #rt-in'), "no sale el reto");
+    // Vocal o consonante: sale una letra de lo que se pide, se guarda en orden y sigue ahí al volver a abrirlo; cada palabra, en su tablilla
+    const vocales = () => p.$$eval(".rt-c:not(.off)", e => e.map(x => /[AEIOU]/.test(x.textContent.normalize("NFD"))));
+    const total = (await p.$$(".rt-c")).length;
+    ok(await p.evaluate(() => { const r = JSON.parse(localStorage.getItem("mr.reto")), t = PELICULAS.find(x => x[0] + String(x[1]).padStart(3, "0") === r.film)[2];
+      return document.querySelectorAll(".rt-w:not(.solo)").length === t.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length; }), "el letrero no separa las palabras del título");
+    const pedidas = [];
+    for (const v of ["c", "v", "c"]) { const b = await p.$(`[data-act="rt-letter"][data-v="${v}"]:not([disabled])`); if (b) { await b.click(); pedidas.push(v); await wait(150); } }
+    const salen = await vocales();
+    ok(salen.length === pedidas.length && salen.filter(Boolean).length === pedidas.filter(v => v === "v").length, "al pedir vocal o consonante no sale lo que se pide");
+    await p.goto(BASE + "/?reto"); await p.waitForSelector(".marq .rt-c"); await wait(300);
+    ok((await vocales()).length === pedidas.length && (await p.$$(".rt-c")).length === total, "al volver a abrir el reto se pierden las letras puestas");
+    // Un reto a medias guardado por la versión anterior (sin «ord») se sigue jugando con las mismas letras
+    await p.evaluate(() => { const r = JSON.parse(localStorage.getItem("mr.reto")); r.ord = undefined; r.pos = 2; localStorage.setItem("mr.reto", JSON.stringify(r)); });
+    await p.goto(BASE + "/?reto"); await p.waitForSelector(".marq .rt-c"); await wait(300);
+    ok((await vocales()).length === 2, "un reto empezado con la versión anterior pierde sus letras");
     // Al terminar (aquí, rindiéndose), el recordatorio diario: un evento de calendario, sin permisos ni datos
     for (let i = 0; i < 90 && !(await p.$(".reto-ics")); i++) {
       const fuera = await p.$('#layer [data-act="rt-giveup"]'); if (fuera) { await fuera.click(); await wait(500); continue; }
-      const letra = await p.$('[data-act="rt-letter"]'); if (letra) { await letra.click(); await wait(120); } else await wait(200);
+      const letra = await p.$('[data-act="rt-letter"]:not([disabled])'); if (letra) { await letra.click(); await wait(120); } else await wait(200);
     }
     ok(await p.$('.reto-ics a[href="/reto.ics"]'), "al terminar el reto no sale «Recuérdamelo cada día»");
     ok(await p.$(".reto-film .reto-cover.c3d .c3-detras .c3-sello"), "al terminar el reto la película no sale en su cinta 3D con el sello del reto");
