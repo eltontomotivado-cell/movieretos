@@ -946,17 +946,23 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:6px;backgr
 @keyframes bulbs{0%,100%{filter:brightness(1)}50%{filter:brightness(.82)}}
 .marq-panel{container-type:inline-size;border-radius:4px;padding:14px 8px 16px;text-align:center;line-height:1.38;color:var(--tinta);font-family:var(--f-ui);font-weight:800;
   background:repeating-linear-gradient(90deg,transparent 0 calc(100% - 1px),#00000014 0),linear-gradient(#fbf4e3,#efe2c8);box-shadow:inset 0 0 22px #b9996655,inset 0 0 0 2px #ffffffaa;overflow:hidden}
-.rt-w{display:inline-flex;gap:.08em;white-space:nowrap;margin:.06em 0}
+/* Cada palabra, en su tablilla: se ve de un vistazo dónde acaba una y empieza la siguiente, también a dos filas */
+.rt-w{display:inline-flex;gap:.08em;white-space:nowrap;padding:.1em .1em .12em;border-radius:.14em;background:#fffaf0;box-shadow:0 .05em .12em #5a3a1a59,0 0 0 1px #5a3a1a2e}
+.rt-w.solo{background:none;box-shadow:none}
 .rt-c,.rt-p{display:inline-grid;place-items:center;font-size:1em;text-transform:uppercase}
 .rt-c{width:.74em;height:1.1em;position:relative}
 .rt-p{width:.4em;height:1.1em}
-.rt-c.off::after{content:"";position:absolute;left:.06em;right:.06em;bottom:.05em;height:.08em;border-radius:.04em;background:#1b0f0840}
+.rt-c.off::after{content:"";position:absolute;inset:.08em .02em .04em;border-radius:.08em;background:#1b0f0814;box-shadow:inset 0 -.07em 0 #1b0f0866}
 .rt-c.on{animation:rtpop .55s ease-out}
 @keyframes rtpop{0%{opacity:0;transform:scale(1.5)}60%{opacity:1;transform:scale(.94)}100%{transform:scale(1)}}
 .marq-count{font-family:var(--f-ui);font-weight:700;font-size:14px;letter-spacing:.07em;text-transform:uppercase;color:var(--osd);text-align:center}
 .marq-count b{font-weight:800;color:var(--texto)}
 @media (prefers-reduced-motion:reduce){.marq-frame{animation:none}.rt-c.on{animation:none}}
-.marq-in{line-height:1.38}
+.marq-in{line-height:1.38;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.24em .62em}
+/* Vocal o consonante: los dos botones para pedir letra, con las que quedan de cada clase */
+.rt-pide .btn{flex-direction:column;gap:2px;line-height:1.1}
+.rt-pide small{font-size:13px;font-weight:600;letter-spacing:0;color:var(--texto-2)}
+.rt-pide .btn.pide-v{border-color:#f4b41a99}.rt-pide .btn.pide-c{border-color:#5aa9ff99}
 @media (max-height:660px){.marq-sign{display:none}}
 
 /* Cartelera: la letra arranca como un tubo de neón, con temblor y parpadeos hasta fijarse */
