@@ -851,10 +851,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await b.goto(BASE + "/" + url.search); await b.waitForSelector(".es-nota");
     for (const mal of [codigo.slice(0, -4), "x", "abc" + "A".repeat(40)]) { await b.goto(BASE + "/?e=" + mal); await b.waitForSelector(".btn.quick"); }
     // Inicio: a quien ya ha jugado y tiene el Reto pendiente le sale lo primero; siempre antes que los libros
-    const y = (q, sel) => q.$eval(sel, e => e.getBoundingClientRect().top);
-    ok(await y(b, ".reto-card") > await y(b, ".btn.quick") && await y(b, ".reto-card") < await y(b, ".nota-dep"), "el Reto no va entre Partida rápida y los libros");
+    // (las tres alturas, a la vez: el inicio se repinta al llegar el ranking y un botón ya sustituido mide 0)
+    const alturas = () => b.evaluate(() => [".btn.quick", ".reto-card", ".nota-dep"].map(q => document.querySelector(q).getBoundingClientRect().top));
+    let [rapida, reto, libros] = await alturas();
+    ok(rapida < reto && reto < libros, "el Reto no va entre Partida rápida y los libros");
     await b.evaluate(() => localStorage.setItem("mr.retohist", JSON.stringify({ "2026-01-01": { p: 1 } }))); await b.goto(BASE + "/"); await b.waitForSelector(".btn.quick");
-    ok(await y(b, ".reto-card") < await y(b, ".btn.quick"), "a quien vuelve no le sale el Reto lo primero");
+    [rapida, reto, libros] = await alturas();
+    ok(reto < rapida && rapida < libros, "a quien vuelve no le sale el Reto lo primero");
   });
 
   await browser.close();
