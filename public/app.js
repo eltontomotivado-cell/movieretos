@@ -650,7 +650,7 @@ function refreshStatus(){
 const VIEWS = {};
 /* Historial: la portada queda debajo y cualquier otra pantalla va encima, así el botón
    «atrás» del móvil vuelve al inicio (o pregunta antes de salir de una partida) en vez de cerrar la web. */
-const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : view === "vistas" ? "?vistas" : view === "compat" ? "?compat" : view === "videoclub" ? "?videoclub" : view === "historias" ? "?historias" : view === "rebobinar" ? "?rebobinar" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
+const navUrl = view => location.pathname + (/^(pj|mbc)/.test(view) ? "?personajes" : view === "vistas" ? "?vistas" : view === "compat" ? "?compat" : view === "esconde" ? "?esconde" : view === "videoclub" ? "?videoclub" : view === "historias" ? "?historias" : view === "rebobinar" ? "?rebobinar" : "") + (view === "ranking" ? "#ranking" : view === "reglas" ? "#reglas" : "");
 function navSync(view){
   try{
     const st = history.state, url = navUrl(view);
@@ -689,7 +689,7 @@ function salaPjNow(){
 /* Un fondo para cada juego (elegidos por Diego): Batalla rojo cine, Cartelera azul noche de neón, Creativo ocre del dado,
    Reto azul marquesina y Personajes «neón turquesa». Solo cambian los tonos oscuros (--sala…, en style.css con data-mode / data-pj);
    textos, naranja y carátulas son los de siempre. En la sala, el móvil de cada jugador lleva el fondo del juego que se está jugando. */
-const MODE_OF = {btsetup:"bt", duel:"bt", champ:"bt", nesetup:"ne", ne:"ne", crsetup:"cr", cr:"cr", reto:"rt", retop:"rt"};
+const MODE_OF = {btsetup:"bt", duel:"bt", champ:"bt", nesetup:"ne", ne:"ne", crsetup:"cr", cr:"cr", reto:"rt", retop:"rt", esconde:"rt", escondida:"rt"};
 const MODE_C = {bt:"#1c0809", ne:"#0d0b14", cr:"#17130a", rt:"#0a0f1c", pj:"#0a1416"};
 function salaMode(){
   const st = typeof SALA !== "undefined" && SALA.state;
@@ -730,7 +730,7 @@ const MAQUINAS = {
       pjduel:"Duelo de personajes", pjchamp:"Personaje campeón", pjrank:"Clasificación de personajes", mbcsetup:"Preparar Matar, besar o casar", mbc:"Matar, besar o casar",
       vistas:"¿Cuántas has visto?", compat:"¿Sois compatibles?", videoclub:"El videoclub: la clasificación en directo, recomendadas, descubrimientos y géneros",
       historias:"¿Te gustan las historias? Libros y audiolibros que recomienda Diego", rebobinar:"Rebobinar: tu año en movieRetos",
-      pjalbum:"Álbum de cromos de Personajes"}
+      pjalbum:"Álbum de cromos de Personajes", esconde:"Esconde una película: elegirla y mandar el enlace", escondida:"Una película que te han escondido"}
   },
   capa: {
     es: "Lo que está abierto encima de la pantalla (#layer, un solo hueco): una hoja o el cartel de la ronda. Lo que se abre sustituye a lo que hubiera.",
@@ -806,6 +806,12 @@ const MAQUINAS = {
     estados: {cargando:"Bajando el calendario de retos", "sin empezar":"Hoy aún no se ha abierto", jugando:"Poniendo letras e intentando el título (tres intentos)", terminado:"Acertado o perdido: falta el duelo del día", votado:"Hecho y votado el duelo del día"},
     va: {cargando:["sin empezar", "jugando", "terminado", "votado"], "sin empezar":["jugando", "cargando"], jugando:["terminado", "sin empezar"], terminado:["votado", "sin empezar", "jugando"], votado:["sin empezar", "jugando"]}
   },
+  esconde: {
+    es: "«Esconde una película» (S.es para esconderla; mr.escondidas para las que te llegan). La película y el mensaje viajan en el enlace, sin servidor.",
+    lee: () => { if(S.view === "esconde") return S.es && S.es.film ? "lista" : "eligiendo"; if(S.view !== "escondida") return "fuera"; const r = escCur(); return r && r.done ? "resuelta" : "jugando"; },
+    estados: {fuera:"En otra pantalla", eligiendo:"Buscando qué película esconder", lista:"Película elegida: mensaje, nombre y mandar el enlace", jugando:"Resolviendo la que te han escondido", resuelta:"Acertada o perdida: el mensaje a la vista"},
+    va: {fuera:["eligiendo", "lista", "jugando", "resuelta"], eligiendo:["lista", "fuera"], lista:["eligiendo", "jugando", "resuelta", "fuera"], jugando:["resuelta", "fuera"], resuelta:["eligiendo", "lista", "fuera"]}
+  },
   personajes: {
     es: "La batalla de personajes (S.pjg). Guardada en mr.pjcur.",
     lee: () => { const g = S.pjg; if(!g) return "ninguna"; if(g.champion || S.view === "pjchamp") return "campeón"; if(S.view !== "pjduel") return "pausa";
@@ -848,7 +854,7 @@ const MAQUINAS = {
 };
 /* MAQUINAS-FIN */
 /* Qué máquina describe la pantalla en la que estás (para <body data-fase>) */
-const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", retop:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala", vistas:"vistas", compat:"compat"};
+const FASE_DE = {duel:"batalla", champ:"batalla", cr:"creativo", ne:"cartelera", reto:"reto", retop:"reto", pjduel:"personajes", pjchamp:"personajes", mbc:"mbc", sala:"sala", join:"sala", vistas:"vistas", compat:"compat", esconde:"esconde", escondida:"esconde"};
 const EST = {now:{}, log:[], avisos:[]};
 function vigilarEstados(por){
   for(const k in MAQUINAS){
@@ -962,10 +968,14 @@ const MODE_HELP = {
     ["Tu carta y el dado", "En tu turno ves una película (que nadie más la vea) y el dado dice cómo representarla: teatro, dibujo, neón, vocales, preguntas o eres la estrella."],
     ["Que la adivinen", "Los demás tienen que acertarla antes de que se acabe el tiempo. Si no la conoces, «No la conozco» te da otra."],
     ["Puntos", "Suma un punto quien la adivina y, con tres jugadores o más, también quien la representa. Gana quien llega antes a los puntos acordados."]]],
+  es:["Película escondida", [
+    ["Alguien la ha elegido para ti", "Pide vocales o consonantes hasta que la reconozcas y escribe el título. Tienes tres intentos."],
+    ["Cuantas menos letras, mejor", "Empieza valiendo 100 puntos y baja con cada letra que pides."],
+    ["El mensaje", "Si te han escrito algo, lo lees al terminar. Después puedes esconder tú otra."]]],
   rt:["Reto del día", [
     ["Una película escondida", "La misma para todo el mundo, en el letrero. Cambia cada día a medianoche."],
-    ["¿Vocal o consonante?", "Tú eliges qué letra pides, y todas cuestan un punto. Cada palabra va en su tablilla. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título (da igual una tilde o una errata)."],
-    ["Puntos e intentos", "Ganas tantos puntos como letras quedaban por poner. Tienes tres intentos. Después, vota el duelo del día y mira qué ha votado la gente."]]]
+    ["¿Vocal o consonante?", "Tú eliges qué letra pides, y todas cuestan lo mismo. Cada palabra va en su tablilla. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título (da igual una tilde o una errata)."],
+    ["Puntos e intentos", "Empieza valiendo 100 puntos y baja con cada letra que pides. Tienes tres intentos. Después, vota el duelo del día y mira qué ha votado la gente."]]]
 };
 const helpBtn = k => `<button class="icon-btn" data-act="mode-help" data-v="${k}" aria-label="Cómo se juega"><b class="q">?</b></button>`;
 function openModeHelp(k){
@@ -1021,6 +1031,7 @@ VIEWS.home = {
     const mine = `<div class="mine-box"><h2 class="sec">Tu videoclub<span class="sec-new" aria-hidden="true">Nuevo</span></h2>
         <div class="mine">
           <button class="mrow v" data-act="go" data-to="vistas"><span class="mrow-ico">${I.eye}</span><span class="mrow-txt"><b>¿Cuántas has visto?</b><span>${vc.r ? `Llevas ${vc.v} ${vc.v === 1 ? "vista" : "vistas"} de ${vc.r}. Sigue tachando` : "Tacha las que conoces y presume de cifra"}</span></span>${I.chev}</button>
+          ${esFilaHTML()}
           <button class="mrow c" data-act="go" data-to="compat"><span class="mrow-ico">${I.heart}</span><span class="mrow-txt"><b>¿Sois compatibles?</b><span>${cpSub}</span></span>${I.chev}</button>
           ${rbTemporada() ? `<button class="mrow r" data-act="go" data-to="rebobinar"><span class="mrow-ico">${I.rew}</span><span class="mrow-txt"><b>Rebobinar ${rbAnio()}</b><span>Tu año en movieRetos, en una imagen para compartir</span></span>${I.chev}</button>` : ""}
           <button class="mrow n" data-act="noche"><span class="mrow-ico">${I.tv}</span><span class="mrow-txt"><b>¿Qué vemos esta noche?</b><span>${vc.p ? `Tienes ${vc.p} ${vc.p === 1 ? "pendiente" : "pendientes"}. Que quede una` : "Ocho que no has visto. Que quede una"}</span></span>${I.chev}</button>
@@ -1038,11 +1049,16 @@ VIEWS.home = {
     ].join("");
     /* Un solo orden en el HTML para móvil y ordenador. En el móvil .hero, .hero-main, .hero-side y .home-low son «display:contents»
        y todo cae en una columna como siempre; en el ordenador se colocan en rejilla y la estantería baja al pie (CSS «order»). */
+    /* En el móvil, a quien ya ha jugado algún Reto y tiene pendiente el de hoy le sale lo primero; si no, va detrás de Partida
+       rápida. Siempre antes que los libros. En el ordenador no cambia: el letrero va a la derecha (diciembre de 2026) */
+    const rHoy = lsGet("mr.reto", null), retoPrimero = Object.keys(retoHist()).length > 0 && !(rHoy && rHoy.day === madridNow().day && rHoy.done);
+    const retoLado = `<div class="hero-side">${retoCardHTML()}</div>`;
     return `<section class="home">
       <div class="logo"><img src="/logo/logo.svg" alt="movieRetos" width="1580" height="400" fetchpriority="high"></div>
       <div id="shelf-slot"></div>
       ${netDown() ? netNoteHTML() : ""}
       <div class="hero">
+        ${retoPrimero ? retoLado : ""}
         <div class="hero-main">
           <h1 class="hero-h">¿Cuál es la <em>mejor</em> película de la historia?</h1>
           <p class="tagline">${first ? "Dos películas, tú eliges una, hasta coronar a la mejor." : "Las mejores películas de todos los tiempos, para jugar en casa."}</p>
@@ -1054,9 +1070,9 @@ VIEWS.home = {
               ${kidsOk ? `<span class="seg-mini" role="group" aria-label="Mazo de la partida rápida"><button data-act="home-aud" data-v="normal" aria-pressed="${aud === "normal"}">Normal</button><button data-act="home-aud" data-v="fam" aria-pressed="${aud === "fam"}">Infantil</button></span>` : ""}
             </div>
           </div>
-          ${notaDepHTML()}
         </div>
-        <div class="hero-side">${retoCardHTML()}</div>
+        ${retoPrimero ? "" : retoLado}
+        ${notaDepHTML()}
       </div>
       <div class="modes-box"><h2 class="sec">Elige cómo jugar</h2>
         <div class="modes">
@@ -1476,6 +1492,8 @@ function shareData(k){
     if(c.paso === "resultado"){ const r = cpRes(c); return {text:`Compatibilidad de cine: ${r.pct} %. «${cpFrase(r.pct)}». Hemos coincidido en ${r.m} de ${r.n} duelos.`, url:cpLink(c)}; }
     return {text:"¿Somos compatibles en cine? Un test de 16 duelos de películas para dos, en movieRetos.", url:o + "?compat"};
   }
+  if(k === "esconde" && S.es && S.es.film) return {text:"Te he escondido una película en movieRetos. ¿Sabrás cuál es?" + (S.es.msg ? " Lleva un mensaje dentro." : ""), url:esLink()};
+  if(k === "escondida"){ const r = escCur(); if(r && r.done) return escResData(r); }
   if(k === "retar"){ const r = retoState(); if(r && r.done) return retarData(r); }
   if(k === "reto"){ const r = retoState(); if(r && r.done) return {text:retoShareText(r).split("\n").slice(0, -1).join("\n"), url:o + "?reto"}; }
   return {text:"movieRetos: el juego de películas para jugar en casa, con el móvil de cada uno. Batallas, mímica, adivinar títulos… Gratis y sin registro.", url:o};
@@ -2514,6 +2532,7 @@ function retoState(){
 /* El reto que se está jugando. Si ha pasado la medianoche con el letrero en pantalla, lo que se toca era del reto de ayer:
    se enseña el de hoy sin gastar intentos ni letras (antes un título escrito a las 23:59 se comprobaba con la película nueva) */
 function rtCur(){
+  if(S.view === "escondida") return escCur();
   if(S.view === "retop"){ const p = retoPro(); if(!p && !RETO.loading){ closeSheet(); toast("La prórroga era hasta medianoche"); go("reto"); } return p; }
   const r = retoState(); if(!r) return null;
   if(S.view === "reto" && S.rtDay && r.day !== S.rtDay){ S.rtDay = r.day; closeSheet(); toast("Ha empezado el reto de hoy: es otra película"); render(); return null; }
@@ -2549,7 +2568,7 @@ function retoPro(){
   lsSet("mr.retop", p); cuenta("reto.prorroga");
   return p;
 }
-const rtGuarda = r => lsSet(r.pro ? "mr.retop" : "mr.reto", r);
+const rtGuarda = r => r.esc ? escGuarda(r) : lsSet(r.pro ? "mr.retop" : "mr.reto", r);
 const diasTxt = n => n + (n === 1 ? " día" : " días");
 function retoProHTML(){
   const n = retoProrroga(); if(!n) return "";
@@ -2572,6 +2591,11 @@ function retoLeftMins(ahora){
   return Math.max(1, Math.ceil((t - now) / 60000));
 }
 function retoNextIn(){ const mins = retoLeftMins(); const h = Math.floor(mins/60), m = mins % 60; return h ? `${h} h ${m} min` : `${m} min`; }
+/* La puntuación del Reto va de 0 a 100: la parte del título que quedaba sin poner. Antes era el número de letras, y un título
+   de 4 daba como mucho 4 puntos y uno de 34, 34 (diciembre de 2026). Al servidor y a mr.retohist siguen yendo las letras (r.pts):
+   como en un mismo día la película es la misma, el orden entre jugadores no cambia. */
+const rtNota = (shown, total) => Math.max(0, Math.round(100 * (total - shown) / total));
+const rtMiNota = r => r.won ? rtNota(r.shown, rtTotal(BY_ID[r.film])) : 0;
 const ptsWord = n => n + " " + (n === 1 ? "punto" : "puntos");
 
 /* Comprobar el título que escribe la persona: sin tildes, mayúsculas, artículos ni signos, y con margen para erratas */
@@ -2724,7 +2748,7 @@ function boardFit(t){
 }
 /* Cada palabra va en su propia tablilla, con un hueco para cada letra, y debajo del letrero cuántas letras tiene cada una,
    como en las definiciones de los crucigramas: «2 palabras (4, 7)» */
-function retoBoard(f, ord, anim, num){
+function retoBoard(f, ord, anim, rotulo){
   const lit = new Set(ord), largos = [];
   let k = 0;
   const html = f.t.toUpperCase().split(/\s+/).filter(Boolean).map(w => {
@@ -2739,7 +2763,7 @@ function retoBoard(f, ord, anim, num){
   }).join(" ");
   const p = largos.length;
   return `<div class="marq">
-    <div class="marq-sign" aria-hidden="true">Reto nº ${num}</div>
+    <div class="marq-sign" aria-hidden="true">${rotulo}</div>
     <div class="marq-frame"><div class="marq-panel"><div class="marq-in" style="font-size:${boardFit(f.t)}cqw">${html}</div></div></div>
     <p class="marq-count">${p === 1 ? `<b>1</b> palabra de <b>${k}</b> letras` : `<b>${p}</b> palabras <b>(${largos.join(", ")})</b>`} · puestas <b>${ord.length}</b></p>
   </div>`;
@@ -2793,10 +2817,16 @@ function retoPctText(r, v){
   return `Mejor que el ${Math.round(100 * below / v.n)} % de las ${v.n} personas que han jugado hoy.`;
 }
 function retoFinish(won){
-  const r = S.view === "retop" ? retoPro() : retoState(); if(!r || r.done) return;
+  const r = S.view === "escondida" ? escCur() : S.view === "retop" ? retoPro() : retoState(); if(!r || r.done) return;
   const total = rtTotal(BY_ID[r.film]);
   r.ord = rtOrd(r); r.shown = r.pos; r.done = true; r.won = won; r.pts = won ? total - r.pos : 0; r.pos = total;
   rtGuarda(r);
+  if(r.esc){   // una película escondida no toca la racha ni manda nada al servidor
+    cuenta("esconde.fin"); closeSheet();
+    if(won){ sfx("win"); vibrate(60); } else sfx("wrong");
+    render(); if(won) confetti();
+    return;
+  }
   const h = retoHist(); h[r.day] = {n:r.num, p:r.pts, w:won ? 1 : 0, l:r.lives, ...(r.pro ? {x:1} : {})};
   const keys = Object.keys(h).sort(); while(keys.length > 400) delete h[keys.shift()];   // un año entero, para Rebobinar
   lsSet("mr.retohist", h);
@@ -2814,7 +2844,7 @@ function retoShareText(r){
   const L = rtLetras(f), ord = Array.isArray(r.ord) && r.ord.length === shown ? r.ord : null, voc = ord ? ord.filter(k => esVocal(L[k])).length : 0;
   const jugada = Array.from({length:lit}, (_, i) => !ord || esVocal(L[ord[Math.floor(i * shown / lit)]]) ? "🟨" : "🟦").join("");
   const lines = [`movieRetos · Reto del día nº ${r.num}`,
-    r.won ? `💡 ${ptsWord(r.pts)}: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el letrero me ha ganado",
+    r.won ? `💡 ${rtMiNota(r)} de 100: la adiviné con ${shown} de ${total} letras` : "💡 Hoy el letrero me ha ganado",
     jugada + "⬛".repeat(n - lit) + "  " + "❤️".repeat(r.lives) + "🖤".repeat(3 - r.lives)];
   if(r.won && ord && shown) lines.push(`🟨 ${voc} ${voc === 1 ? "vocal" : "vocales"} · 🟦 ${shown - voc} ${shown - voc === 1 ? "consonante" : "consonantes"}`);
   const st = retoStreak(); if(st > 1) lines.push(`🔥 ${st} días seguidos`);
@@ -2845,7 +2875,7 @@ function retadoAbre(code, name){
   return "ok";
 }
 const retadoN = x => x.n || "Tu rival";
-const retadoPts = (x, total) => x.w ? Math.max(0, total - x.s) : 0;
+const retadoPts = (x, total) => x.w ? rtNota(x.s, total) : 0;
 // Gana quien hace más puntos; a igualdad de puntos, quien ha fallado menos
 const retadoVale = (x, total) => { const p = retadoPts(x, total); return p ? p * 10 + x.v : 0; };
 const retoYo = r => ({yo:1, n:"Tú", s:r.shown, v:r.lives, w:r.won ? 1 : 0});
@@ -2871,7 +2901,7 @@ function retadoResHTML(r){
 const retarTxt = () => { const l = retados(); return l.length === 1 && l[0].n ? `Mandarle mi marca a ${l[0].n}` : l.length ? "Mandarles mi marca" : "Retar a un amigo"; };
 function retarData(r){
   const total = rtTotal(BY_ID[r.film]), n = cpNombre(savedName());
-  return {text:r.won ? `Reto del día nº ${r.num} de movieRetos: la he adivinado con ${r.shown} de ${total} letras y he hecho ${ptsWord(r.pts)}. ¿Me ganas?` : `El reto del día nº ${r.num} de movieRetos me ha ganado. ¿Puedes tú?`,
+  return {text:r.won ? `Reto del día nº ${r.num} de movieRetos: la he adivinado con ${r.shown} de ${total} letras y he hecho ${rtMiNota(r)} puntos de 100. ¿Me ganas?` : `El reto del día nº ${r.num} de movieRetos me ha ganado. ¿Puedes tú?`,
     url:`${location.origin}/?r=${[r.num, r.shown, r.lives, r.won ? 1 : 0, rtCodigo(r.day)].join(".")}${n ? "&a=" + encodeURIComponent(n) : ""}`};
 }
 function retoCardHTML(){
@@ -2889,7 +2919,6 @@ function retoCardHTML(){
     : st >= 2 && retoLeftMins() <= 360 ? `Te quedan ${retoNextIn()} para no perder tu racha.`
     : st >= 2 ? `Llevas ${st} días seguidos. Juégalo hoy para no perder la racha.`
     : st === 1 ? "Ayer lo jugaste. Juégalo hoy y empieza una racha."
-    : ppl === 0 ? "Estrénalo tú: hoy aún no lo ha jugado nadie."
     : ppl >= LIVE_MIN.reto ? `Hoy ya lo han jugado ${ppl} personas. ¿Y tú?`
     : "Adivina la película del letrero y vota el duelo del día.";
   /* La racha va en una llama: encendida si ya has jugado hoy, apagada si todavía la puedes perder */
@@ -2897,8 +2926,8 @@ function retoCardHTML(){
   /* En el ordenador la carta es un letrero con bombillas (se apagan cuando ya lo has hecho) y lleva el botón «Jugar el reto»; en el móvil, la fila de siempre */
   const go = done ? (r.vote == null ? "Votar el duelo" : "Ver el resultado") : (r && r.day === now.day && r.pos ? "Seguir el reto" : "Jugar el reto");
   return `<button class="reto-card${done ? " done" : ""}${rec ? " tarde" : ""}" data-act="go" data-to="reto"><span class="reto-in">${rec ? `<span class="recargo" aria-hidden="true">Recargo</span>` : ""}
-    <span class="reto-ico" aria-hidden="true">${done ? (r.won ? r.pts : "×") : TUBE.q}</span>
-    <span class="reto-txt"><small>● Hoy · nº ${num}${fire}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(r.pts) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
+    <span class="reto-ico" aria-hidden="true">${done ? (r.won ? rtMiNota(r) : "×") : TUBE.q}</span>
+    <span class="reto-txt"><small>● Hoy · nº ${num}${fire}</small><b>${done ? (r.won ? "Hecho: " + ptsWord(rtMiNota(r)) : "Hecho por hoy") : "Reto del día"}</b><span>${esc(sub)}</span></span>
     <span class="chev">${I.chev}</span><span class="reto-go" aria-hidden="true">${go}${I.chev}</span>
   </span></button>`;
 }
@@ -2921,7 +2950,7 @@ function retoDoneHTML(r){
   return `<section class="reto">
     <div class="reto-res">
       <p class="neon-hint">Reto nº ${r.num} · ${r.won ? "acertado" : "fin"}</p>
-      <h2 class="cr-big">${r.won ? ptsWord(r.pts) : "Esta vez no"}</h2>
+      <h2 class="cr-big">${r.won ? ptsWord(rtMiNota(r)) : "Esta vez no"}</h2>
       <div class="reto-meter" aria-hidden="true">${retoMeter(r.shown, total)}</div>
       <p class="cr-lead">${esc(lead)}</p>
       <p class="reto-pct">${esc(retoPctText(r, v))}</p>
@@ -2946,6 +2975,7 @@ function retoDoneHTML(r){
       <div class="vote-list">${opt(0)}<span class="vote-vs">VS</span>${opt(1)}</div>
     </div>
     <p class="hint" style="text-align:center">Nuevo reto en ${retoNextIn()}, a medianoche.</p>
+    <button class="btn secondary" data-act="es-nueva">Esconderle una película a alguien</button>
     <div class="reto-ics"><a class="btn secondary" href="/reto.ics" data-uso="reto.recordar">${I.bell}Recuérdamelo cada día</a>
       <p class="hint">Pone en tu calendario un aviso diario a las 21:00. No guarda ningún dato ni pide permisos; se quita borrando el evento.</p></div>
     <div class="btn-row"><button class="btn secondary" data-act="home">Inicio</button><button class="btn primary" data-act="bt-quick">Jugar una batalla</button></div>
@@ -2954,26 +2984,27 @@ function retoDoneHTML(r){
 const rtPide = (v, txt, n) => `<button class="btn secondary pide-${v}" data-act="rt-letter" data-v="${v}"${n ? "" : " disabled"}><span>${txt}</span><small>${n ? (n === 1 ? "queda 1" : "quedan " + n) : "no quedan"}</small></button>`;
 // El letrero con sus botones: el del reto de hoy y el de la prórroga
 function retoPlayHTML(r){
-  const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, q = rtQuedan(r), rival = r.pro ? null : retadoMejor(total);
+  const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, vale = rtNota(r.pos, total), q = rtQuedan(r), rival = r.pro || r.esc ? null : retadoMejor(total);
   const hint = r.tries.length
     ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
     : r.pos === 0 && rival
       ? retadoHTML(total)
-      : r.pos === 0 && !r.pro && retoProrroga()
+      : r.pos === 0 && !r.pro && !r.esc && retoProrroga()
       ? retoProHTML()
       : r.pos === 0
-      ? `<p class="reto-help">${r.pro ? "Es el reto de ayer. Juégalo y tu racha sigue viva, aciertes o no." : "La misma película para todo el mundo. Pide vocales o consonantes hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos."}</p>`
-      : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"}${rival ? ` · ${esc(retadoN(rival))} hizo ${retadoPts(rival, total)}` : " si aciertas ahora"}</p>`;
+      ? `<p class="reto-help">${r.esc ? `${r.n ? `<b>${esc(r.n)}</b> te ha escondido una película.` : "Te han escondido una película."} ${r.m ? "Resuélvela y verás el mensaje que lleva dentro. " : ""}Pide las letras que necesites. Tienes tres intentos.` : r.pro ? "Es el reto de ayer. Juégalo y tu racha sigue viva, aciertes o no." : "La misma película para todo el mundo. Pide vocales o consonantes hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos."}</p>`
+      : `<p class="neon-hint">Vale ${vale} de 100${rival ? ` · ${esc(retadoN(rival))} hizo ${retadoPts(rival, total)}` : " si aciertas ahora"}</p>`;
   return `<section class="cr reto-play">
     <div class="reto-bar">
       <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
       <span class="lives" role="img" aria-label="Te quedan ${r.lives} intentos">${[0,1,2].map(i => `<i class="${i < r.lives ? "on" : ""}">♥</i>`).join("")}</span>
-      <span class="score on">Vale <b>${left}</b></span>
+      <span class="score on">Vale <b>${vale}</b></span>
     </div>
-    ${retoBoard(f, rtOrd(r), S.rtAnim, r.num)}
+    ${retoBoard(f, rtOrd(r), S.rtAnim, r.esc ? "¿Cuál es?" : "Reto nº " + r.num)}
     ${hint}
-    ${left <= 1 ? `<button class="btn secondary" data-act="rt-letter">Me rindo</button>` : `<div class="btn-row rt-pide">${rtPide("v", "Vocal", q.v)}${rtPide("c", q.num ? "Consonante o nº" : "Consonante", q.c)}</div>`}
+    ${left <= 1 ? "" : `<div class="btn-row rt-pide">${rtPide("v", "Vocal", q.v)}${rtPide("c", q.num ? "Consonante o nº" : "Consonante", q.c)}</div>`}
     <button class="btn neonb" data-act="rt-guess">¡La sé!</button>
+    <button class="link rt-rinde" data-act="rt-rinde">Me rindo</button>
   </section>`;
 }
 VIEWS.reto = {
@@ -3009,7 +3040,7 @@ VIEWS.retop = {
     const f = BY_ID[r.film], hoy = !!retoHist()[madridNow().day];
     return `<section class="reto">
       <div class="reto-res">
-        <p class="neon-hint">Cinta devuelta · ${r.won ? ptsWord(r.pts) : "sin puntos"}</p>
+        <p class="neon-hint">Cinta devuelta · ${r.won ? ptsWord(rtMiNota(r)) : "sin puntos"}</p>
         <h2 class="cr-big">Racha salvada</h2>
         <p class="cr-lead">Llevas ${diasTxt(retoStreak())} seguidos. ${hoy ? "Mañana, más." : "Ahora, el reto de hoy."}</p>
       </div>
@@ -3026,6 +3057,126 @@ VIEWS.retop = {
     const r = lsGet("mr.retop", null);
     if(r && r.done){ retoFlush(); caja3dMount($(".reto-film .c3d"), "p" + r.day); }
   }
+};
+
+/* ---------- Esconde una película (diciembre de 2026; idea aceptada por Diego el 29) ----------
+   Eliges una película, escribes un mensaje si quieres y mandas un enlace: quien lo abre la resuelve en el letrero del Reto y,
+   al terminar, lee el mensaje. Sin servidor, como «¿Sois compatibles?»: todo viaja en /?e=<código>. El código va revuelto para
+   que ni el título ni el mensaje se lean en el enlace; no es un cifrado (quien se empeñe lo saca), y así se cuenta en /legal.
+   Código (en base64 de direcciones): 3 letras al azar + revuelto(control + película en 4 letras + nombre + «\n» + mensaje).
+   Lo que llega se guarda en mr.escondidas (las 10 últimas), para seguir una a medias o volver a leer el mensaje.
+   No toca la racha, ni el ranking, ni manda resultados. */
+const ES_MSG = 140, ES_MAX = 10;
+// Texto que escribe otra persona y se ve en la web: sin controles, sin < > y sin direcciones web
+const esTexto = s => [...String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, " ").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/ {2,}/g, " ").trim()].slice(0, ES_MSG).join("");
+function esMezcla(sal, bytes){
+  let h = hashN("escondida|" + sal) >>> 0;
+  return bytes.map(b => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x9E3779B9 >>> 0; return b ^ ((h >>> 13) & 255); });
+}
+function esCodigo(o){
+  const datos = cpEnc(o.film) + cpNombre(o.n) + "\n" + esTexto(o.msg), b = [...new TextEncoder().encode(datos)];
+  const bin = esMezcla(o.sal, [hashN(datos) & 255, ...b]);
+  return o.sal + btoa(String.fromCharCode(...bin)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function esLee(code){
+  const c = String(code || "");
+  if(!/^[a-z0-9]{3}[A-Za-z0-9_-]{8,900}$/.test(c)) return null;
+  try{
+    const bin = atob(c.slice(3).replace(/-/g, "+").replace(/_/g, "/")), b = esMezcla(c.slice(0, 3), [...bin].map(x => x.charCodeAt(0)));
+    const datos = new TextDecoder("utf-8", {fatal:true}).decode(new Uint8Array(b.slice(1)));
+    if((hashN(datos) & 255) !== b[0] || !/^[a-z]{2}[0-9a-z]{2}/.test(datos)) return null;
+    const film = cpDec(datos.slice(0, 4)), corte = datos.indexOf("\n");
+    return film && corte >= 4 ? {film, n:cpNombre(datos.slice(4, corte)), m:esTexto(datos.slice(corte + 1))} : null;
+  }catch(e){ return null; }
+}
+const esLink = () => location.origin + "/?e=" + esCodigo(S.es);
+const esNueva = () => ({film:null, msg:"", n:savedName(), sal:Array.from(crypto.getRandomValues(new Uint8Array(3)), x => (x % 36).toString(36)).join("")});
+const esLista = () => { const l = lsGet("mr.escondidas", []); return Array.isArray(l) ? l.filter(r => r && r.esc && typeof r.id === "string" && BY_ID[r.film] && Array.isArray(r.tries)) : []; };
+const escCur = () => { const l = esLista(); return l.find(r => r.id === S.escId) || l[l.length - 1] || null; };
+function escGuarda(r){ const l = esLista(), i = l.findIndex(x => x.id === r.id); if(i < 0) l.push(r); else l[i] = r; lsSet("mr.escondidas", l.slice(-ES_MAX)); }
+// Un enlace que llega. Si ya lo habías abierto, sigue por donde iba
+function escAbre(code, prueba){
+  const d = esLee(code); if(!d) return false;
+  const id = hashN(String(code)).toString(36);
+  S.escId = id;
+  if(!esLista().some(r => r.id === id)){
+    escGuarda({esc:1, id, day:"e" + id, film:d.film, n:d.n, m:d.m, pos:0, ord:[], lives:3, tries:[], done:false, won:false, pts:0, shown:0});
+    if(!prueba) cuenta("esconde.abre");   // «Ver cómo le llega» no cuenta
+  }
+  return true;
+}
+function esFilaHTML(){
+  const r = esLista().filter(x => !x.done).pop();
+  return `<button class="mrow e" data-act="${r ? "es-sigue" : "es-nueva"}"><span class="mrow-ico">${I.lupa}</span><span class="mrow-txt"><b>${r ? "Tienes una escondida" : "Esconde una película"}</b><span>${r ? `${r.n ? esc(r.n) + " espera" : "Esperan"} a que la encuentres` : "Que alguien la adivine y lea tu mensaje"}</span></span>${I.chev}</button>`;
+}
+function esPinta(q){
+  const box = $("#es-res"); if(!box) return;
+  const n = bNorm(q), l = n ? buscar(q).pelis.slice(0, 6) : [];
+  box.innerHTML = l.map(f => `<button class="busca-fila" data-act="es-elige" data-id="${f.id}"><span class="busca-cov">${sleeveSVG(f)}</span><span class="busca-t"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span></span>${I.chev}</button>`).join("")
+    || (n.length >= 3 ? `<p class="hint">Esa no la tenemos en el juego. Prueba con otra.</p>` : "");
+}
+VIEWS.esconde = {
+  top: () => topBack("Esconde una película", "Para alguien que tú conoces"),
+  body(){
+    const e = S.es || (S.es = esNueva()), f = e.film && BY_ID[e.film];
+    if(!f) return `<section class="es">
+      <p class="cr-lead">Elige una película. Le llegará un enlace con el letrero vacío y tendrá que adivinar cuál es.</p>
+      <label class="field-label" for="es-q">¿Cuál escondes?</label>
+      <input class="busca-in" id="es-q" type="search" placeholder="Título, director o año" autocomplete="off" enterkeyhint="search">
+      <div id="es-res" class="busca-res" aria-live="polite"></div>
+      <button class="btn secondary" data-act="es-azar">Elige tú una por mí</button>
+    </section>`;
+    return `<section class="es">
+      <div class="busca-fila es-peli"><span class="busca-cov">${sleeveSVG(f)}</span><span class="busca-t"><b>${esc(f.t)}</b><span>${f.y} · ${esc(f.d)}</span></span><button class="link" data-act="es-cambia">Cambiar</button></div>
+      <div><label class="field-label" for="es-msg">Un mensaje para cuando termine</label>
+        <textarea id="es-msg" class="es-msg" maxlength="${ES_MSG}" rows="3" placeholder="Esta la vimos juntos, ¿te acuerdas?">${esc(e.msg)}</textarea></div>
+      <div><label class="field-label" for="es-n">Tu nombre</label>
+        <input id="es-n" class="big-input name" maxlength="18" value="${esc(e.n)}" placeholder="Opcional" autocomplete="off" enterkeyhint="done"></div>
+      <button class="btn gold" data-act="es-manda">Mandar el enlace</button>
+      <div id="es-share">${shareBarHTML("esconde", "O directamente por aquí")}</div>
+      <button class="link" data-act="es-prueba">Ver cómo le llega</button>
+    </section>`;
+  }
+};
+function escResData(r){
+  const total = rtTotal(BY_ID[r.film]);
+  return {text:r.won ? `He encontrado tu película escondida con ${r.shown} de ${total} letras: ${rtMiNota(r)} puntos de 100. Ahora te escondo yo una.` : "Tu película escondida me ha ganado. Ahora te escondo yo una.", url:location.origin + "/?esconde"};
+}
+VIEWS.escondida = {
+  get fixed(){ const r = escCur(); return !!r && !r.done; },
+  top(){ const r = escCur(); return topBack("Película escondida", r && r.n ? "De " + r.n : "Alguien la ha elegido para ti") + helpBtn("es"); },
+  body(){
+    const r = escCur();
+    if(!r) return `<section class="cr"><div class="cr-center"><p class="cr-lead">No tienes ninguna película escondida.</p><button class="btn primary" data-act="es-nueva">Esconder una</button></div></section>`;
+    if(!r.done) return retoPlayHTML(r);
+    const f = BY_ID[r.film], total = rtTotal(f);
+    return `<section class="reto">
+      <div class="reto-res">
+        <p class="neon-hint">Película escondida</p>
+        <h2 class="cr-big">${r.won ? "¡Encontrada!" : "Esta vez no"}</h2>
+        <p class="cr-lead">${r.won ? `Con ${r.shown} de ${total} letras: ${rtMiNota(r)} puntos de 100.` : r.lives <= 0 ? "Se acabaron los intentos. Era esta:" : "Te has rendido. Era esta:"}</p>
+      </div>
+      ${r.m ? `<figure class="es-nota"><blockquote>${esc(r.m)}</blockquote>${r.n ? `<figcaption>${esc(r.n)}</figcaption>` : ""}</figure>` : ""}
+      <div class="reto-film c3">
+        ${caja3dHTML(f, ["Escondida", r.won ? "Encontrada" : "Era esta"], "reto-cover")}
+        <div><h3 class="reto-name">${esc(f.t)}</h3><p class="hint">${f.y} · ${esc(f.d)}</p></div>
+      </div>
+      <button class="btn gold" data-act="es-nueva">${r.n ? `Esconderle una a ${esc(r.n)}` : "Esconder yo una"}</button>
+      <button class="btn secondary" data-act="es-cuenta">Contarle cómo me ha ido</button>
+      <button class="btn secondary" data-act="go" data-to="reto">Jugar el reto de hoy</button>
+    </section>`;
+  },
+  mount(){ S.rtAnim = -1; const r = escCur(); if(r && r.done) caja3dMount($(".reto-film .c3d"), "e" + r.id); }
+};
+const ESA = {
+  "es-nueva"(){ S.es = esNueva(); go("esconde"); },
+  "es-sigue"(){ const r = esLista().filter(x => !x.done).pop(); if(!r) return render(); S.escId = r.id; go("escondida"); },
+  "es-elige"(el){ if(!BY_ID[el.dataset.id] || !S.es) return; S.es.film = el.dataset.id; sfx("pick"); render(); },
+  "es-azar"(){ S.es.film = shuffle(deckIds("all").filter(isCore))[0]; sfx("pick"); render(); },
+  "es-cambia"(){ S.es.film = null; render(); const i = $("#es-q"); if(i) i.focus(); },
+  "es-manda"(){ if(!S.es || !S.es.film) return; const d = shareData("esconde"); cuenta("esconde.manda"); shareOut(d.text, d.url); },
+  "es-prueba"(){ if(S.es && S.es.film && escAbre(esCodigo(S.es), true)) go("escondida"); },
+  "es-cuenta"(){ const r = escCur(); if(!r || !r.done) return; const d = escResData(r); shareOut(d.text, d.url); }
 };
 
 /* ---------- Reglas ---------- */
@@ -3056,8 +3207,9 @@ VIEWS.reglas = {
       <ol>
         <li>Cada día hay una película escondida en un letrero de cine: ves cuántas palabras tiene y cuántas letras hay en cada una, como en el ahorcado. Es la misma para todo el mundo y cambia a medianoche.</li>
         <li>Pide letras de una en una: tú eliges si vocal o consonante, y todas cuestan lo mismo. El sitio donde caen es igual para todo el mundo. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
-        <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
+        <li>Empieza valiendo 100 puntos y baja con cada letra que pides, tenga el título las que tenga. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
+        <li><strong>Esconde una película:</strong> elige una para alguien y mándale el enlace. La resuelve en el letrero y, al terminar, lee tu mensaje.</li>
         <li><strong>Retar a un amigo:</strong> al terminar, manda tu marca. Quien la reciba juega el mismo reto y ve quién ha ganado: más puntos o, si empatáis, menos fallos.</li>
         <li><strong>Prórroga:</strong> si un día se te pasa y llevabas dos o más seguidos, al día siguiente puedes jugar el reto de ayer y salvar la racha. Una vez por semana.</li>
       </ol>
@@ -5720,7 +5872,7 @@ function rbDatos(){
   let racha = 0, run = 0, prev = null;
   for(const d of dias){ run = prev && addDays(prev, 1) === d ? run + 1 : 1; racha = Math.max(racha, run); prev = d; }
   return {y, batallas:docs.length, duels, done, fav:top(win), cam:top(champ), bin:top(lose), perfil:rbPerfil(win),
-    retos:dias.length, aciertos:dias.filter(k => h[k] && h[k].w).length, puntos:dias.reduce((t, k) => t + ((h[k] && +h[k].p) || 0), 0), racha,
+    retos:dias.length, aciertos:dias.filter(k => h[k] && h[k].w).length, racha,
     vc:viCuenta(), album:albumCuenta()};
 }
 const vez = n => n === 1 ? "1 vez" : n + " veces";
@@ -5741,7 +5893,7 @@ VIEWS.rebobinar = {
       c && (!f || c.id !== f.id) ? carta("▶ Tu campeona", "", cine(c, `Ganó ${d.cam.n} de tus batallas`)) : c ? carta("▶ Y además, tu campeona", "", `<p>Tu película del año también es la que más batallas te ha ganado: <b>${d.cam.n}</b>.</p>`) : "",
       b ? carta("▶ La que más has mandado a la basura", "", cine(b, `La eliminaste ${vez(d.bin.n)}`)) : "",
       d.perfil ? carta("▶ Tu perfil de videoclub", "perfil", `<b class="rb-t">${esc(d.perfil.t)}</b><p>${esc(d.perfil.d)}</p>${d.perfil.g ? `<p class="rb-g">Tu género: <b>${esc(d.perfil.g)}</b></p>` : ""}`) : "",
-      d.retos ? carta("▶ Reto del día", "", `<b class="rb-n">${d.retos}</b><p>${d.retos === 1 ? "día jugado" : "días jugados"}, ${d.aciertos} ${d.aciertos === 1 ? "acertado" : "acertados"} y ${d.puntos} ${d.puntos === 1 ? "punto" : "puntos"}. Tu mejor racha: <b>${d.racha} ${d.racha === 1 ? "día" : "días"}</b>.</p>`) : "",
+      d.retos ? carta("▶ Reto del día", "", `<b class="rb-n">${d.retos}</b><p>${d.retos === 1 ? "día jugado" : "días jugados"}, ${d.aciertos} ${d.aciertos === 1 ? "acertado" : "acertados"}. Tu mejor racha: <b>${d.racha} ${d.racha === 1 ? "día" : "días"}</b>.</p>`) : "",
       d.vc.r ? carta("▶ Tu videoclub", "", `<b class="rb-n">${d.vc.v}</b><p>películas vistas de las ${d.vc.r} que has repasado${viNivel(d.vc.v, d.vc.r) ? `. En el carné: <b>${esc(viNivel(d.vc.v, d.vc.r))}</b>` : ""}.</p>`) : "",
       d.album ? carta("▶ Tu álbum de cromos", "", `<b class="rb-n">${d.album}</b><p>${d.album === 1 ? "cromo pegado" : "cromos pegados"} con los campeones y finalistas de tus batallas de personajes.</p>`) : "",
     ].filter(Boolean);
@@ -6064,21 +6216,23 @@ const A = {
   "ne-end"(){ clearInterval(neTimer); closeSheet(); S.ne.phase = "end"; keepAwake(false); render(); },
   "rt-letter"(el){
     const r = rtCur(); if(!r || r.done) return;
-    if(rtTotal(BY_ID[r.film]) - r.pos <= 1){
-      openSheet(`<h2>¿Te rindes?</h2><p class="lead">Se enciende la última letra y el reto se queda sin puntos.</p>
-        <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="rt-giveup">Me rindo</button></div>`);
-      return;
-    }
+    if(rtTotal(BY_ID[r.film]) - r.pos <= 1) return;   // la última letra no se pide: o se acierta o se rinde uno
     const k = rtNext(r, el.dataset.v === "v"); if(k < 0) return;
     r.ord = [...rtOrd(r), k]; r.pos = r.ord.length; rtGuarda(r); S.rtAnim = k; sfx("letter"); vibrate(8); render(true);
   },
   "rt-pro"(){ if(retoProrroga()) go("retop"); else render(); },
+  /* Rendirse se puede en cualquier momento (antes había que pedir todas las letras hasta la última: diciembre de 2026) */
+  "rt-rinde"(){
+    const r = rtCur(); if(!r || r.done) return;
+    openSheet(`<h2>¿Te rindes?</h2><p class="lead">Verás qué película era y te quedas sin puntos.${r.esc ? "" : " Tu racha no se pierde: cuenta haberlo jugado."}</p>
+      <div class="btn-row"><button class="btn secondary" data-act="close-layer">Seguir</button><button class="btn neonb" data-act="rt-giveup">Me rindo</button></div>`);
+  },
   "rt-giveup"(){ if(!rtCur()) return; retoFinish(false); },
   "rt-guess"(){
     const r = rtCur(); if(!r || r.done) return;
     const left = rtTotal(BY_ID[r.film]) - r.pos;
     openSheet(`<h2>¿Qué película es?</h2>
-      <p class="lead">Si aciertas, te llevas <b>${ptsWord(left)}</b>. Si fallas, gastas un intento${r.lives > 1 ? ` (te quedan ${r.lives})` : ": es el último"}.</p>
+      <p class="lead">Si aciertas, te llevas <b>${ptsWord(rtNota(r.pos, r.pos + left))}</b>. Si fallas, gastas un intento${r.lives > 1 ? ` (te quedan ${r.lives})` : ": es el último"}.</p>
       <input id="rt-in" class="big-input name" maxlength="80" placeholder="Escribe el título" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Título de la película">
       <p class="join-error" id="rt-err" role="alert" hidden></p>
       <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="close-layer">Volver</button><button class="btn neonb" data-act="rt-check">Comprobar</button></div>`);
@@ -6119,7 +6273,7 @@ const A = {
     catch(e){ openSheet(`<h2>Tu resultado</h2><p class="lead">Cópialo y pégalo donde quieras.</p><pre class="share-pre">${esc(shareText)}</pre><button class="btn secondary" data-act="close-layer">Cerrar</button>`); }
   }
 };
-Object.assign(A, PJA, VCA, CLUBA);
+Object.assign(A, PJA, VCA, CLUBA, ESA);
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if(!el) return;
   if(el.disabled) return;
@@ -6143,6 +6297,11 @@ document.addEventListener("input", e => {
     const box = $("#cp-share"); if(box) box.innerHTML = shareBarHTML("compat", "O directamente por aquí");
   }
   if(t.id === "rt-name"){ lsSet("mr.name", cpNombre(t.value)); const box = $("#rt-retar"); if(box) box.innerHTML = shareBarHTML("retar", "O directamente por aquí"); }
+  if(t.id === "es-q") esPinta(t.value);
+  if((t.id === "es-msg" || t.id === "es-n") && S.es){
+    if(t.id === "es-msg") S.es.msg = esTexto(t.value); else { S.es.n = cpNombre(t.value); lsSet("mr.name", S.es.n); }
+    const box = $("#es-share"); if(box) box.innerHTML = shareBarHTML("esconde", "O directamente por aquí");
+  }
   if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); clearTimeout(crNameT); crNameT = setTimeout(() => crSendSetup(S.neSetup), 400); }
 });
@@ -6182,6 +6341,8 @@ function start(){
   }
   else if(qs.has("personajes")){ S.view = "pj"; history.replaceState(null, "", "/"); }
   else if(qs.has("c")){ if(cpAbre(qs.get("c"), qs.get("a"), qs.get("b"))) S.view = "compat"; history.replaceState(null, "", "/"); }   // un test de compatibilidad que te han mandado
+  else if(qs.has("e")){ if(escAbre(qs.get("e"))) S.view = "escondida"; else S.avisoEsc = 1; history.replaceState(null, "", "/"); }   // una película que te han escondido
+  else if(qs.has("esconde")){ S.view = "esconde"; history.replaceState(null, "", "/"); }
   else if(qs.has("compat")){ S.view = "compat"; history.replaceState(null, "", "/"); }
   else if(qs.has("vistas")){ S.view = "vistas"; history.replaceState(null, "", "/"); }
   else if(qs.has("videoclub")){ S.view = "videoclub"; cuenta("videoclub"); history.replaceState(null, "", "/"); }
@@ -6193,6 +6354,7 @@ function start(){
   // Si se entra directo a una pantalla, la portada queda debajo para que «atrás» lleve al inicio
   if(S.view !== "home"){ try{ history.replaceState(null, "", "/"); history.pushState({mr:1, v:S.view}, "", navUrl(S.view)); }catch(e){} }
   render();
+  if(S.avisoEsc){ S.avisoEsc = 0; toast("Ese enlace ha llegado incompleto. Pide que te lo manden otra vez"); }
   if(S.avisoReto){ S.avisoReto = 0; toast("Ese reto era de otro día. Este es el de hoy"); }
   // Una película que llega de su página (/pelicula/… → «Abrirla en el juego»): su ficha, con «de qué va» si llega a tiempo
   if(S.abrePeli){ const id = S.abrePeli; S.abrePeli = null; needFichas(); let n = 0; const abre = () => { if(fichasSt !== 2 && n++ < 15) return setTimeout(abre, 200); if(S.view === "home" && !$("#layer").innerHTML) openFilm(id); }; abre(); }

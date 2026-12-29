@@ -31,6 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.fill("#join-name", name); await p.click('[data-act="join-go"]'); await wait(1100);
   };
   async function step(name, fn) {
+    if (process.env.SOLO && !name.toLowerCase().includes(process.env.SOLO.toLowerCase())) return;   // SOLO="reto" node tools/test.js: solo esos pasos
     const before = errs.length;
     try { await fn(); results.push([errs.length > before ? "✗" : "✓", name, errs.slice(before).join(" · ")]); }
     catch (e) { results.push(["✗", name, e.message.split("\n")[0]]); }
@@ -523,10 +524,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + "/?reto"); await p.waitForSelector(".marq .rt-c"); await wait(300);
     ok((await vocales()).length === 2, "un reto empezado con la versión anterior pierde sus letras");
     // Al terminar (aquí, rindiéndose), el recordatorio diario: un evento de calendario, sin permisos ni datos
-    for (let i = 0; i < 90 && !(await p.$(".reto-ics")); i++) {
-      const fuera = await p.$('#layer [data-act="rt-giveup"]'); if (fuera) { await fuera.click(); await wait(500); continue; }
-      const letra = await p.$('[data-act="rt-letter"]:not([disabled])'); if (letra) { await letra.click(); await wait(120); } else await wait(200);
-    }
+    // Rendirse se puede con letras aún por pedir, y la puntuación va de 0 a 100
+    ok(new RegExp("Vale " + Math.round(100 * (total - 2) / total) + " de 100", "i").test(await text(p, ".reto-play")), "el reto no dice cuánto vale de 0 a 100");
+    await p.click('main [data-act="rt-rinde"]'); await p.click('#layer [data-act="rt-giveup"]'); await p.waitForSelector(".reto-ics", { timeout: 5000 });
     ok(await p.$('.reto-ics a[href="/reto.ics"]'), "al terminar el reto no sale «Recuérdamelo cada día»");
     ok(await p.$(".reto-film .reto-cover.c3d .c3-detras .c3-sello"), "al terminar el reto la película no sale en su cinta 3D con el sello del reto");
     const ics = await fetch(BASE + "/reto.ics"), cal = await ics.text();
@@ -780,7 +780,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await pr.goto(BASE + "/");
     await pr.evaluate(h => localStorage.setItem("mr.retohist", JSON.stringify(h)), { [ago(2)]: { n: 1, p: 5, w: 1, l: 2 }, [ago(3)]: { n: 1, p: 4, w: 1, l: 1 } });
     await pr.goto(BASE + "/?reto"); await pr.click('[data-act="rt-pro"]'); await pr.waitForSelector(".marq .rt-c");
-    for (let i = 0; i < 60 && !(await pr.$('#layer [data-act="rt-giveup"]')); i++) { await pr.click('[data-act="rt-letter"]:not([disabled])'); await wait(40); }
+    await pr.click('main [data-act="rt-rinde"]');
     await pr.click('#layer [data-act="rt-giveup"]'); await pr.waitForSelector(".reto-res", { timeout: 5000 });
     ok(/Racha salvada.*3 días seguidos/i.test(await text(pr, ".reto-res")), "la prórroga no salva la racha");
     const hh = await pr.evaluate(() => JSON.parse(localStorage.getItem("mr.retohist")));
@@ -792,7 +792,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await pr.goto(BASE + "/?reto"); await pr.waitForSelector(".marq .rt-c");
     ok(!(await pr.$('[data-act="rt-pro"]')), "se ofrecen dos prórrogas en la misma semana");
     // Retar a un amigo: la marca va en el enlace; quien lo recibe la ve antes de jugar y, al terminar, quién ha ganado
-    const rinde = async q => { for (let i = 0; i < 60 && !(await q.$('#layer [data-act="rt-giveup"]')); i++) { await q.click('[data-act="rt-letter"]:not([disabled])'); await wait(40); }
+    const rinde = async q => { await q.click('main [data-act="rt-rinde"]');
       await q.click('#layer [data-act="rt-giveup"]'); await q.waitForSelector(".reto-res", { timeout: 5000 }); };
     const enlace = async (q, n) => { await q.click('[data-act="rt-retar"]'); await q.waitForSelector("#rt-name"); await q.fill("#rt-name", n);
       return new URL(new URL(await q.getAttribute("#rt-retar .sh.tg", "href")).searchParams.get("url")); };
@@ -827,6 +827,34 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.click(".alb-entra"); await p.waitForSelector(".alb-grid", { timeout: 6000 });
     ok((await p.$$(".alb-s.on")).length === 1 && (await p.$$(".alb-s:not(.on)")).length > 10, "el álbum no enseña el cromo pegado y los huecos");
     ok((await text(p, ".alb-s.on")).includes("×2"), "el álbum no cuenta los repetidos");
+  });
+
+  await step("Esconde una película: el enlace, el letrero y el mensaje", async () => {
+    const a = await mk("esconde"), titulo = await (async () => { await a.goto(BASE + "/?esconde"); await a.waitForSelector("#es-q"); await a.fill("#es-q", "gladiator"); await a.click('#es-res [data-act="es-elige"]');
+      await a.waitForSelector("#es-msg"); return text(a, ".es-peli .busca-t b"); })();
+    const msg = "¿Te acuerdas? <b>Ñu</b> 🍿 mira www.malo.com/x";
+    await a.fill("#es-msg", msg); await a.fill("#es-n", "Ana");
+    const url = new URL(new URL(await a.getAttribute("#es-share .sh.tg", "href")).searchParams.get("url")), codigo = url.searchParams.get("e");
+    ok(!/gladiator|az\d|acuerdas|Ana/i.test(url.search + Buffer.from(codigo.slice(3), "base64url").toString("latin1")), "el enlace deja leer la película o el mensaje");
+    const b = await mk("encuentra");
+    await b.goto(BASE + "/" + url.search); await b.waitForSelector(".marq .rt-c");
+    ok(/Ana te ha escondido una película/.test(await text(b, ".reto-play")) && !/acuerdas/.test(await text(b, "main")), "no dice quién la esconde, o enseña el mensaje antes de tiempo");
+    await b.click('[data-act="rt-letter"]:not([disabled])');
+    // A medias: se sigue desde el inicio
+    await b.goto(BASE + "/"); await b.click(".mrow.e"); await b.waitForSelector(".marq .rt-c");
+    ok((await b.$$(".rt-c:not(.off)")).length === 1, "una película escondida a medias pierde sus letras");
+    await b.click('[data-act="rt-guess"]'); await b.fill("#rt-in", titulo); await b.click('[data-act="rt-check"]'); await b.waitForSelector(".es-nota", { timeout: 5000 });
+    const nota = await text(b, ".es-nota");
+    ok(nota.includes("¿Te acuerdas?") && nota.includes("Ñu") && nota.includes("🍿") && !nota.includes("malo.com") && !(await b.$(".es-nota b")), "el mensaje no llega bien: " + nota);
+    ok(await b.evaluate(() => !JSON.parse(localStorage.getItem("mr.retohist") || "null") && !JSON.parse(localStorage.getItem("mr.retoq") || "[]").length), "una película escondida cuenta como Reto del día");
+    // Volver a abrir el enlace enseña el resultado; uno roto lleva al inicio sin romperse
+    await b.goto(BASE + "/" + url.search); await b.waitForSelector(".es-nota");
+    for (const mal of [codigo.slice(0, -4), "x", "abc" + "A".repeat(40)]) { await b.goto(BASE + "/?e=" + mal); await b.waitForSelector(".btn.quick"); }
+    // Inicio: a quien ya ha jugado y tiene el Reto pendiente le sale lo primero; siempre antes que los libros
+    const y = (q, sel) => q.$eval(sel, e => e.getBoundingClientRect().top);
+    ok(await y(b, ".reto-card") > await y(b, ".btn.quick") && await y(b, ".reto-card") < await y(b, ".nota-dep"), "el Reto no va entre Partida rápida y los libros");
+    await b.evaluate(() => localStorage.setItem("mr.retohist", JSON.stringify({ "2026-01-01": { p: 1 } }))); await b.goto(BASE + "/"); await b.waitForSelector(".btn.quick");
+    ok(await y(b, ".reto-card") < await y(b, ".btn.quick"), "a quien vuelve no le sale el Reto lo primero");
   });
 
   await browser.close();

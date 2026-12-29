@@ -30,6 +30,7 @@ export const USO_CLAVES = [
   ["ayuda.idea", "Toques en «Mándame una idea»"], ["ayuda.peli", "Toques en «Falta una película»"],
   ["sala.crea", "Salas creadas"], ["sala.entra", "Entradas a una sala"],
   ["compartir", "Toques en compartir"], ["reto.retar", "Retos mandados a un amigo"], ["reto.retado", "Retos de un amigo abiertos"], ["reto.medido", "Retos de un amigo jugados hasta el final"], ["reto.prorroga", "Prórrogas del Reto pedidas (el reto de ayer, para salvar la racha)"], ["reto.recordar", "Toques en «Recuérdamelo cada día»"],
+  ["esconde.manda", "Películas escondidas mandadas con el botón"], ["esconde.abre", "Películas escondidas abiertas"], ["esconde.fin", "Películas escondidas jugadas hasta el final"],
   ["instalar", "Instalaciones en la pantalla de inicio"],
   ["error", "Errores"],
 ];
