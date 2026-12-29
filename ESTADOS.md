@@ -23,6 +23,7 @@ Cada juego, la sala y la conexión van pasando por estados. En el código casi n
 - [creativoReloj](#creativoreloj): El reloj del turno de Creativo (c.end, c.hand.left, c.drop.left).
 - [cartelera](#cartelera): La ronda de Cartelera (S.ne.phase).
 - [reto](#reto): El Reto del día de este móvil (mr.reto).
+- [esconde](#esconde): «Esconde una película» (S.es para esconderla; mr.escondidas para las que te llegan).
 - [personajes](#personajes): La batalla de personajes (S.pjg).
 - [mbc](#mbc): Una partida de Matar, besar o casar (S.mbc, no se guarda).
 - [vistas](#vistas): «¿Cuántas has visto?» (S.vi.paso; lo marcado se guarda en mr.vistas).
@@ -64,6 +65,8 @@ En qué pantalla estás (S.view). Se cambia con go(); el botón «atrás» del m
 | `historias` | ¿Te gustan las historias? Libros y audiolibros que recomienda Diego | cualquiera |
 | `rebobinar` | Rebobinar: tu año en movieRetos | cualquiera |
 | `pjalbum` | Álbum de cromos de Personajes | cualquiera |
+| `esconde` | Esconde una película: elegirla y mandar el enlace | cualquiera |
+| `escondida` | Una película que te han escondido | cualquiera |
 
 ## capa
 
@@ -397,6 +400,43 @@ stateDiagram-v2
   s3 --> s2
   s4 --> s1
   s4 --> s2
+```
+
+## esconde
+
+«Esconde una película» (S.es para esconderla; mr.escondidas para las que te llegan). La película y el mensaje viajan en el enlace, sin servidor.
+
+| Estado | Qué significa | Puede ir a |
+|---|---|---|
+| `fuera` | En otra pantalla | `eligiendo`, `lista`, `jugando`, `resuelta` |
+| `eligiendo` | Buscando qué película esconder | `lista`, `fuera` |
+| `lista` | Película elegida: mensaje, nombre y mandar el enlace | `eligiendo`, `jugando`, `resuelta`, `fuera` |
+| `jugando` | Resolviendo la que te han escondido | `resuelta`, `fuera` |
+| `resuelta` | Acertada o perdida: el mensaje a la vista | `eligiendo`, `lista`, `fuera` |
+
+```mermaid
+stateDiagram-v2
+  state "fuera" as s0
+  state "eligiendo" as s1
+  state "lista" as s2
+  state "jugando" as s3
+  state "resuelta" as s4
+  [*] --> s0
+  s0 --> s1
+  s0 --> s2
+  s0 --> s3
+  s0 --> s4
+  s1 --> s2
+  s1 --> s0
+  s2 --> s1
+  s2 --> s3
+  s2 --> s4
+  s2 --> s0
+  s3 --> s4
+  s3 --> s0
+  s4 --> s1
+  s4 --> s2
+  s4 --> s0
 ```
 
 ## personajes
