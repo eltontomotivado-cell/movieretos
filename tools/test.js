@@ -791,6 +791,33 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await pr.evaluate(h => localStorage.setItem("mr.retohist", JSON.stringify(h)), { [ago(2)]: { p: 5 }, [ago(3)]: { p: 4 }, [ago(4)]: { p: 4, x: 1 } });
     await pr.goto(BASE + "/?reto"); await pr.waitForSelector(".marq .rt-c");
     ok(!(await pr.$('[data-act="rt-pro"]')), "se ofrecen dos prórrogas en la misma semana");
+    // Retar a un amigo: la marca va en el enlace; quien lo recibe la ve antes de jugar y, al terminar, quién ha ganado
+    const rinde = async q => { for (let i = 0; i < 60 && !(await q.$('#layer [data-act="rt-giveup"]')); i++) { await q.click('[data-act="rt-letter"]:not([disabled])'); await wait(40); }
+      await q.click('#layer [data-act="rt-giveup"]'); await q.waitForSelector(".reto-res", { timeout: 5000 }); };
+    const enlace = async (q, n) => { await q.click('[data-act="rt-retar"]'); await q.waitForSelector("#rt-name"); await q.fill("#rt-name", n);
+      return new URL(new URL(await q.getAttribute("#rt-retar .sh.tg", "href")).searchParams.get("url")); };
+    await pr.click('[data-act="rt-letter"]:not([disabled])');
+    await pr.click('[data-act="rt-guess"]');
+    await pr.fill("#rt-in", await pr.evaluate(() => { const r = JSON.parse(localStorage.getItem("mr.reto")); return PELICULAS.find(x => x[0] + String(x[1]).padStart(3, "0") === r.film)[2]; }));
+    await pr.click('[data-act="rt-check"]'); await pr.waitForSelector(".reto-res");
+    const reta = await enlace(pr, "Ana <b>");
+    ok(/^\d+\.1\.3\.1\.[0-9a-z]+$/.test(reta.searchParams.get("r")) && reta.searchParams.get("a") === "Ana b", "el enlace del reto no lleva la marca: " + reta.search);
+    const am = await mk("amigo");
+    await am.goto(BASE + "/" + reta.search); await am.waitForSelector(".marq .rt-c");
+    ok(/Ana b te reta/.test(await text(am, ".rt-retado")), "no sale quién te reta");
+    await rinde(am);
+    ok(/Ana b te gana/.test(await text(am, ".rt-amigos")) && (await am.$$(".rt-amigos li")).length === 2, "no sale quién ha ganado");
+    const vuelta = await enlace(am, "");
+    ok(!vuelta.searchParams.has("a"), "el enlace lleva un nombre que se ha borrado");
+    await pr.goto(BASE + "/" + vuelta.search); await pr.waitForSelector(".rt-amigos");
+    ok(/Has ganado a tu rival/.test(await text(pr, ".rt-amigos")), "a quien reta no le sale que ha ganado");
+    await pr.goto(BASE + "/" + reta.search); await pr.waitForSelector(".rt-amigos");
+    ok((await pr.$$(".rt-amigos li")).length === 2, "tu propio enlace te reta a ti");
+    const otro = await mk("amigo2");
+    for (const mal of ["1.3.3.1.abc", "x", reta.searchParams.get("r").replace(".1.3.1.", ".1.0.1.")]) {
+      await otro.goto(BASE + "/?r=" + mal); await otro.waitForSelector(".marq .rt-c");
+      ok(!(await otro.$(".rt-retado")), "un enlace caducado o roto cuenta como reto: " + mal);
+    }
     await p.goto(BASE + "/?vistas"); await wait(600);
     ok(await p.$(".carne .carne-sello"), "el carné no lleva el sello de devolución tardía");
     // El álbum: un cromo pegado (Máximo), su hueco lleno y los demás vacíos
