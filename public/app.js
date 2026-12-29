@@ -127,6 +127,7 @@ document.addEventListener("click", e => {
   const t = e.target && e.target.closest ? e.target : null; if(!t) return;
   const u = t.closest("[data-uso]"); if(u) cuenta(u.dataset.uso);
   if(t.closest('.sh, [data-act="share"], [data-act="share-text"], [data-act="rt-share"], [data-act="pj-share"], [data-act="mbc-share"], [data-act="sala-share"]')) cuenta("compartir");
+  if(t.closest("#rt-retar .sh")) cuenta("reto.retar");
 }, true);
 cuenta("visita");
 function ago(ms){
@@ -1475,6 +1476,7 @@ function shareData(k){
     if(c.paso === "resultado"){ const r = cpRes(c); return {text:`Compatibilidad de cine: ${r.pct} %. «${cpFrase(r.pct)}». Hemos coincidido en ${r.m} de ${r.n} duelos.`, url:cpLink(c)}; }
     return {text:"¿Somos compatibles en cine? Un test de 16 duelos de películas para dos, en movieRetos.", url:o + "?compat"};
   }
+  if(k === "retar"){ const r = retoState(); if(r && r.done) return retarData(r); }
   if(k === "reto"){ const r = retoState(); if(r && r.done) return {text:retoShareText(r).split("\n").slice(0, -1).join("\n"), url:o + "?reto"}; }
   return {text:"movieRetos: el juego de películas para jugar en casa, con el móvil de cada uno. Batallas, mímica, adivinar títulos… Gratis y sin registro.", url:o};
 }
@@ -2799,6 +2801,7 @@ function retoFinish(won){
   const keys = Object.keys(h).sort(); while(keys.length > 400) delete h[keys.shift()];   // un año entero, para Rebobinar
   lsSet("mr.retohist", h);
   retoSend({day:r.day, kind:"neon", v:r.pts});
+  if(!r.pro && retados().length) cuenta("reto.medido");
   closeSheet();
   if(won){ sfx("win"); vibrate(60); } else sfx("wrong");
   render();
@@ -2819,6 +2822,58 @@ function retoShareText(r){
   lines.push(location.origin + "/?reto");
   return lines.join("\n");
 }
+/* Retar a un amigo (diciembre de 2026): tu marca de hoy viaja en el enlace, sin servidor, como en «¿Sois compatibles?»:
+   ?r=<nº del reto>.<letras>.<intentos que te quedaban>.<1 si acertaste>.<código de hoy>&a=<tu nombre, si lo pones>.
+   El código sale de resumir el del móvil con el día: sirve para no retarte a ti y para no repetir a nadie, y mañana es otro.
+   Las marcas que llegan se guardan en mr.retado solo ese día. Cada letra es un punto, así que no hace falta decir la película. */
+const rtCodigo = day => hashN(retoWho() + "|" + day).toString(36);
+function retados(){
+  const o = lsGet("mr.retado", null);
+  return o && o.day === madridNow().day && Array.isArray(o.l) ? o.l.filter(x => x && typeof x.id === "string") : [];
+}
+const RETADOS_MAX = 20;
+// Un reto que llega por enlace. Devuelve "ok", "tuyo", "otro" (es de otro día) o "mal"
+function retadoAbre(code, name){
+  const m = /^(\d{1,5})\.(\d{1,3})\.([0-3])\.([01])\.([0-9a-z]{1,7})$/.exec(String(code || ""));
+  if(!m || (m[4] === "1" && m[3] === "0")) return "mal";
+  const day = madridNow().day;
+  if(+m[1] !== retoNum(day)) return "otro";
+  if(m[5] === rtCodigo(day)) return "tuyo";
+  const l = retados().filter(x => x.id !== m[5]);
+  l.push({id:m[5], n:cpNombre(name), s:+m[2], v:+m[3], w:+m[4]});
+  lsSet("mr.retado", {day, l:l.slice(-RETADOS_MAX)});
+  return "ok";
+}
+const retadoN = x => x.n || "Tu rival";
+const retadoPts = (x, total) => x.w ? Math.max(0, total - x.s) : 0;
+// Gana quien hace más puntos; a igualdad de puntos, quien ha fallado menos
+const retadoVale = (x, total) => { const p = retadoPts(x, total); return p ? p * 10 + x.v : 0; };
+const retoYo = r => ({yo:1, n:"Tú", s:r.shown, v:r.lives, w:r.won ? 1 : 0});
+// La mejor marca de quienes te han retado, para enseñarla mientras juegas
+function retadoMejor(total){ return retados().sort((a, b) => retadoVale(b, total) - retadoVale(a, total))[0] || null; }
+function retadoHTML(total){
+  const x = retadoMejor(total); if(!x) return "";
+  const p = retadoPts(x, total), mas = retados().length - 1;
+  return `<p class="rt-retado"><b>${esc(retadoN(x))} te reta</b><span>${p ? `Ha hecho ${ptsWord(p)}: la sacó con ${x.s} de ${total} letras.` : "El letrero le ha ganado."}${mas ? ` Y ${mas === 1 ? "hay otra marca" : `hay otras ${mas} marcas`} esperándote.` : ""} ${p ? "¿Puedes con más?" : "¿Y a ti?"}</span></p>`;
+}
+function retadoResHTML(r){
+  const l = retados(); if(!l.length) return "";
+  const total = rtTotal(BY_ID[r.film]), yo = retoYo(r), mio = retadoVale(yo, total);
+  const todos = [yo, ...l].sort((a, b) => retadoVale(b, total) - retadoVale(a, total)), puesto = 1 + l.filter(x => retadoVale(x, total) > mio).length;
+  let t;
+  if(l.length === 1){
+    const x = l[0], n = esc(retadoN(x)), suyo = retadoVale(x, total);
+    t = mio > suyo ? `Has ganado a ${x.n ? n : "tu rival"}` : mio < suyo ? `${n} te gana` : mio ? `Empate con ${x.n ? n : "tu rival"}` : "Ha ganado el letrero";
+  } else t = puesto === 1 ? (l.some(x => retadoVale(x, total) === mio) ? (mio ? "Empate en cabeza" : "Ha ganado el letrero") : "Vas en cabeza") : `Vas en el puesto ${puesto} de ${todos.length}`;
+  const como = x => { const f = 3 - x.v; return x.w ? `${x.s} de ${total} letras${f ? ` · ${f} ${f === 1 ? "fallo" : "fallos"}` : ""}` : "No la adivinó"; };
+  return `<div class="panel rt-amigos"><h2>${t}</h2><ol>${todos.map(x => { const p = retadoPts(x, total); return `<li${x.yo ? ` class="yo"` : ""}><b>${esc(retadoN(x))}</b><span>${x.yo && !x.w ? "No la has adivinado" : como(x)}</span><em>${ptsWord(p)}</em></li>`; }).join("")}</ol></div>`;
+}
+const retarTxt = () => { const l = retados(); return l.length === 1 && l[0].n ? `Mandarle mi marca a ${l[0].n}` : l.length ? "Mandarles mi marca" : "Retar a un amigo"; };
+function retarData(r){
+  const total = rtTotal(BY_ID[r.film]), n = cpNombre(savedName());
+  return {text:r.won ? `Reto del día nº ${r.num} de movieRetos: la he adivinado con ${r.shown} de ${total} letras y he hecho ${ptsWord(r.pts)}. ¿Me ganas?` : `El reto del día nº ${r.num} de movieRetos me ha ganado. ¿Puedes tú?`,
+    url:`${location.origin}/?r=${[r.num, r.shown, r.lives, r.won ? 1 : 0, rtCodigo(r.day)].join(".")}${n ? "&a=" + encodeURIComponent(n) : ""}`};
+}
 function retoCardHTML(){
   const now = madridNow(), num = retoNum(now.day);
   if(num < 1) return "";
@@ -2828,6 +2883,7 @@ function retoCardHTML(){
     : done
     ? (r.vote == null ? "Te falta votar el duelo del día." : `${ppl >= LIVE_MIN.reto ? `Hoy lo han jugado ${ppl} personas. ` : ""}Nuevo reto en ${retoNextIn()}.`)
     : today && r.pos ? `Lo tienes a medias: ${r.pos} ${r.pos === 1 ? "letra encendida" : "letras encendidas"}.`
+    : today && retados().length ? `${retadoN(retadoMejor(rtTotal(BY_ID[r.film])))} te reta. ¿Puedes con su marca?`
     : rec && pro ? `Recargo por retraso: ayer no devolviste la cinta. Pide una prórroga y salva tu racha de ${diasTxt(pro)}.`
     : rec ? `Recargo por retraso: ayer no devolviste la cinta y tu racha de ${rec} días vuelve a cero. Empieza otra hoy.`
     : st >= 2 && retoLeftMins() <= 360 ? `Te quedan ${retoNextIn()} para no perder tu racha.`
@@ -2870,6 +2926,7 @@ function retoDoneHTML(r){
       <p class="cr-lead">${esc(lead)}</p>
       <p class="reto-pct">${esc(retoPctText(r, v))}</p>
     </div>
+    ${retadoResHTML(r)}
     <div class="reto-film c3">
       ${caja3dHTML(f, [`Reto nº ${r.num}`, r.won ? "Acertada" : "Era esta"], "reto-cover")}
       <div><h3 class="reto-name">${esc(f.t)}</h3><p class="hint">${f.y} · ${esc(f.d)}</p>${fichaOf(f.id) ? `<button class="link" data-act="info" data-id="${f.id}" style="margin-top:8px">De qué va</button>` : ""}</div>
@@ -2880,7 +2937,8 @@ function retoDoneHTML(r){
       <div><b>${played}</b><span>${played === 1 ? "reto jugado" : "retos jugados"}</span></div>
     </div>
     ${retoProHTML()}
-    <button class="btn gold" data-act="rt-share">Compartir mi resultado</button>
+    <button class="btn gold" data-act="rt-retar">${esc(retarTxt())}</button>
+    <button class="btn secondary" data-act="rt-share">Compartir mi resultado</button>
     ${shareBarHTML("reto", "O mándalo por")}
     <div class="panel reto-duel">
       <div class="panel-head"><h2>Duelo del día</h2>${r.vote != null && dTotal ? `<span class="hint">${dTotal} ${dTotal === 1 ? "voto" : "votos"}</span>` : ""}</div>
@@ -2896,14 +2954,16 @@ function retoDoneHTML(r){
 const rtPide = (v, txt, n) => `<button class="btn secondary pide-${v}" data-act="rt-letter" data-v="${v}"${n ? "" : " disabled"}><span>${txt}</span><small>${n ? (n === 1 ? "queda 1" : "quedan " + n) : "no quedan"}</small></button>`;
 // El letrero con sus botones: el del reto de hoy y el de la prórroga
 function retoPlayHTML(r){
-  const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, q = rtQuedan(r);
+  const f = BY_ID[r.film], total = rtTotal(f), left = total - r.pos, q = rtQuedan(r), rival = r.pro ? null : retadoMejor(total);
   const hint = r.tries.length
     ? `<p class="reto-tries">No es ${r.tries.map(t => `<s>${esc(t)}</s>`).join(" · ")}</p>`
-    : r.pos === 0 && !r.pro && retoProrroga()
+    : r.pos === 0 && rival
+      ? retadoHTML(total)
+      : r.pos === 0 && !r.pro && retoProrroga()
       ? retoProHTML()
       : r.pos === 0
       ? `<p class="reto-help">${r.pro ? "Es el reto de ayer. Juégalo y tu racha sigue viva, aciertes o no." : "La misma película para todo el mundo. Pide vocales o consonantes hasta que la reconozcas: cuantas menos necesites, más puntos. Tienes tres intentos."}</p>`
-      : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"} si aciertas ahora</p>`;
+      : `<p class="neon-hint">Vale ${left} ${left === 1 ? "punto" : "puntos"}${rival ? ` · ${esc(retadoN(rival))} hizo ${retadoPts(rival, total)}` : " si aciertas ahora"}</p>`;
   return `<section class="cr reto-play">
     <div class="reto-bar">
       <span class="score">Pista <b>${esc(decName(f.y))}</b></span>
@@ -2998,6 +3058,7 @@ VIEWS.reglas = {
         <li>Pide letras de una en una: tú eliges si vocal o consonante, y todas cuestan lo mismo. El sitio donde caen es igual para todo el mundo. Cuando la reconozcas, pulsa «¡La sé!» y escribe el título. Da igual si te comes una tilde o una letra.</li>
         <li>Ganas tantos puntos como letras quedaban sin poner. Tienes tres intentos: cada fallo gasta uno.</li>
         <li>Después, vota el duelo del día y mira qué ha elegido el resto. Comparte tu resultado sin destripar la película.</li>
+        <li><strong>Retar a un amigo:</strong> al terminar, manda tu marca. Quien la reciba juega el mismo reto y ve quién ha ganado: más puntos o, si empatáis, menos fallos.</li>
         <li><strong>Prórroga:</strong> si un día se te pasa y llevabas dos o más seguidos, al día siguiente puedes jugar el reto de ayer y salvar la racha. Una vez por semana.</li>
       </ol>
       <div><h2>Tu videoclub</h2></div>
@@ -6041,6 +6102,15 @@ const A = {
     r.vote = +el.dataset.c; lsSet("mr.reto", r);
     retoSend({day:r.day, kind:"duel", v:r.vote}); sfx("pick"); vibrate(15); render(true);
   },
+  "rt-retar"(){
+    const r = rtCur(); if(!r || !r.done) return;
+    openSheet(`<h2>${esc(retarTxt())}</h2><p class="lead">${retados().length ? "Le llega un enlace con tu marca, sin decir la película, y ve quién ha ganado." : "Le llega un enlace con tu marca, sin decir la película. Juega el mismo reto y al terminar ve quién ha ganado."} Vale hasta medianoche.</p>
+      <label class="field-label" for="rt-name">Tu nombre, para que sepa quién le reta</label>
+      <input id="rt-name" class="big-input name" maxlength="18" value="${esc(savedName())}" placeholder="Opcional" autocomplete="off" enterkeyhint="done">
+      <button class="btn gold" data-act="rt-retar-go" style="margin-top:12px">${retados().length ? "Mandar mi marca" : "Mandar el reto"}</button>
+      <div id="rt-retar">${shareBarHTML("retar", "O directamente por aquí")}</div>`);
+  },
+  "rt-retar-go"(){ const r = rtCur(); if(!r || !r.done) return; const d = retarData(r); cuenta("reto.retar"); shareOut(d.text, d.url); },
   async "rt-share"(){
     const r = rtCur(); if(!r || !r.done) return;
     shareText = retoShareText(r);
@@ -6072,6 +6142,7 @@ document.addEventListener("input", e => {
     cpGuarda();
     const box = $("#cp-share"); if(box) box.innerHTML = shareBarHTML("compat", "O directamente por aquí");
   }
+  if(t.id === "rt-name"){ lsSet("mr.name", cpNombre(t.value)); const box = $("#rt-retar"); if(box) box.innerHTML = shareBarHTML("retar", "O directamente por aquí"); }
   if(t.id === "join-code"){ const v = t.value.toUpperCase().replace(/[^A-Z]/g, ""); if(v !== t.value) t.value = v; }
   if(t.dataset.nePlayer != null){ S.neSetup.players[+t.dataset.nePlayer] = t.value; lsSet("mr.nesetup", S.neSetup); clearTimeout(crNameT); crNameT = setTimeout(() => crSendSetup(S.neSetup), 400); }
 });
@@ -6104,6 +6175,11 @@ function start(){
   const sc = (qs.get("sala") || "").toUpperCase().replace(/[^A-Z]/g, "");
   if(sc.length === 4){ S.joinCode = sc; S.view = "join"; history.replaceState(null, "", "/"); }
   else if(qs.has("reto")){ S.view = "reto"; history.replaceState(null, "", "/"); }
+  else if(qs.has("r")){   // alguien te reta con su marca de hoy
+    const v = retadoAbre(qs.get("r"), qs.get("a"));
+    if(v === "ok") cuenta("reto.retado"); else if(v === "otro") S.avisoReto = 1;
+    S.view = "reto"; history.replaceState(null, "", "/");
+  }
   else if(qs.has("personajes")){ S.view = "pj"; history.replaceState(null, "", "/"); }
   else if(qs.has("c")){ if(cpAbre(qs.get("c"), qs.get("a"), qs.get("b"))) S.view = "compat"; history.replaceState(null, "", "/"); }   // un test de compatibilidad que te han mandado
   else if(qs.has("compat")){ S.view = "compat"; history.replaceState(null, "", "/"); }
@@ -6117,6 +6193,7 @@ function start(){
   // Si se entra directo a una pantalla, la portada queda debajo para que «atrás» lleve al inicio
   if(S.view !== "home"){ try{ history.replaceState(null, "", "/"); history.pushState({mr:1, v:S.view}, "", navUrl(S.view)); }catch(e){} }
   render();
+  if(S.avisoReto){ S.avisoReto = 0; toast("Ese reto era de otro día. Este es el de hoy"); }
   // Una película que llega de su página (/pelicula/… → «Abrirla en el juego»): su ficha, con «de qué va» si llega a tiempo
   if(S.abrePeli){ const id = S.abrePeli; S.abrePeli = null; needFichas(); let n = 0; const abre = () => { if(fichasSt !== 2 && n++ < 15) return setTimeout(abre, 200); if(S.view === "home" && !$("#layer").innerHTML) openFilm(id); }; abre(); }
   connectGlobal();
