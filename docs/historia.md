@@ -49,3 +49,13 @@ Diego guardó 65 cambios en el gestor de retratos (https://claude.ai/artifact/R3
 - **Retenidos (en `RETENIDOS` y en el gestor, con su motivo):** por ser el plano o el objeto de una escena concreta, Alex con el vaso de leche del bar Korova, Wendy con el bate de la escalera y Santanico con la serpiente del baile (además ya existía como pt080; el alta repetida, pt128, no se hizo). Por ser los primeros de animación (diseños de Disney y de Roger Rabbit, que son el personaje entero y no un disfraz), la Reina de Blancanieves, Maléfica, Hércules, Hades, Roger y Jessica: lo decide Diego.
 - **Publicados con aviso de nivel 3** (diseño muy fiel): el Depredador, Darth Maul y el Hombre de Malvavisco, con RoboCop, Bane y Catwoman.
 - **Frases:** 37 nuevas (las del gestor, revisadas, y las que faltaban). **«Cómo es»** de las altas: en `docs/perfiles-personajes.json`.
+
+## Personajes: los dibujos que quedaban en la carpeta de Diego (24 de diciembre de 2026)
+
+Al ordenar `02 PERSONAJES/_NUEVOS` salieron 10 dibujos de noviembre que no estaban en la web.
+
+- **Retratos nuevos (4):** Robert McCall, Gamora, Hiedra Venenosa y Harley Quinn.
+- **Altas (6):** la princesa Leia (pa159), Legolas (pa160), Clubber Lang (pa161), el señor Miyagi (pa162), Del Spooner (pa163) y Jesús Quintana (ph056). De los dos dibujos de Legolas, el segundo, sin el broche de hoja de la película.
+- **Matar, besar o casar:** fuera Jesús Quintana (en la película es un condenado por delitos sexuales contra un menor), también en `SIN_MBC`.
+- **Con aviso de nivel 3** (diseño muy fiel): Gamora, Harley Quinn, Hiedra Venenosa y Leia.
+- **Pendientes:** El Padrino (falta que Diego diga si es Vito Corleone) y Hércules y Hades (siguen en `RETENIDOS`).
